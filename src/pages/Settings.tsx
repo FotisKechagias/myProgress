@@ -1,0 +1,177 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Icon } from '../components/Icon'
+import TopBar from '../components/TopBar'
+import { getMeta, setMeta } from '../db'
+import { BackupFileError, createBackupFile, deliverBackupFile, restoreFromFile } from '../lib/backup'
+import { formatDateTime } from '../lib/date'
+import { isStoragePersisted, requestPersistentStorage, storageUsage } from '../lib/storage'
+
+const LAST_BACKUP_KEY = 'lastBackupAt'
+
+interface Message {
+  kind: 'ok' | 'error'
+  text: string
+}
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`
+}
+
+export default function Settings() {
+  const lastBackup = useLiveQuery(() => getMeta<string>(LAST_BACKUP_KEY), [])
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<Message | null>(null)
+  const [pendingFile, setPendingFile] = useState<File | null>(null)
+  const [persisted, setPersisted] = useState<boolean | null>(null)
+  const [persistRefused, setPersistRefused] = useState(false)
+  const [usage, setUsage] = useState<number | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    void isStoragePersisted().then(setPersisted)
+    void storageUsage().then(setUsage)
+  }, [])
+
+  async function deliver(file: File) {
+    const result = await deliverBackupFile(file)
+    if (result === 'needs-tap') {
+      setPendingFile(file)
+      setMessage({ kind: 'ok', text: 'Το αρχείο είναι έτοιμο. Πάτα «Αποθήκευση αρχείου».' })
+      return
+    }
+    setPendingFile(null)
+    if (result === 'cancelled') {
+      setMessage(null)
+      return
+    }
+    await setMeta(LAST_BACKUP_KEY, new Date().toISOString())
+    setMessage({
+      kind: 'ok',
+      text: result === 'shared' ? 'Το αντίγραφο αποθηκεύτηκε.' : 'Το αρχείο κατέβηκε.',
+    })
+  }
+
+  async function handleExport() {
+    setBusy(true)
+    setMessage(null)
+    try {
+      await deliver(await createBackupFile())
+    } catch {
+      setMessage({ kind: 'error', text: 'Η εξαγωγή απέτυχε. Δοκίμασε ξανά.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleImport(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!window.confirm('Η εισαγωγή θα αντικαταστήσει όλα τα τωρινά δεδομένα με αυτά του αρχείου. Συνέχεια;')) return
+
+    setBusy(true)
+    setMessage(null)
+    try {
+      await restoreFromFile(file)
+      setMessage({ kind: 'ok', text: 'Τα δεδομένα επαναφέρθηκαν από το αρχείο.' })
+    } catch (err) {
+      setMessage({
+        kind: 'error',
+        text: err instanceof BackupFileError ? err.message : 'Η εισαγωγή απέτυχε. Τα δεδομένα σου έμειναν όπως ήταν.',
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handlePersist() {
+    const ok = await requestPersistentStorage()
+    setPersisted(ok)
+    setPersistRefused(!ok)
+  }
+
+  return (
+    <main className="page">
+      <TopBar back="/" backLabel="Αρχική" />
+      <h1 className="large-title">Ρυθμίσεις</h1>
+
+      <h2 className="section-title">Αντίγραφο ασφαλείας</h2>
+      <section className="card">
+        <p className="card-text">
+          Τα δεδομένα σου υπάρχουν μόνο σε αυτή τη συσκευή. Κάνε εξαγωγή κάθε λίγες μέρες και κράτα το αρχείο στα
+          Αρχεία ή στο iCloud Drive.
+        </p>
+        <div className="row">
+          <span className="row-label">Τελευταία εξαγωγή</span>
+          <span className="row-value">{lastBackup ? formatDateTime(new Date(lastBackup)) : 'Καμία ακόμα'}</span>
+        </div>
+        <div className="btn-stack">
+          <button className="btn btn-primary" onClick={handleExport} disabled={busy}>
+            <Icon name="download" size={20} />
+            Εξαγωγή δεδομένων
+          </button>
+          {pendingFile && (
+            <button className="btn btn-primary" onClick={() => void deliver(pendingFile)}>
+              <Icon name="share" size={20} />
+              Αποθήκευση αρχείου
+            </button>
+          )}
+          <button className="btn" onClick={() => fileInput.current?.click()} disabled={busy}>
+            <Icon name="upload" size={20} />
+            Εισαγωγή από αρχείο
+          </button>
+          <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={handleImport} />
+        </div>
+        {message && (
+          <p className={`message message--${message.kind}`} role="status">
+            {message.text}
+          </p>
+        )}
+      </section>
+
+      <h2 className="section-title">Αποθήκευση</h2>
+      <section className="card">
+        <div className="row">
+          <span className="row-label">Μόνιμη αποθήκευση</span>
+          <span className={persisted ? 'row-value status-ok' : 'row-value status-warn'}>
+            {persisted === null ? '…' : persisted ? 'Ενεργή' : 'Μη ενεργή'}
+          </span>
+        </div>
+        <div className="row">
+          <span className="row-label">Χώρος σε χρήση</span>
+          <span className="row-value">{usage === null ? '—' : formatBytes(usage)}</span>
+        </div>
+        {persisted === false && (
+          <>
+            <p className="card-text">Ζητάει από τη συσκευή να μη σβήνει ποτέ μόνη της τα δεδομένα της εφαρμογής.</p>
+            <div className="btn-stack">
+              <button className="btn" onClick={handlePersist}>
+                <Icon name="shield" size={20} />
+                Ενεργοποίηση
+              </button>
+            </div>
+            {persistRefused && (
+              <p className="message message--error" role="status">
+                Η συσκευή δεν το επέτρεψε προς το παρόν. Κράτα τακτικά αντίγραφα ασφαλείας.
+              </p>
+            )}
+          </>
+        )}
+      </section>
+
+      <h2 className="section-title">Εφαρμογή</h2>
+      <section className="card">
+        <div className="row">
+          <span className="row-label">Έκδοση</span>
+          <span className="row-value">{__APP_VERSION__}</span>
+        </div>
+        <div className="row">
+          <span className="row-label">Τελευταία ενημέρωση</span>
+          <span className="row-value">{formatDateTime(new Date(__BUILD_TIME__))}</span>
+        </div>
+      </section>
+    </main>
+  )
+}

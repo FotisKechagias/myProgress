@@ -1,0 +1,106 @@
+import type { CSSProperties } from 'react'
+import type { IconName } from './components/Icon'
+
+export type ModuleId = 'finance' | 'diet' | 'workout' | 'programming' | 'jw' | 'calendar'
+
+export interface AppModule {
+  id: ModuleId
+  title: string
+  subtitle: string
+  path: string
+  icon: IconName
+  /** Build phase in which the listed features arrive. */
+  phase: number
+  planned: string[]
+}
+
+export const MODULES: AppModule[] = [
+  {
+    id: 'finance',
+    title: 'Οικονομικά',
+    subtitle: 'Έξοδα, έσοδα και υπόλοιπα',
+    path: '/finance',
+    icon: 'wallet',
+    phase: 2,
+    planned: [
+      'Έξοδα ανά κατηγορία: πάγια, ψυχαγωγία, καφές, σούπερ μάρκετ, άλλα έξοδα',
+      'Έσοδα και σύνολο μήνα (+ ή −)',
+      'Υπόλοιπα σε Revolut, Πειραιώς και μετρητά',
+      'Τα πάγια μπαίνουν αυτόματα κάθε μήνα',
+      'Αρχείο εβδομάδας και μήνα',
+      'Βραδινή υπενθύμιση για τα έξοδα της ημέρας',
+    ],
+  },
+  {
+    id: 'diet',
+    title: 'Διατροφή',
+    subtitle: 'Γεύματα, πρόγραμμα και νερό',
+    path: '/diet',
+    icon: 'bowl',
+    phase: 4,
+    planned: [
+      'Γεύματα με συνταγή, υλικά και θερμίδες',
+      'Πρωινό, μεσημεριανό, βραδινό και cheat meal',
+      'Τυχαίο πρόγραμμα για όλη την εβδομάδα',
+      'Υπενθύμιση για νερό κάθε 45 λεπτά, 08:00–20:00',
+    ],
+  },
+  {
+    id: 'workout',
+    title: 'Γυμναστική',
+    subtitle: 'Προπονήσεις και πρόοδος',
+    path: '/workout',
+    icon: 'dumbbell',
+    phase: 5,
+    planned: [
+      'Χρονόμετρο προπόνησης',
+      'Συνολικές επαναλήψεις για pull-ups, push-ups, dips και κοιλιακούς',
+      'Αρχείο προπονήσεων και σύγκριση προόδου',
+    ],
+  },
+  {
+    id: 'programming',
+    title: 'Προγραμματισμός',
+    subtitle: 'Σημειώσεις και χρόνος μελέτης',
+    path: '/programming',
+    icon: 'code',
+    phase: 5,
+    planned: [
+      'Φάκελοι ανά γλώσσα, με υποφακέλους και αρχεία',
+      'Σημειώσεις με μορφοποίηση, λίστες και κώδικα',
+      'Χρονόμετρο μελέτης με σημείωση για το τι έκανες',
+      'Εβδομαδιαία και μηνιαία αναφορά χρόνου',
+    ],
+  },
+  {
+    id: 'jw',
+    title: 'JW',
+    subtitle: 'Έργο, ξεκινήματα, μελέτη, ομιλίες',
+    path: '/jw',
+    icon: 'book',
+    phase: 6,
+    planned: [
+      'Έργο: βραδινή ερώτηση για τα λεπτά, σύνολο που μηδενίζεται κάθε μήνα',
+      'Εβδομαδιαία αναφορά και τις ώρες του προηγούμενου μήνα κάθε 1η',
+      'Ξεκινήματα, προσωπική μελέτη και δημόσιες ομιλίες με σημειώσεις και εικόνες',
+    ],
+  },
+  {
+    id: 'calendar',
+    title: 'Ημερολόγιο',
+    subtitle: 'Πρόγραμμα και ιστορικό ημέρας',
+    path: '/calendar',
+    icon: 'calendar',
+    phase: 3,
+    planned: [
+      'Σταθερά events που επαναλαμβάνονται, με δικό σου όνομα',
+      'Μεμονωμένα events, ολοήμερα ή με συγκεκριμένη ώρα',
+      'Υπενθυμίσεις όσο νωρίτερα θέλεις πριν από κάθε event',
+    ],
+  },
+]
+
+export const moduleById = (id: ModuleId) => MODULES.find((m) => m.id === id)!
+
+/** Sets the module's colour as `--accent` for everything inside. */
+export const accentStyle = (id: ModuleId) => ({ '--accent': `var(--c-${id})` }) as CSSProperties
