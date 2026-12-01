@@ -61,6 +61,31 @@ describe('notificationFor', () => {
     expect(shown.body).toBe('Κείμενο server')
   })
 
+  it('study weekly: total time this week and how many times', async () => {
+    await db.studySessions.bulkAdd([
+      { id: 's1', date: '2026-11-30', startedAt: 1, duration: 3600 * 4, note: '', createdAt: 0 },
+      { id: 's2', date: '2026-12-03', startedAt: 2, duration: 3600 * 2 + 1200, note: '', createdAt: 0 },
+      { id: 's3', date: '2026-11-29', startedAt: 3, duration: 9999, note: '', createdAt: 0 }, // previous week
+    ])
+    const shown = await notificationFor(message('study-weekly'), now)
+    expect(shown.body).toBe('Αυτή την εβδομάδα διάβασες 6 ώρες και 20 λεπτά, σε 2 φορές.')
+  })
+
+  it('study monthly: on the 1st, about the month that ended', async () => {
+    await db.studySessions.bulkAdd([
+      { id: 's1', date: '2026-11-02', startedAt: 1, duration: 3600 * 10, note: '', createdAt: 0 },
+      { id: 's2', date: '2026-11-30', startedAt: 2, duration: 3600 * 14 + 600, note: '', createdAt: 0 },
+      { id: 's3', date: '2026-12-01', startedAt: 3, duration: 3600, note: '', createdAt: 0 }, // this month
+    ])
+    const shown = await notificationFor(message('study-monthly'), new Date(2026, 11, 1, 9, 0))
+    expect(shown.body).toBe('Τον Νοέμβριο διάβασες 24 ώρες και 10 λεπτά, σε 2 φορές.')
+  })
+
+  it('study monthly: says so when nothing was recorded', async () => {
+    const shown = await notificationFor(message('study-monthly'), new Date(2027, 0, 1, 9, 0))
+    expect(shown.body).toBe('Τον Δεκέμβριο δεν κατέγραψες μελέτη.')
+  })
+
   it('other kinds keep the server’s text', async () => {
     const shown = await notificationFor(message('event'), now)
     expect(shown).toEqual({ title: 'Τίτλος', body: 'Κείμενο server', url: '#/x', tag: 'event' })

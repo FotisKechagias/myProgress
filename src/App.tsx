@@ -1,5 +1,5 @@
 import { liveQuery } from 'dexie'
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import UpdatePrompt from './components/UpdatePrompt'
 import { PUSH_DEVICE_KEY, db, getMeta } from './db'
@@ -19,6 +19,14 @@ import RandomPlan from './pages/diet/RandomPlan'
 import SlotPicker from './pages/diet/SlotPicker'
 import Water from './pages/diet/Water'
 import WeekPlan from './pages/diet/WeekPlan'
+import FolderPage from './pages/notes/FolderPage'
+import MoveNote from './pages/notes/MoveNote'
+import ProgrammingHome from './pages/programming/ProgrammingHome'
+import StudyPage from './pages/programming/StudyPage'
+import WorkoutEntryPage from './pages/workout/WorkoutEntry'
+import WorkoutHome from './pages/workout/WorkoutHome'
+import WorkoutTimer from './pages/workout/WorkoutTimer'
+import WorkoutView from './pages/workout/WorkoutView'
 import BalancesPage from './pages/finance/Balances'
 import FinanceOverview from './pages/finance/FinanceOverview'
 import FinancePeriod from './pages/finance/FinancePeriod'
@@ -30,7 +38,10 @@ import { syncNotifications } from './push/client'
 import { PREFS_KEY } from './push/rules'
 
 /** Modules that have their own screens; the rest show what is coming. */
-const BUILT: ModuleId[] = ['finance', 'calendar', 'diet']
+const BUILT: ModuleId[] = ['finance', 'calendar', 'diet', 'workout', 'programming']
+
+// The note editor is the biggest screen: load it only when a note is opened (it is still kept offline).
+const NotePage = lazy(() => import('./pages/notes/NotePage'))
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -128,6 +139,25 @@ export default function App() {
         <Route path="/diet/plan/random" element={<RandomPlan />} />
         <Route path="/diet/plan/slot" element={<SlotPicker />} />
         <Route path="/diet/water" element={<Water />} />
+
+        <Route path="/workout" element={<WorkoutHome />} />
+        <Route path="/workout/timer" element={<WorkoutTimer />} />
+        <Route path="/workout/new" element={<WorkoutEntryPage />} />
+        <Route path="/workout/:id" element={<WorkoutView />} />
+        <Route path="/workout/:id/edit" element={<WorkoutEntryPage />} />
+
+        <Route path="/programming" element={<ProgrammingHome />} />
+        <Route path="/programming/folder/:id" element={<FolderPage area="programming" />} />
+        <Route path="/programming/study" element={<StudyPage />} />
+        <Route
+          path="/notes/:id"
+          element={
+            <Suspense fallback={null}>
+              <NotePage />
+            </Suspense>
+          }
+        />
+        <Route path="/notes/:id/move" element={<MoveNote />} />
 
         {MODULES.filter((m) => !BUILT.includes(m.id)).map((m) => (
           <Route key={m.id} path={m.path} element={<ModulePlaceholder module={m} />} />

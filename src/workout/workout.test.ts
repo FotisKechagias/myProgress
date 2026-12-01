@@ -1,0 +1,104 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '../db'
+import { workoutDayProvider } from './calendar'
+import { allWorkouts, previousOf, saveWorkout } from './data'
+import { compareWorkouts, goalText, repsPerMinute, totalReps, type Reps, type WorkoutSession } from './model'
+
+const reps = (pullups: number, pushups: number, dips: number, abs: number): Reps => ({ pullups, pushups, dips, abs })
+const session = (id: string, duration: number, r: Reps, startedAt = 0): WorkoutSession => ({
+  id,
+  date: '2026-12-01',
+  startedAt,
+  duration,
+  reps: r,
+  createdAt: 0,
+})
+const base = session('prev', 1500, reps(20, 50, 30, 20)) // 120 reps in 25:00
+
+describe('workout numbers', () => {
+  it('adds up reps and pace', () => {
+    expect(totalReps(base.reps)).toBe(120)
+    expect(repsPerMinute(base)).toBeCloseTo(4.8)
+    expect(goalText(base)).toBe('Πάνω από 120 επαναλήψεις σε 25:00, ή 120 σε λιγότερο χρόνο.')
+  })
+})
+
+describe('compareWorkouts (the goal: more reps in the same time, or the same reps in less)', () => {
+  const verdict = (duration: number, r: Reps) => compareWorkouts(session('now', duration, r), base)
+
+  it('first workout has nothing to compare with', () => {
+    expect(compareWorkouts(base).verdict).toBe('first')
+  })
+
+  it('more reps in the same time is better', () => {
+    const c = verdict(1500, reps(22, 50, 30, 20))
+    expect(c.verdict).toBe('better')
+    expect(c.message).toBe('Περισσότερες επαναλήψεις στον ίδιο χρόνο! 💪')
+    expect(c.repsDelta).toBe(2)
+  })
+
+  it('a few seconds more still counts as the same time', () => {
+    expect(verdict(1520, reps(22, 50, 30, 20)).verdict).toBe('better') // tolerance: max(10 s, 2%) = 30 s
+    expect(verdict(1540, reps(22, 50, 30, 20)).verdict).toBe('mixed')
+  })
+
+  it('the same reps in less time is better', () => {
+    const c = verdict(1400, reps(20, 50, 30, 20))
+    expect(c.verdict).toBe('better')
+    expect(c.message).toBe('Ίδιες επαναλήψεις σε λιγότερο χρόνο! 💪')
+  })
+
+  it('more reps in less time is better', () => {
+    expect(verdict(1400, reps(25, 50, 30, 20)).message).toBe('Περισσότερες επαναλήψεις σε λιγότερο χρόνο! 💪')
+  })
+
+  it('fewer reps, or the same reps taking longer, is worse', () => {
+    expect(verdict(1500, reps(18, 50, 30, 20)).verdict).toBe('worse')
+    expect(verdict(1700, reps(20, 50, 30, 20)).verdict).toBe('worse')
+  })
+
+  it('identical is the same', () => {
+    expect(verdict(1505, reps(20, 50, 30, 20)).verdict).toBe('same')
+  })
+
+  it('more reps but much more time is judged by pace', () => {
+    const faster = verdict(1800, reps(30, 60, 40, 30)) // 160 in 30:00 = 5.33/min > 4.8
+    expect(faster.verdict).toBe('mixed')
+    expect(faster.message).toContain('Ο ρυθμός σου ανέβηκε.')
+    const slower = verdict(2400, reps(21, 50, 30, 20)) // 121 in 40:00 = 3.0/min
+    expect(slower.message).toContain('Ο ρυθμός σου έπεσε.')
+  })
+})
+
+describe('stored workouts', () => {
+  beforeEach(async () => {
+    await db.delete()
+    await db.open()
+  })
+
+  it('are listed newest first, each compared with the one before', async () => {
+    await saveWorkout(session('a', 1500, reps(20, 50, 30, 20), 1000))
+    await saveWorkout(session('c', 1500, reps(24, 50, 30, 20), 3000))
+    await saveWorkout(session('b', 1500, reps(22, 50, 30, 20), 2000))
+    const list = await allWorkouts()
+    expect(list.map((w) => w.id)).toEqual(['c', 'b', 'a'])
+    expect(previousOf(list, list[0])?.id).toBe('b')
+    expect(previousOf(list, list[2])).toBeUndefined()
+  })
+
+  it('entered with the same start time still have a clear order', async () => {
+    await saveWorkout({ ...session('first', 1500, reps(20, 50, 30, 20), 5000), createdAt: 1 })
+    await saveWorkout({ ...session('second', 1505, reps(22, 50, 30, 20), 5000), createdAt: 2 })
+    const list = await allWorkouts()
+    expect(list.map((w) => w.id)).toEqual(['second', 'first'])
+    expect(compareWorkouts(list[0], previousOf(list, list[0])).verdict).toBe('better')
+  })
+
+  it('show in the calendar with time and reps', async () => {
+    await saveWorkout(session('a', 1512, reps(20, 50, 30, 20)))
+    const [row] = await workoutDayProvider.entriesForDay('2026-12-01')
+    expect(row).toMatchObject({ title: 'Προπόνηση · 25:12', value: '120 επαν.', to: '/workout/a' })
+    expect(await workoutDayProvider.daysWithData('2026-11-30', '2026-12-06')).toEqual(['2026-12-01'])
+  })
+})

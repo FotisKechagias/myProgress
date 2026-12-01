@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CalendarEvent } from '../calendar/events'
-import { DEFAULT_PREFS, eventRules, financeRules, reminderText, waterRules } from './rules'
+import { DEFAULT_PREFS, eventRules, financeRules, reminderText, studyRules, waterRules } from './rules'
 
 const ev = (e: Partial<CalendarEvent>): CalendarEvent => ({
   id: 'gym',
@@ -77,6 +77,20 @@ describe('waterRules', () => {
 
   it('is left out when switched off', () => {
     expect(waterRules({ ...DEFAULT_PREFS, water: { ...DEFAULT_PREFS.water, on: false } })).toEqual([])
+  })
+})
+
+describe('studyRules', () => {
+  it('report every Sunday evening and on the 1st of each month', () => {
+    expect(studyRules(DEFAULT_PREFS)).toEqual([
+      expect.objectContaining({ id: 'study-weekly', type: 'daily', weekdays: [6], time: '20:30' }),
+      expect.objectContaining({ id: 'study-monthly', type: 'monthly', day: 1, time: '09:00' }),
+    ])
+  })
+
+  it('leave out what is switched off', () => {
+    const prefs = { ...DEFAULT_PREFS, studyWeekly: { on: false, time: '20:30' } }
+    expect(studyRules(prefs).map((r) => r.id)).toEqual(['study-monthly'])
   })
 })
 

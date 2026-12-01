@@ -3,7 +3,9 @@
 import { countYes, waterLogsFor } from '../diet/water'
 import { summarize, transactionsBetween } from '../finance/data'
 import { formatMoney } from '../finance/model'
-import { addDays, startOfWeek, toKey } from '../lib/date'
+import { addDays, addMonths, endOfMonth, startOfWeek, toKey } from '../lib/date'
+import { formatHoursLong } from '../lib/duration'
+import { MONTHS_ACCUSATIVE, studyBetween, totalSeconds } from '../programming/study'
 import type { PushMessage } from './protocol'
 
 export interface ShownNotification {
@@ -35,6 +37,28 @@ export async function notificationFor(message: PushMessage, now = new Date()): P
       return {
         ...shown,
         body: yes ? `Ήπιες νερό; Σήμερα έχεις πει «ναι» ${plural(yes, 'φορά', 'φορές')}.` : shown.body,
+      }
+    }
+    if (message.kind === 'study-weekly') {
+      const start = startOfWeek(now)
+      const list = await studyBetween(toKey(start), toKey(addDays(start, 6)))
+      return {
+        ...shown,
+        body: list.length
+          ? `Αυτή την εβδομάδα διάβασες ${formatHoursLong(totalSeconds(list))}, σε ${plural(list.length, 'φορά', 'φορές')}.`
+          : 'Αυτή την εβδομάδα δεν κατέγραψες μελέτη.',
+      }
+    }
+    if (message.kind === 'study-monthly') {
+      // Sent on the 1st, about the month that just ended.
+      const month = addMonths(now, -1)
+      const list = await studyBetween(toKey(month), toKey(endOfMonth(month)))
+      const name = MONTHS_ACCUSATIVE[month.getMonth()]
+      return {
+        ...shown,
+        body: list.length
+          ? `Τον ${name} διάβασες ${formatHoursLong(totalSeconds(list))}, σε ${plural(list.length, 'φορά', 'φορές')}.`
+          : `Τον ${name} δεν κατέγραψες μελέτη.`,
       }
     }
     if (message.kind === 'finance-weekly') {

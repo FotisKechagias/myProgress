@@ -1,0 +1,202 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Fragment, useState, type FormEvent } from 'react'
+import { Icon } from '../../components/Icon'
+import TopBar from '../../components/TopBar'
+import { db } from '../../db'
+import { addDays, endOfMonth, fromKey, relativeDayLabel, startOfMonth, startOfWeek, toKey, nowTime } from '../../lib/date'
+import { formatClock, formatHM, parseClock } from '../../lib/duration'
+import { clearStopwatch, elapsedSeconds, pauseStopwatch, resumeStopwatch, startStopwatch } from '../../lib/stopwatch'
+import { useStopwatch } from '../../lib/useStopwatch'
+import { accentStyle } from '../../modules'
+import { studyBetween, totalSeconds, type StudySession } from '../../programming/study'
+import { STUDY_TIMER } from './ProgrammingHome'
+
+export default function StudyPage() {
+  const timer = useStopwatch(STUDY_TIMER)
+  const [finishing, setFinishing] = useState(false)
+  const todayKey = toKey(new Date())
+  const data = useLiveQuery(async () => {
+    const today = fromKey(todayKey)!
+    const monday = startOfWeek(today)
+    const month = startOfMonth(today)
+    const [recent, week, monthList] = await Promise.all([
+      studyBetween(toKey(addDays(today, -60)), todayKey),
+      studyBetween(toKey(monday), toKey(addDays(monday, 6))),
+      studyBetween(toKey(month), toKey(endOfMonth(month))),
+    ])
+    return {
+      recent,
+      today: totalSeconds(recent.filter((s) => s.date === todayKey)),
+      week: totalSeconds(week),
+      month: totalSeconds(monthList),
+    }
+  }, [todayKey])
+  if (!data || timer.loading) return null
+
+  async function stop() {
+    await pauseStopwatch(STUDY_TIMER)
+    setFinishing(true)
+  }
+
+  const days = [...new Set(data.recent.map((s) => s.date))]
+
+  return (
+    <main className="page" style={accentStyle('programming')}>
+      <TopBar back="/programming" backLabel="Προγραμματισμός" />
+      <h1 className="large-title">Μελέτη</h1>
+
+      <section className="card study-timer">
+        <span className="timer-status">{timer.state ? (timer.paused ? 'Σε παύση' : 'Μελετάς') : 'Έτοιμο'}</span>
+        <span className="timer-time timer-time--medium" role="timer">
+          {formatClock(timer.seconds)}
+        </span>
+        {!timer.state && (
+          <button className="btn btn-primary btn-big" onClick={() => void startStopwatch(STUDY_TIMER)}>
+            <Icon name="play" size={20} />
+            Έναρξη μελέτης
+          </button>
+        )}
+        {timer.state && !finishing && (
+          <div className="action-row">
+            {timer.paused ? (
+              <button className="btn" onClick={() => void resumeStopwatch(STUDY_TIMER)}>
+                <Icon name="play" size={20} />
+                Συνέχεια
+              </button>
+            ) : (
+              <button className="btn" onClick={() => void pauseStopwatch(STUDY_TIMER)}>
+                <Icon name="pause" size={20} />
+                Παύση
+              </button>
+            )}
+            <button className="btn btn-primary" onClick={() => void stop()}>
+              Τέλος
+            </button>
+          </div>
+        )}
+      </section>
+
+      {timer.state && finishing && (
+        <FinishForm
+          startedAt={timer.state.startedAt}
+          seconds={elapsedSeconds(timer.state)}
+          onDone={() => setFinishing(false)}
+        />
+      )}
+
+      <section className="card totals section-gap">
+        <div className="total">
+          <span className="total-label">Σήμερα</span>
+          <span className="total-value">{formatHM(data.today)}</span>
+        </div>
+        <div className="total">
+          <span className="total-label">Εβδομάδα</span>
+          <span className="total-value">{formatHM(data.week)}</span>
+        </div>
+        <div className="total">
+          <span className="total-label">Μήνας</span>
+          <span className="total-value">{formatHM(data.month)}</span>
+        </div>
+      </section>
+
+      {days.map((day) => {
+        const list = data.recent.filter((s) => s.date === day)
+        return (
+          <Fragment key={day}>
+            <h2 className="section-title">
+              {relativeDayLabel(day)} · {formatHM(totalSeconds(list))}
+            </h2>
+            <section className="card list-card">
+              {list.map((s) => (
+                <SessionRow key={s.id} session={s} />
+              ))}
+            </section>
+          </Fragment>
+        )
+      })}
+    </main>
+  )
+}
+
+function SessionRow({ session: s }: { session: StudySession }) {
+  async function remove() {
+    if (window.confirm('Να διαγραφεί αυτή η μελέτη;')) await db.studySessions.delete(s.id)
+  }
+  return (
+    <div className="list-row">
+      <span className="list-text">
+        <span className="list-title">{s.note.trim() || 'Μελέτη'}</span>
+        <span className="list-meta">
+          {nowTime(new Date(s.startedAt))} · {formatHM(s.duration)}
+        </span>
+      </span>
+      <button type="button" className="icon-btn icon-btn--sm" aria-label="Διαγραφή" onClick={() => void remove()}>
+        <Icon name="close" size={16} />
+      </button>
+    </div>
+  )
+}
+
+function FinishForm({ startedAt, seconds, onDone }: { startedAt: number; seconds: number; onDone: () => void }) {
+  const [note, setNote] = useState('')
+  const [duration, setDuration] = useState(formatClock(seconds))
+  const [error, setError] = useState<string | null>(null)
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    const total = parseClock(duration)
+    if (!total) return setError('Γράψε τη διάρκεια, π.χ. 1:25:00')
+    await db.studySessions.add({
+      id: crypto.randomUUID(),
+      date: toKey(new Date(startedAt)),
+      startedAt,
+      duration: total,
+      note: note.trim(),
+      createdAt: Date.now(),
+    })
+    await clearStopwatch(STUDY_TIMER)
+    onDone()
+  }
+
+  async function discard() {
+    if (!window.confirm('Να μην κρατηθεί αυτός ο χρόνος;')) return
+    await clearStopwatch(STUDY_TIMER)
+    onDone()
+  }
+
+  return (
+    <form className="card form section-gap" onSubmit={save} noValidate>
+      <label className="field">
+        <span className="field-label">Τι έκανες;</span>
+        <textarea
+          className="input"
+          rows={3}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="π.χ. Python: decorators και context managers"
+          autoFocus
+        />
+      </label>
+      <label className="field">
+        <span className="field-label">Διάρκεια</span>
+        <input className="input" value={duration} onChange={(e) => setDuration(e.target.value)} />
+      </label>
+      {error && (
+        <p className="message message--error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="btn-stack">
+        <button type="submit" className="btn btn-primary">
+          Αποθήκευση
+        </button>
+        <button type="button" className="btn" onClick={onDone}>
+          Πίσω στο χρονόμετρο
+        </button>
+        <button type="button" className="btn btn-danger" onClick={() => void discard()}>
+          Να μην κρατηθεί
+        </button>
+      </div>
+    </form>
+  )
+}

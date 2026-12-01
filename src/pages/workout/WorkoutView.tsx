@@ -1,0 +1,109 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Icon } from '../../components/Icon'
+import TopBar from '../../components/TopBar'
+import { formatWeekdayDayMonth, fromKey } from '../../lib/date'
+import { formatClock } from '../../lib/duration'
+import { accentStyle } from '../../modules'
+import { allWorkouts, deleteWorkout, previousOf } from '../../workout/data'
+import { EXERCISES, compareWorkouts, timeTolerance, totalReps } from '../../workout/model'
+import { formatPace } from './WorkoutHome'
+
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0')
+const signedClock = (s: number) => (s > 0 ? `+${formatClock(s)}` : s < 0 ? `−${formatClock(-s)}` : '±0:00')
+/** For reps more is better; for time less is better. */
+const deltaClass = (n: number, lessIsBetter = false) => {
+  const good = lessIsBetter ? n < 0 : n > 0
+  const bad = lessIsBetter ? n > 0 : n < 0
+  return good ? 'delta is-pos' : bad ? 'delta is-neg' : 'delta'
+}
+
+export default function WorkoutView() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const data = useLiveQuery(async () => {
+    const list = await allWorkouts()
+    const workout = list.find((w) => w.id === id) ?? null
+    return { workout, previous: workout ? (previousOf(list, workout) ?? null) : null }
+  }, [id])
+  if (!data) return null
+  if (!data.workout) return <Navigate to="/workout" replace />
+
+  const { workout: w, previous: prev } = data
+  const c = compareWorkouts(w, prev ?? undefined)
+
+  async function remove() {
+    if (!window.confirm('Να διαγραφεί η προπόνηση;')) return
+    await deleteWorkout(w.id)
+    void navigate('/workout', { replace: true })
+  }
+
+  return (
+    <main className="page" style={accentStyle('workout')}>
+      <TopBar
+        back="/workout"
+        backLabel="Γυμναστική"
+        right={
+          <Link to={`/workout/${w.id}/edit`} className="text-btn">
+            Επεξεργασία
+          </Link>
+        }
+      />
+      <h1 className="large-title">{formatWeekdayDayMonth(fromKey(w.date)!)}</h1>
+
+      <section className={`card verdict-card verdict-${c.verdict}`}>
+        <p>{c.message}</p>
+      </section>
+
+      <section className="card totals section-gap">
+        <div className="total">
+          <span className="total-label">Χρόνος</span>
+          <span className="total-value">{formatClock(w.duration)}</span>
+          {prev && (
+            // Within the tolerance it counts as the same time, so it is shown neutral.
+            <span className={Math.abs(c.secondsDelta) <= timeTolerance(prev) ? 'delta' : deltaClass(c.secondsDelta, true)}>
+              {signedClock(c.secondsDelta)}
+            </span>
+          )}
+        </div>
+        <div className="total">
+          <span className="total-label">Επαναλήψεις</span>
+          <span className="total-value">{totalReps(w.reps)}</span>
+          {prev && <span className={deltaClass(c.repsDelta)}>{signed(c.repsDelta)}</span>}
+        </div>
+        <div className="total">
+          <span className="total-label">Ρυθμός</span>
+          <span className="total-value">{formatPace(w).replace(' επαν./λεπτό', '')}</span>
+          <span className="delta">επαν./λεπτό</span>
+        </div>
+      </section>
+
+      <h2 className="section-title">Ασκήσεις{prev ? ' · σε σχέση με την προηγούμενη' : ''}</h2>
+      <section className="card list-card">
+        {EXERCISES.map((ex) => (
+          <div key={ex.id} className="list-row">
+            <span className="list-text">
+              <span className="list-title">{ex.label}</span>
+              <span className="list-meta">{ex.english}</span>
+            </span>
+            {prev && <span className={deltaClass(w.reps[ex.id] - prev.reps[ex.id])}>{signed(w.reps[ex.id] - prev.reps[ex.id])}</span>}
+            <span className="list-value">{w.reps[ex.id]}</span>
+          </div>
+        ))}
+      </section>
+
+      {w.note && (
+        <section className="card section-gap">
+          <p className="recipe">{w.note}</p>
+        </section>
+      )}
+
+      <div className="btn-stack">
+        <button className="btn btn-danger" onClick={() => void remove()}>
+          <Icon name="trash" size={20} />
+          Διαγραφή
+        </button>
+      </div>
+    </main>
+  )
+}

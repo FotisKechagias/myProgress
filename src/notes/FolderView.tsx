@@ -1,0 +1,114 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link, useNavigate } from 'react-router'
+import { Icon } from '../components/Icon'
+import { relativeDayLabel, toKey } from '../lib/date'
+import { areaInfo } from './areas'
+import { createFolder, foldersOf, notesOf } from './data'
+import { firstTextLine, noteTitle, type Note, type NoteArea } from './model'
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+export function NoteRow({ note }: { note: Note }) {
+  const preview = note.title.trim() ? firstTextLine(note.text) : ''
+  return (
+    <Link to={`/notes/${note.id}`} className="list-row">
+      <span className="note-icon">
+        <Icon name="note" size={18} />
+      </span>
+      <span className="list-text">
+        <span className="list-title">{noteTitle(note)}</span>
+        <span className="list-meta">
+          {relativeDayLabel(toKey(new Date(note.updatedAt)))}
+          {preview && ` · ${preview}`}
+        </span>
+      </span>
+      <Icon name="chevronRight" size={18} className="chevron" />
+    </Link>
+  )
+}
+
+/** Subfolders and notes of one folder (or of the area's top level), with "new" buttons. */
+export default function FolderView({ area, folderId }: { area: NoteArea; folderId: string | null }) {
+  const navigate = useNavigate()
+  const data = useLiveQuery(async () => {
+    const [folders, notes] = await Promise.all([foldersOf(area), notesOf(area)])
+    return { folders, notes }
+  }, [area])
+  if (!data) return null
+
+  const info = areaInfo(area)
+  const subfolders = data.folders.filter((f) => f.parentId === folderId)
+  const notes = data.notes.filter((n) => n.folderId === folderId)
+  const contents = (id: string) => {
+    const folders = data.folders.filter((f) => f.parentId === id).length
+    const count = data.notes.filter((n) => n.folderId === id).length
+    return [folders ? plural(folders, 'φάκελος', 'φάκελοι') : '', plural(count, 'σημείωση', 'σημειώσεις')]
+      .filter(Boolean)
+      .join(' · ')
+  }
+
+  async function addFolder() {
+    const name = window.prompt('Όνομα φακέλου', '')
+    if (name?.trim()) await createFolder(area, folderId, name)
+  }
+
+  function addNote() {
+    const params = new URLSearchParams({ new: '1', area })
+    if (folderId) params.set('folder', folderId)
+    void navigate(`/notes/${crypto.randomUUID()}?${params}`)
+  }
+
+  return (
+    <>
+      <div className="action-row">
+        <button className="btn" onClick={() => void addFolder()}>
+          <Icon name="folder" size={20} />
+          Φάκελος
+        </button>
+        <button className="btn btn-primary" onClick={addNote}>
+          <Icon name="pencil" size={20} />
+          Σημείωση
+        </button>
+      </div>
+
+      {subfolders.length === 0 && notes.length === 0 && (
+        <section className="card empty">
+          <span className="empty-icon">
+            <Icon name="folder" size={26} />
+          </span>
+          <p className="empty-title">Άδειος φάκελος</p>
+          <p className="muted">
+            {folderId
+              ? 'Πρόσθεσε σημειώσεις ή υποφακέλους.'
+              : 'Φτιάξε έναν φάκελο για κάθε γλώσσα ή project, π.χ. «Python» ή «JavaScript».'}
+          </p>
+        </section>
+      )}
+
+      {subfolders.length > 0 && (
+        <section className="card list-card">
+          {subfolders.map((f) => (
+            <Link key={f.id} to={info.folderPath(f.id)} className="list-row">
+              <span className="folder-icon">
+                <Icon name="folder" size={18} />
+              </span>
+              <span className="list-text">
+                <span className="list-title">{f.name}</span>
+                <span className="list-meta">{contents(f.id)}</span>
+              </span>
+              <Icon name="chevronRight" size={18} className="chevron" />
+            </Link>
+          ))}
+        </section>
+      )}
+
+      {notes.length > 0 && (
+        <section className="card list-card section-gap">
+          {notes.map((n) => (
+            <NoteRow key={n.id} note={n} />
+          ))}
+        </section>
+      )}
+    </>
+  )
+}

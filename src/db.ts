@@ -2,6 +2,9 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { CalendarEvent } from './calendar/events'
 import type { Meal, PlanEntry, WaterLog } from './diet/model'
 import type { AccountRow, FixedExpense, Transaction } from './finance/model'
+import type { Folder, Note } from './notes/model'
+import type { StudySession } from './programming/study'
+import type { WorkoutSession } from './workout/model'
 
 /** Small key/value store for app settings (e.g. when the last backup was made). */
 export interface MetaRow {
@@ -25,6 +28,10 @@ export const db = new Dexie('myProgress') as Dexie & {
   meals: EntityTable<Meal, 'id'>
   mealPlan: EntityTable<PlanEntry, 'id'>
   waterLogs: EntityTable<WaterLog, 'id'>
+  workouts: EntityTable<WorkoutSession, 'id'>
+  studySessions: EntityTable<StudySession, 'id'>
+  folders: EntityTable<Folder, 'id'>
+  notes: EntityTable<Note, 'id'>
 }
 
 db.version(1).stores({
@@ -48,6 +55,14 @@ db.version(4).stores({
   meals: 'id',
   mealPlan: 'id, date',
   waterLogs: 'id, date',
+})
+
+// Phase 5: workouts, study sessions, notes
+db.version(5).stores({
+  workouts: 'id, date',
+  studySessions: 'id, date',
+  folders: 'id, area',
+  notes: 'id, area, updatedAt',
 })
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {

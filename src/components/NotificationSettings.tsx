@@ -198,6 +198,16 @@ export default function NotificationSettings() {
         onChange={(financeWeekly) => savePrefs((p) => ({ ...p, financeWeekly }))}
       />
       <WaterRow pref={prefs.water} onChange={(water) => savePrefs((p) => ({ ...p, water }))} />
+      <PrefRow
+        label="Μελέτη εβδομάδας (Κυριακή)"
+        pref={prefs.studyWeekly}
+        onChange={(studyWeekly) => savePrefs((p) => ({ ...p, studyWeekly }))}
+      />
+      <PrefRow
+        label="Μελέτη μήνα (την 1η του μήνα)"
+        pref={prefs.studyMonthly}
+        onChange={(studyMonthly) => savePrefs((p) => ({ ...p, studyMonthly }))}
+      />
       <p className="card-text pref-note">Για τα events, την υπενθύμιση τη διαλέγεις μέσα σε κάθε event.</p>
 
       {blocked && (

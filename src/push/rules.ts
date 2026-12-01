@@ -15,6 +15,10 @@ export interface NotificationPrefs {
   /** Sunday, at the given time. */
   financeWeekly: TimedPref
   water: WaterPref
+  /** Sunday, at the given time. */
+  studyWeekly: TimedPref
+  /** The 1st of each month, about the month that ended. */
+  studyMonthly: TimedPref
 }
 
 export const PREFS_KEY = 'notificationPrefs'
@@ -23,6 +27,8 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   financeEvening: { on: true, time: '22:00' },
   financeWeekly: { on: true, time: '21:00' },
   water: { on: true, from: '08:00', to: '20:00', every: 45 },
+  studyWeekly: { on: true, time: '20:30' },
+  studyMonthly: { on: true, time: '09:00' },
 }
 
 export async function getPrefs(): Promise<NotificationPrefs> {
@@ -92,6 +98,42 @@ export function waterRules(prefs: NotificationPrefs): Rule[] {
   ]
 }
 
+/** How much was studied: every Sunday for the week, and on the 1st for the month that ended. */
+export function studyRules(prefs: NotificationPrefs): Rule[] {
+  const rules: Rule[] = []
+  if (prefs.studyWeekly.on) {
+    rules.push({
+      id: 'study-weekly',
+      type: 'daily',
+      weekdays: [SUNDAY],
+      time: prefs.studyWeekly.time,
+      push: {
+        kind: 'study-weekly',
+        title: 'Μελέτη εβδομάδας',
+        body: 'Δες πόσο διάβασες αυτή την εβδομάδα.',
+        url: '#/programming/study',
+        ttl: 12 * 3600,
+      },
+    })
+  }
+  if (prefs.studyMonthly.on) {
+    rules.push({
+      id: 'study-monthly',
+      type: 'monthly',
+      day: 1,
+      time: prefs.studyMonthly.time,
+      push: {
+        kind: 'study-monthly',
+        title: 'Μελέτη μήνα',
+        body: 'Δες πόσο διάβασες τον μήνα που πέρασε.',
+        url: '#/programming/study',
+        ttl: 24 * 3600,
+      },
+    })
+  }
+  return rules
+}
+
 /** Text under the event title, as seen when the reminder arrives. */
 export function reminderText(e: CalendarEvent, reminder: number): string {
   if (e.allDay) return reminder > 0 ? 'Αύριο, όλη μέρα' : 'Σήμερα, όλη μέρα'
@@ -130,5 +172,5 @@ export function eventRules(events: CalendarEvent[], now: Date): Rule[] {
 /** Everything the server should send for this device. */
 export async function buildRules(now = new Date()): Promise<Rule[]> {
   const [prefs, events] = await Promise.all([getPrefs(), db.events.toArray()])
-  return [...financeRules(prefs), ...waterRules(prefs), ...eventRules(events, now)]
+  return [...financeRules(prefs), ...waterRules(prefs), ...studyRules(prefs), ...eventRules(events, now)]
 }

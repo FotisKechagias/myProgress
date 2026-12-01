@@ -1,6 +1,8 @@
 import { dietDayProvider } from '../diet/calendar'
 import { financeDayProvider } from '../finance/calendar'
 import type { ModuleId } from '../modules'
+import { studyDayProvider } from '../programming/calendar'
+import { workoutDayProvider } from '../workout/calendar'
 import { eventsDayProvider } from './eventsProvider'
 
 /** One line in the day view, e.g. "Έξοδα ημέρας — 23,40 €". */
@@ -21,7 +23,13 @@ export interface DayProvider {
 }
 
 // Each module adds its provider here as it gets built. The order is the order of the dots.
-export const dayProviders: DayProvider[] = [eventsDayProvider, financeDayProvider, dietDayProvider]
+export const dayProviders: DayProvider[] = [
+  eventsDayProvider,
+  financeDayProvider,
+  dietDayProvider,
+  workoutDayProvider,
+  studyDayProvider,
+]
 
 export async function entriesForDay(day: string): Promise<DayEntry[]> {
   const lists = await Promise.all(dayProviders.map((p) => p.entriesForDay(day)))

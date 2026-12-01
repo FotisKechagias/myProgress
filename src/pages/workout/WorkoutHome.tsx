@@ -1,0 +1,94 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link, useNavigate } from 'react-router'
+import { Icon } from '../../components/Icon'
+import TopBar from '../../components/TopBar'
+import { relativeDayLabel } from '../../lib/date'
+import { formatClock } from '../../lib/duration'
+import { startStopwatch } from '../../lib/stopwatch'
+import { useStopwatch } from '../../lib/useStopwatch'
+import { accentStyle } from '../../modules'
+import { allWorkouts, previousOf } from '../../workout/data'
+import { compareWorkouts, goalText, repsPerMinute, totalReps } from '../../workout/model'
+
+export const WORKOUT_TIMER = 'stopwatch:workout'
+
+export const formatPace = (w: Parameters<typeof repsPerMinute>[0]) =>
+  `${repsPerMinute(w).toFixed(1).replace('.', ',')} επαν./λεπτό`
+
+export default function WorkoutHome() {
+  const navigate = useNavigate()
+  const list = useLiveQuery(allWorkouts, [])
+  const timer = useStopwatch(WORKOUT_TIMER)
+  if (!list || timer.loading) return null
+  const last = list[0]
+
+  async function start() {
+    await startStopwatch(WORKOUT_TIMER)
+    void navigate('/workout/timer')
+  }
+
+  return (
+    <main className="page" style={accentStyle('workout')}>
+      <TopBar back="/" backLabel="Αρχική" />
+      <h1 className="large-title">Γυμναστική</h1>
+
+      {timer.state ? (
+        <Link to="/workout/timer" className="card timer-banner">
+          <span className="timer-banner-text">
+            <span className="timer-banner-label">{timer.paused ? 'Προπόνηση σε παύση' : 'Προπόνηση σε εξέλιξη'}</span>
+            <span className="timer-banner-time">{formatClock(timer.seconds)}</span>
+          </span>
+          <Icon name="chevronRight" size={20} className="chevron" />
+        </Link>
+      ) : (
+        <div className="btn-stack">
+          <button className="btn btn-primary btn-big" onClick={() => void start()}>
+            <Icon name="play" size={20} />
+            Έναρξη προπόνησης
+          </button>
+          <Link to="/workout/new" className="btn">
+            Καταχώρηση χωρίς χρονόμετρο
+          </Link>
+        </div>
+      )}
+
+      {last && (
+        <>
+          <h2 className="section-title">Στόχος για την επόμενη</h2>
+          <section className="card goal-card">
+            <p>{goalText(last)}</p>
+          </section>
+        </>
+      )}
+
+      <h2 className="section-title">Προπονήσεις</h2>
+      {list.length === 0 ? (
+        <section className="card">
+          <p className="card-text">
+            Δεν υπάρχει ακόμα καμία. Η πρώτη θα γίνει το μέτρο σύγκρισης: μετά στόχος είναι περισσότερες επαναλήψεις
+            στον ίδιο χρόνο, ή ίδιες σε λιγότερο.
+          </p>
+        </section>
+      ) : (
+        <section className="card list-card">
+          {list.map((w) => {
+            const c = compareWorkouts(w, previousOf(list, w))
+            return (
+              <Link key={w.id} to={`/workout/${w.id}`} className="list-row">
+                <span className={`verdict-dot verdict-${c.verdict}`} aria-hidden="true" />
+                <span className="list-text">
+                  <span className="list-title">{relativeDayLabel(w.date)}</span>
+                  <span className="list-meta">
+                    {formatClock(w.duration)} · {formatPace(w)}
+                  </span>
+                </span>
+                <span className="list-value">{totalReps(w.reps)}</span>
+                <Icon name="chevronRight" size={18} className="chevron" />
+              </Link>
+            )
+          })}
+        </section>
+      )}
+    </main>
+  )
+}

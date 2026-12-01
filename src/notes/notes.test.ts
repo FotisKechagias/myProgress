@@ -1,0 +1,91 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '../db'
+import {
+  createFolder,
+  deleteFolder,
+  folderContents,
+  folderPath,
+  foldersOf,
+  moveNote,
+  notesOf,
+  saveNote,
+  searchNotes,
+} from './data'
+import { noteTitle, type Note } from './model'
+
+const note = (id: string, folderId: string | null, title: string, text = '', area = 'programming'): Note => ({
+  id,
+  area,
+  folderId,
+  title,
+  content: null,
+  text,
+  createdAt: 0,
+  updatedAt: Number(id.replace(/\D/g, '')) || 0,
+})
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+})
+
+describe('folders', () => {
+  it('nest, and know their path from the top', async () => {
+    const python = await createFolder('programming', null, 'Python')
+    const lessons = await createFolder('programming', python, 'Μαθήματα')
+    const decorators = await createFolder('programming', lessons, 'Decorators')
+    const folders = await foldersOf('programming')
+    expect(folderPath(folders, decorators).map((f) => f.name)).toEqual(['Python', 'Μαθήματα', 'Decorators'])
+    expect(folderPath(folders, null)).toEqual([])
+  })
+
+  it('deleting a folder removes everything inside it, at any depth, and nothing else', async () => {
+    const python = await createFolder('programming', null, 'Python')
+    const lessons = await createFolder('programming', python, 'Μαθήματα')
+    const deep = await createFolder('programming', lessons, 'Decorators')
+    const js = await createFolder('programming', null, 'JavaScript')
+    await saveNote(note('n1', python, 'Εισαγωγή'))
+    await saveNote(note('n2', deep, 'Decorators'))
+    await saveNote(note('n3', js, 'Promises'))
+    await saveNote(note('n4', null, 'Ιδέες'))
+
+    expect(await folderContents(python)).toEqual({ folders: 2, notes: 2 })
+    await deleteFolder(python)
+
+    expect((await foldersOf('programming')).map((f) => f.name)).toEqual(['JavaScript'])
+    expect((await notesOf('programming')).map((n) => n.id).sort()).toEqual(['n3', 'n4'])
+  })
+
+  it('belong to their area only', async () => {
+    await createFolder('programming', null, 'Python')
+    await createFolder('jw-study', null, 'Μελέτη')
+    expect((await foldersOf('programming')).map((f) => f.name)).toEqual(['Python'])
+  })
+})
+
+describe('notes', () => {
+  it('move between folders', async () => {
+    const a = await createFolder('programming', null, 'A')
+    await saveNote(note('n1', null, 'Σημείωση'))
+    await moveNote('n1', a)
+    expect((await db.notes.get('n1'))?.folderId).toBe(a)
+  })
+
+  it('without a title are named after their first line', () => {
+    expect(noteTitle(note('n1', null, '  ', '\n  Πρώτη γραμμή\nδεύτερη'))).toBe('Πρώτη γραμμή')
+    expect(noteTitle(note('n1', null, '', ''))).toBe('Χωρίς τίτλο')
+  })
+
+  it('are found by every word, ignoring case and accents', () => {
+    const notes = [
+      note('n1', null, 'Decorators στην Python', 'Συναρτήσεις που τυλίγουν συναρτήσεις'),
+      note('n2', null, 'Promises', 'async και await στη JavaScript'),
+    ]
+    expect(searchNotes(notes, 'PYTHON').map((n) => n.id)).toEqual(['n1'])
+    expect(searchNotes(notes, 'συναρτησεις τυλιγουν').map((n) => n.id)).toEqual(['n1'])
+    expect(searchNotes(notes, 'await javascript').map((n) => n.id)).toEqual(['n2'])
+    expect(searchNotes(notes, 'python await')).toEqual([])
+    expect(searchNotes(notes, '   ')).toEqual([])
+  })
+})
