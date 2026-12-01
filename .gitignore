@@ -3,3 +3,8 @@ dist
 dev-dist
 *.local
 .DS_Store
+
+# Notification server: private key and local Wrangler state
+.dev.vars
+.wrangler
+push-server/worker-configuration.d.ts

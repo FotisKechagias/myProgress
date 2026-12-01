@@ -5,7 +5,10 @@ import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
 import { addDays, formatDayMonthYear, formatWeekday, fromKey, toKey, toMonthKey } from '../lib/date'
 import { useSwipe } from '../lib/useSwipe'
-import { MODULES, accentStyle } from '../modules'
+import { accentStyle, moduleById, type ModuleId } from '../modules'
+
+/** The day's schedule first, then what was recorded in each module. */
+const DAY_ORDER: ModuleId[] = ['calendar', 'finance', 'diet', 'workout', 'programming', 'jw']
 
 export default function CalendarDay() {
   const { date } = useParams()
@@ -26,9 +29,9 @@ export default function CalendarDay() {
 
   const todayKey = toKey(new Date())
   const isToday = key === todayKey
-  const groups = MODULES.map((m) => ({ module: m, items: (entries ?? []).filter((e) => e.module === m.id) })).filter(
-    (g) => g.items.length > 0,
-  )
+  const groups = DAY_ORDER.map(moduleById)
+    .map((m) => ({ module: m, items: (entries ?? []).filter((e) => e.module === m.id) }))
+    .filter((g) => g.items.length > 0)
 
   return (
     <main className="page" {...swipe}>
@@ -66,7 +69,7 @@ export default function CalendarDay() {
             <span className="module-icon module-icon--sm">
               <Icon name={module.icon} size={18} />
             </span>
-            {module.title}
+            {module.id === 'calendar' ? 'Πρόγραμμα' : module.title}
           </h2>
           <ul className="entry-list">
             {items.map((entry) => (
@@ -75,6 +78,13 @@ export default function CalendarDay() {
           </ul>
         </section>
       ))}
+
+      <div className="btn-stack">
+        <Link to={`/calendar/event/new?date=${key}`} className="btn">
+          <Icon name="plus" size={20} />
+          Νέο event
+        </Link>
+      </div>
     </main>
   )
 }

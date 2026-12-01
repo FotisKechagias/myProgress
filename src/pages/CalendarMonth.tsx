@@ -1,33 +1,41 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router'
+import { occurrencesBetween, repeatLabel } from '../calendar/events'
 import { daysWithData } from '../calendar/providers'
 import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
+import { db } from '../db'
 import {
   WEEKDAYS_SHORT,
+  addDays,
   addMonths,
   formatDayMonthYear,
   formatMonthYear,
+  fromKey,
   fromMonthKey,
   monthGrid,
+  relativeDayLabel,
   startOfMonth,
   toKey,
   toMonthKey,
 } from '../lib/date'
 import { useSwipe } from '../lib/useSwipe'
-import { accentStyle, moduleById } from '../modules'
+import { accentStyle } from '../modules'
 
 export default function CalendarMonth() {
   const [params, setParams] = useSearchParams()
   const today = new Date()
+  const todayKey = toKey(today)
   const month = fromMonthKey(params.get('m')) ?? startOfMonth(today)
   const days = monthGrid(month)
   const from = toKey(days[0])
   const to = toKey(days[days.length - 1])
   const marked = useLiveQuery(() => daysWithData(from, to), [from, to])
-  const todayKey = toKey(today)
+  const upcoming = useLiveQuery(async () => {
+    const start = fromKey(todayKey)!
+    return occurrencesBetween(await db.events.toArray(), start, addDays(start, 6))
+  }, [todayKey])
   const isCurrentMonth = toMonthKey(month) === toMonthKey(today)
-  const upcoming = moduleById('calendar')
 
   const showMonth = (delta: number) => setParams({ m: toMonthKey(addMonths(month, delta)) }, { replace: true })
   const swipe = useSwipe(
@@ -83,17 +91,34 @@ export default function CalendarMonth() {
         </div>
       </section>
 
-      <section className="card">
-        <span className="badge">
-          <Icon name="clock" size={15} />
-          Έρχεται στη φάση {upcoming.phase}
-        </span>
-        <ul className="plan-list plan-list--spaced">
-          {upcoming.planned.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </section>
+      <div className="btn-stack">
+        <Link to="/calendar/event/new" className="btn btn-primary">
+          <Icon name="plus" size={20} />
+          Νέο event
+        </Link>
+      </div>
+
+      <h2 className="section-title">Επόμενες 7 μέρες</h2>
+      {upcoming && (
+        <section className="card list-card">
+          {upcoming.length === 0 ? (
+            <p className="card-text">Δεν έχεις τίποτα προγραμματισμένο.</p>
+          ) : (
+            upcoming.map(({ event, date }) => (
+              <Link key={`${event.id}-${date}`} to={`/calendar/event/${event.id}`} className="list-row">
+                <span className="list-text">
+                  <span className="list-title">{event.title}</span>
+                  <span className="list-meta">
+                    {relativeDayLabel(date)} · {event.allDay ? 'Όλη μέρα' : event.time}
+                    {repeatLabel(event) ? ` · ${repeatLabel(event)}` : ''}
+                  </span>
+                </span>
+                <Icon name="chevronRight" size={18} className="chevron" />
+              </Link>
+            ))
+          )}
+        </section>
+      )}
     </main>
   )
 }

@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { CalendarEvent } from './calendar/events'
 import type { AccountRow, FixedExpense, Transaction } from './finance/model'
 
 /** Small key/value store for app settings (e.g. when the last backup was made). */
@@ -8,6 +9,10 @@ export interface MetaRow {
 }
 
 export const LAST_BACKUP_KEY = 'lastBackupAt'
+export const PUSH_DEVICE_KEY = 'pushDevice'
+export const PUSH_SYNC_KEY = 'pushSync'
+/** Settings that belong to this phone only: never put in backups, kept when restoring one. */
+export const DEVICE_ONLY_KEYS = [PUSH_DEVICE_KEY, PUSH_SYNC_KEY]
 
 // Each module adds its tables in a new db.version(n) as it gets built.
 export const db = new Dexie('myProgress') as Dexie & {
@@ -15,6 +20,7 @@ export const db = new Dexie('myProgress') as Dexie & {
   transactions: EntityTable<Transaction, 'id'>
   fixedExpenses: EntityTable<FixedExpense, 'id'>
   accounts: EntityTable<AccountRow, 'id'>
+  events: EntityTable<CalendarEvent, 'id'>
 }
 
 db.version(1).stores({
@@ -26,6 +32,11 @@ db.version(2).stores({
   transactions: 'id, date',
   fixedExpenses: 'id',
   accounts: 'id',
+})
+
+// Phase 3: calendar events
+db.version(3).stores({
+  events: 'id',
 })
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {

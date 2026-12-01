@@ -1,6 +1,11 @@
 import { exportDB, importInto, peakImportFile } from 'dexie-export-import'
-import { db } from '../db'
+import { DEVICE_ONLY_KEYS, db, type MetaRow } from '../db'
 import { toKey } from './date'
+
+/** This phone's own settings (e.g. its notification identity) never travel in a backup. */
+const isDeviceOnly = (table: string, value: unknown) =>
+  table === 'meta' && DEVICE_ONLY_KEYS.includes((value as MetaRow).key)
+const shareable = (table: string, value: unknown) => !isDeviceOnly(table, value)
 
 export type DeliveryResult = 'shared' | 'downloaded' | 'cancelled' | 'needs-tap'
 
@@ -8,7 +13,7 @@ export type DeliveryResult = 'shared' | 'downloaded' | 'cancelled' | 'needs-tap'
 export class BackupFileError extends Error {}
 
 export async function createBackupFile(): Promise<File> {
-  const blob = await exportDB(db)
+  const blob = await exportDB(db, { filter: shareable })
   return new File([blob], `myProgress-backup-${toKey(new Date())}.json`, { type: 'application/json' })
 }
 
@@ -54,6 +59,7 @@ export async function restoreFromFile(file: File): Promise<void> {
   }
 
   const previous = await exportDB(db)
+  const deviceOnly = (await db.meta.bulkGet(DEVICE_ONLY_KEYS)).filter((row): row is MetaRow => !!row)
   try {
     await clearAllTables()
     await importInto(db, file, {
@@ -61,7 +67,9 @@ export async function restoreFromFile(file: File): Promise<void> {
       acceptMissingTables: true,
       acceptChangedPrimaryKey: true,
       overwriteValues: true,
+      filter: shareable,
     })
+    await db.meta.bulkPut(deviceOnly)
   } catch (err) {
     await clearAllTables()
     await importInto(db, previous, { overwriteValues: true })

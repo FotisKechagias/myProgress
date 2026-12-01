@@ -1,0 +1,183 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { getMeta, setMeta } from '../db'
+import {
+  DEVICE_KEY,
+  LOST,
+  SYNC_KEY,
+  disableNotifications,
+  enableNotifications,
+  pushSupport,
+  sendTestNotification,
+  type PushDevice,
+  type SyncState,
+} from '../push/client'
+import { PREFS_KEY, getPrefs, type NotificationPrefs, type TimedPref } from '../push/rules'
+import { Icon } from './Icon'
+
+interface Message {
+  kind: 'ok' | 'error'
+  text: string
+}
+
+function PrefRow({ label, pref, onChange }: { label: string; pref: TimedPref; onChange: (pref: TimedPref) => void }) {
+  return (
+    <div className="pref">
+      <label className="pref-main">
+        <span>{label}</span>
+        <input
+          type="checkbox"
+          className="switch"
+          checked={pref.on}
+          onChange={(e) => onChange({ ...pref, on: e.target.checked })}
+        />
+      </label>
+      {pref.on && (
+        <label className="pref-time">
+          <span>Ώρα</span>
+          <input
+            type="time"
+            className="input"
+            value={pref.time}
+            onChange={(e) => e.target.value && onChange({ ...pref, time: e.target.value })}
+          />
+        </label>
+      )}
+    </div>
+  )
+}
+
+export default function NotificationSettings() {
+  const support = pushSupport()
+  const device = useLiveQuery(() => getMeta<PushDevice>(DEVICE_KEY).then((d) => d ?? null), [])
+  const sync = useLiveQuery(() => getMeta<SyncState>(SYNC_KEY).then((s) => s ?? null), [])
+  const prefs = useLiveQuery(getPrefs, [])
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<Message | null>(null)
+
+  async function run(action: () => Promise<void>, success?: string) {
+    setBusy(true)
+    setMessage(null)
+    try {
+      await action()
+      if (success) setMessage({ kind: 'ok', text: success })
+    } catch (err) {
+      setMessage({ kind: 'error', text: err instanceof Error ? err.message : String(err) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const savePrefs = (change: (p: NotificationPrefs) => NotificationPrefs) => {
+    if (prefs) void setMeta(PREFS_KEY, change(prefs))
+  }
+
+  if (support === 'needs-install') {
+    return (
+      <section className="card">
+        <p className="card-text">
+          Στο iPhone οι ειδοποιήσεις δουλεύουν μόνο όταν το myProgress είναι στην αρχική οθόνη. Πρόσθεσέ το (Κοινοποίηση
+          → «Προσθήκη στην οθόνη Αφετηρίας») και άνοιξέ το από εκεί.
+        </p>
+      </section>
+    )
+  }
+  if (support === 'unsupported') {
+    return (
+      <section className="card">
+        <p className="card-text">Αυτός ο browser δεν υποστηρίζει ειδοποιήσεις.</p>
+      </section>
+    )
+  }
+  if (device === undefined || prefs === undefined) return null
+
+  const feedback = message && (
+    <p className={`message message--${message.kind}`} role="status">
+      {message.text}
+    </p>
+  )
+
+  if (!device) {
+    return (
+      <section className="card">
+        <p className="card-text">
+          Υπενθύμιση κάθε βράδυ για τα έξοδα, σύνοψη της εβδομάδας και ειδοποιήσεις για τα events σου.
+        </p>
+        <div className="btn-stack">
+          <button
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => void run(enableNotifications, 'Οι ειδοποιήσεις ενεργοποιήθηκαν.')}
+          >
+            <Icon name="bell" size={20} />
+            Ενεργοποίηση ειδοποιήσεων
+          </button>
+        </div>
+        {feedback}
+      </section>
+    )
+  }
+
+  const blocked = typeof Notification !== 'undefined' && Notification.permission === 'denied'
+  const problem = blocked || !!sync?.error
+
+  return (
+    <section className="card">
+      <div className="row">
+        <span className="row-label">Κατάσταση</span>
+        <span className={problem ? 'row-value status-warn' : 'row-value status-ok'}>
+          {blocked ? 'Μπλοκαρισμένες' : sync?.error ? 'Χρειάζεται προσοχή' : 'Ενεργές'}
+        </span>
+      </div>
+
+      <PrefRow
+        label="Βραδινή υπενθύμιση για τα έξοδα"
+        pref={prefs.financeEvening}
+        onChange={(financeEvening) => savePrefs((p) => ({ ...p, financeEvening }))}
+      />
+      <PrefRow
+        label="Σύνοψη εβδομάδας (Κυριακή)"
+        pref={prefs.financeWeekly}
+        onChange={(financeWeekly) => savePrefs((p) => ({ ...p, financeWeekly }))}
+      />
+      <p className="card-text pref-note">Για τα events, την υπενθύμιση τη διαλέγεις μέσα σε κάθε event.</p>
+
+      {blocked && (
+        <p className="message message--error">
+          Το iPhone μπλοκάρει τις ειδοποιήσεις. Άνοιξέ τες από Ρυθμίσεις iPhone → Ειδοποιήσεις → myProgress.
+        </p>
+      )}
+      {!blocked && sync?.error && (
+        <p className="message message--error">
+          {sync.error === LOST
+            ? 'Η σύνδεση για ειδοποιήσεις χάθηκε. Πάτα «Επανασύνδεση».'
+            : `Ο συγχρονισμός απέτυχε: ${sync.error}`}
+        </p>
+      )}
+
+      <div className="btn-stack">
+        {sync?.error && (
+          <button
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => void run(enableNotifications, 'Έγινε επανασύνδεση.')}
+          >
+            Επανασύνδεση
+          </button>
+        )}
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={() => void run(sendTestNotification, 'Στάλθηκε. Θα έρθει σε λίγα δευτερόλεπτα.')}
+        >
+          <Icon name="bell" size={20} />
+          Δοκιμαστική ειδοποίηση
+        </button>
+        <button className="btn btn-danger" disabled={busy} onClick={() => void run(disableNotifications)}>
+          Απενεργοποίηση
+        </button>
+      </div>
+      {feedback}
+    </section>
+  )
+}

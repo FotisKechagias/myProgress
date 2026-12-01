@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "myprogress-push",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "workers_dev": true,
+  "kv_namespaces": [{ "binding": "STORE" }],
+  // Every minute: send the notifications that are due.
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": {
+    "VAPID_PUBLIC_KEY": "BHiFMwnRsCGL8SpnP8_rbS4HUAhiELNgTU4Mmg0FiCjTvRlSLuArL-8kI9i8LjajGpBYIodBQubto_OE_NDZh6A",
+    "VAPID_SUBJECT": "https://fotiskechagias.github.io/myProgress/",
+    "ALLOWED_ORIGINS": "https://fotiskechagias.github.io,http://localhost:5173,http://localhost:4173,http://127.0.0.1:4173"
+  },
+  "observability": { "enabled": true }
+}

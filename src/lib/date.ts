@@ -68,12 +68,13 @@ export function formatWeekRange(start: Date) {
   return `${shortDate.format(start)} – ${(thisYear ? shortDate : shortDateYear).format(end)}`
 }
 
-/** "Σήμερα", "Χθες", or e.g. "Τρίτη 1 Δεκεμβρίου". */
+/** "Σήμερα", "Χθες", "Αύριο", or e.g. "Τρίτη 1 Δεκεμβρίου". */
 export function relativeDayLabel(key: string) {
   const d = fromKey(key)
   if (!d) return key
   const today = new Date()
   if (key === toKey(today)) return 'Σήμερα'
   if (key === toKey(addDays(today, -1))) return 'Χθες'
+  if (key === toKey(addDays(today, 1))) return 'Αύριο'
   return formatWeekdayDayMonth(d)
 }

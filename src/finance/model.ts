@@ -1,4 +1,4 @@
-import type { IconName } from '../components/Icon'
+import type { IconName } from '../components/iconNames'
 
 export type AccountId = 'revolut' | 'piraeus' | 'cash'
 export type TxKind = 'expense' | 'income'

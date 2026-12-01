@@ -1,0 +1,195 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState, type FormEvent } from 'react'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router'
+import {
+  ALL_DAY_REMINDERS,
+  DEFAULT_ALL_DAY_REMINDER,
+  DEFAULT_TIMED_REMINDER,
+  REPEAT_OPTIONS,
+  TIMED_REMINDERS,
+  weekdayIndex,
+  type CalendarEvent,
+  type Repeat,
+} from '../../calendar/events'
+import { Icon } from '../../components/Icon'
+import TopBar from '../../components/TopBar'
+import { PUSH_DEVICE_KEY, db, getMeta } from '../../db'
+import { WEEKDAYS_SHORT, fromKey, toKey } from '../../lib/date'
+import { useGoBack } from '../../lib/useGoBack'
+import { accentStyle } from '../../modules'
+
+/** /calendar/event/new and /calendar/event/:id */
+export default function EventFormPage() {
+  const { id } = useParams()
+  const existing = useLiveQuery(() => (id ? db.events.get(id).then((e) => e ?? null) : null), [id])
+  if (id && existing === undefined) return null
+  if (id && existing === null) return <Navigate to="/calendar" replace />
+  return <EventForm key={id ?? 'new'} existing={existing ?? undefined} />
+}
+
+const nextFullHour = () => `${String((new Date().getHours() + 1) % 24).padStart(2, '0')}:00`
+const encode = (value: number | null) => (value === null ? 'none' : String(value))
+const decode = (value: string) => (value === 'none' ? null : Number(value))
+
+function EventForm({ existing }: { existing?: CalendarEvent }) {
+  const [params] = useSearchParams()
+  const goBack = useGoBack('/calendar')
+  const dateParam = params.get('date')
+
+  const [title, setTitle] = useState(existing?.title ?? '')
+  const [date, setDate] = useState(existing?.date ?? (dateParam && fromKey(dateParam) ? dateParam : toKey(new Date())))
+  const [allDay, setAllDay] = useState(existing?.allDay ?? false)
+  const [time, setTime] = useState(existing?.time ?? nextFullHour())
+  const [repeat, setRepeat] = useState<Repeat>(existing?.repeat ?? 'none')
+  const [weekdays, setWeekdays] = useState<number[]>(existing?.weekdays ?? [])
+  const [reminder, setReminder] = useState<number | null>(existing ? existing.reminder : DEFAULT_TIMED_REMINDER)
+  const [note, setNote] = useState(existing?.note ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const notificationsOn = useLiveQuery(() => getMeta(PUSH_DEVICE_KEY).then(Boolean), [])
+
+  const firstDay = fromKey(date)
+  // A weekly event with no days picked repeats on its first day's weekday.
+  const chosenWeekdays = weekdays.length ? weekdays : firstDay ? [weekdayIndex(firstDay)] : []
+  const reminderOptions = allDay ? ALL_DAY_REMINDERS : TIMED_REMINDERS
+
+  function changeAllDay(on: boolean) {
+    setAllDay(on)
+    const options = on ? ALL_DAY_REMINDERS : TIMED_REMINDERS
+    if (!options.some((o) => o.value === reminder)) setReminder(on ? DEFAULT_ALL_DAY_REMINDER : DEFAULT_TIMED_REMINDER)
+  }
+
+  function toggleWeekday(day: number) {
+    setWeekdays(chosenWeekdays.includes(day) ? chosenWeekdays.filter((d) => d !== day) : [...chosenWeekdays, day].sort())
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (!title.trim()) return setError('Γράψε έναν τίτλο, π.χ. Γυμναστική')
+    if (!firstDay) return setError('Διάλεξε ημερομηνία')
+    if (!allDay && !/^\d{2}:\d{2}$/.test(time)) return setError('Διάλεξε ώρα')
+
+    await db.events.put({
+      id: existing?.id ?? crypto.randomUUID(),
+      title: title.trim(),
+      date,
+      allDay,
+      time: allDay ? undefined : time,
+      repeat,
+      weekdays: repeat === 'weekly' ? chosenWeekdays : undefined,
+      reminder,
+      note: note.trim() || undefined,
+      createdAt: existing?.createdAt ?? Date.now(),
+    })
+    goBack()
+  }
+
+  async function handleDelete() {
+    if (!existing) return
+    const question =
+      existing.repeat === 'none' ? 'Να διαγραφεί το event;' : 'Θα διαγραφούν όλες οι επαναλήψεις του. Συνέχεια;'
+    if (!window.confirm(question)) return
+    await db.events.delete(existing.id)
+    goBack()
+  }
+
+  return (
+    <main className="page" style={accentStyle('calendar')}>
+      <TopBar back="/calendar" backLabel="Άκυρο" />
+      <h1 className="large-title">{existing ? 'Event' : 'Νέο event'}</h1>
+
+      <form className="form" onSubmit={handleSubmit} noValidate>
+        <label className="field">
+          <span className="field-label">Τίτλος</span>
+          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="π.χ. Γυμναστική" />
+        </label>
+
+        <label className="switch-row">
+          <span>Όλη μέρα</span>
+          <input type="checkbox" className="switch" checked={allDay} onChange={(e) => changeAllDay(e.target.checked)} />
+        </label>
+
+        <div className={allDay ? 'field' : 'field-row'}>
+          <label className="field">
+            <span className="field-label">{repeat === 'none' ? 'Ημερομηνία' : 'Ξεκινά από'}</span>
+            <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          {!allDay && (
+            <label className="field">
+              <span className="field-label">Ώρα</span>
+              <input type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} />
+            </label>
+          )}
+        </div>
+
+        <label className="field">
+          <span className="field-label">Επανάληψη</span>
+          <select className="input" value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
+            {REPEAT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {repeat === 'weekly' && (
+          <div className="field">
+            <span className="field-label">Ποιες μέρες</span>
+            <div className="weekday-picker">
+              {WEEKDAYS_SHORT.map((label, day) => (
+                <button
+                  key={label}
+                  type="button"
+                  className={chosenWeekdays.includes(day) ? 'weekday is-on' : 'weekday'}
+                  aria-pressed={chosenWeekdays.includes(day)}
+                  onClick={() => toggleWeekday(day)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <label className="field">
+          <span className="field-label">Υπενθύμιση</span>
+          <select className="input" value={encode(reminder)} onChange={(e) => setReminder(decode(e.target.value))}>
+            {reminderOptions.map((o) => (
+              <option key={encode(o.value)} value={encode(o.value)}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {reminder !== null && notificationsOn === false && (
+          <p className="form-note">
+            Για να έρθει η υπενθύμιση, ενεργοποίησε τις ειδοποιήσεις στις <Link to="/settings">Ρυθμίσεις</Link>.
+          </p>
+        )}
+
+        <label className="field">
+          <span className="field-label">Σημείωση (προαιρετικά)</span>
+          <textarea className="input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+
+        {error && (
+          <p className="message message--error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className="btn-stack">
+          <button type="submit" className="btn btn-primary">
+            Αποθήκευση
+          </button>
+          {existing && (
+            <button type="button" className="btn btn-danger" onClick={handleDelete}>
+              <Icon name="trash" size={20} />
+              Διαγραφή
+            </button>
+          )}
+        </div>
+      </form>
+    </main>
+  )
+}

@@ -1,0 +1,240 @@
+import type { DeviceUpdate, PushMessage, Rule, SubscriptionJSON } from '../../src/push/protocol'
+import { dueRules } from './schedule'
+import { sendPush, type VapidKeys } from './webpush'
+
+export interface Env {
+  STORE: KVNamespace
+  VAPID_PUBLIC_KEY: string
+  /** Secret: set with `wrangler secret put VAPID_PRIVATE_KEY`. */
+  VAPID_PRIVATE_KEY: string
+  VAPID_SUBJECT: string
+  /** Comma-separated origins allowed to call the API. */
+  ALLOWED_ORIGINS: string
+}
+
+interface Device {
+  secretHash: string
+  subscription: SubscriptionJSON
+  timeZone: string
+  rules: Rule[]
+  updatedAt: number
+}
+
+/** Everything lives in one KV value, so the minute check costs a single read. */
+interface State {
+  devices: Record<string, Device>
+}
+
+const STATE_KEY = 'state'
+const MAX_DEVICES = 10
+const MAX_RULES = 1000
+const MAX_BODY_BYTES = 256 * 1024
+const PUSH_HOSTS = ['push.apple.com', 'fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com']
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+const vapid = (env: Env): VapidKeys => ({
+  publicKey: env.VAPID_PUBLIC_KEY,
+  privateKey: env.VAPID_PRIVATE_KEY,
+  subject: env.VAPID_SUBJECT,
+})
+
+async function loadState(env: Env): Promise<State> {
+  return (await env.STORE.get<State>(STATE_KEY, 'json')) ?? { devices: {} }
+}
+
+async function saveState(env: Env, state: State): Promise<void> {
+  await env.STORE.put(STATE_KEY, JSON.stringify(state))
+}
+
+async function sha256(text: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+  return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+// ---------- validation ----------
+
+const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max
+const isInt = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max
+const isTime = (v: unknown): v is string => typeof v === 'string' && TIME.test(v)
+const isWeekdays = (v: unknown) => v === undefined || (Array.isArray(v) && v.length <= 7 && v.every((d) => isInt(d, 0, 6)))
+
+function isRule(value: unknown): value is Rule {
+  if (!value || typeof value !== 'object') return false
+  const r = value as Record<string, unknown>
+  const push = r.push as Record<string, unknown> | undefined
+  const pushOk =
+    !!push &&
+    isText(push.kind, 50) &&
+    isText(push.title, 200) &&
+    typeof push.body === 'string' &&
+    push.body.length <= 1000 &&
+    isText(push.url, 500) &&
+    (push.ttl === undefined || isInt(push.ttl, 0, 7 * 86400))
+  if (!pushOk || !isText(r.id, 200)) return false
+  switch (r.type) {
+    case 'once':
+      return typeof r.at === 'number' && Number.isFinite(r.at)
+    case 'daily':
+      return isTime(r.time) && isWeekdays(r.weekdays)
+    case 'monthly':
+      return isInt(r.day, 1, 31) && isTime(r.time)
+    case 'interval':
+      return isTime(r.from) && isTime(r.to) && isInt(r.every, 5, 24 * 60) && isWeekdays(r.weekdays)
+    default:
+      return false
+  }
+}
+
+function isSubscription(value: unknown): value is SubscriptionJSON {
+  if (!value || typeof value !== 'object') return false
+  const s = value as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }
+  if (!isText(s.endpoint, 2000) || !isText(s.keys?.p256dh, 200) || !isText(s.keys?.auth, 100)) return false
+  try {
+    const url = new URL(s.endpoint)
+    return url.protocol === 'https:' && PUSH_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`))
+  } catch {
+    return false
+  }
+}
+
+function isTimeZone(value: unknown): value is string {
+  if (!isText(value, 64)) return false
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value })
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown>> {
+  const text = await request.text()
+  if (text.length > MAX_BODY_BYTES) throw new HttpError(413, 'body too large')
+  try {
+    const value: unknown = JSON.parse(text)
+    if (value && typeof value === 'object') return value as Record<string, unknown>
+  } catch {
+    // fall through
+  }
+  throw new HttpError(400, 'invalid JSON')
+}
+
+// ---------- HTTP ----------
+
+function corsHeaders(request: Request, env: Env): Record<string, string> {
+  const origin = request.headers.get('Origin') ?? ''
+  const allowed = env.ALLOWED_ORIGINS.split(',').map((o) => o.trim())
+  if (!allowed.includes(origin)) return { Vary: 'Origin' }
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  }
+}
+
+const json = (data: unknown, status: number, headers: Record<string, string>) =>
+  new Response(JSON.stringify(data), { status, headers: { ...headers, 'Content-Type': 'application/json' } })
+
+async function handleDevice(id: string, action: string, request: Request, env: Env): Promise<{ status: number; data: unknown }> {
+  const body = await readBody(request)
+  if (!isText(body.secret, 200) || body.secret.length < 32) throw new HttpError(400, 'invalid secret')
+
+  const state = await loadState(env)
+  const existing = state.devices[id]
+  const secretHash = await sha256(body.secret)
+  if (existing && existing.secretHash !== secretHash) throw new HttpError(403, 'forbidden')
+
+  if (action === 'delete') {
+    if (existing) {
+      delete state.devices[id]
+      await saveState(env, state)
+    }
+    return { status: 200, data: { ok: true } }
+  }
+
+  if (action === 'test') {
+    if (!existing) throw new HttpError(404, 'unknown device')
+    const message: PushMessage = {
+      kind: 'test',
+      title: 'myProgress',
+      body: 'Οι ειδοποιήσεις δουλεύουν!',
+      url: '#/settings',
+      tag: 'test',
+    }
+    const result = await sendPush(existing.subscription, message, vapid(env), 600)
+    return { status: 200, data: result }
+  }
+
+  // Create or update the device.
+  const update = body as Partial<DeviceUpdate>
+  const subscription = update.subscription ?? existing?.subscription
+  if (!isSubscription(subscription)) throw new HttpError(400, 'invalid subscription')
+  if (!isTimeZone(update.timeZone)) throw new HttpError(400, 'invalid timeZone')
+  if (!Array.isArray(update.rules) || update.rules.length > MAX_RULES || !update.rules.every(isRule)) {
+    throw new HttpError(400, 'invalid rules')
+  }
+  if (!existing && Object.keys(state.devices).length >= MAX_DEVICES) throw new HttpError(429, 'too many devices')
+
+  state.devices[id] = { secretHash, subscription, timeZone: update.timeZone, rules: update.rules, updatedAt: Date.now() }
+  await saveState(env, state)
+  return { status: 200, data: { ok: true, rules: update.rules.length } }
+}
+
+export default {
+  async fetch(request, env): Promise<Response> {
+    const cors = corsHeaders(request, env)
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
+
+    const { pathname } = new URL(request.url)
+    if (request.method === 'GET' && pathname === '/') return json({ ok: true, service: 'myProgress push' }, 200, cors)
+
+    const match = /^\/devices\/([A-Za-z0-9-]{8,64})(?:\/(test|delete))?$/.exec(pathname)
+    if (!match || request.method !== 'POST') return json({ error: 'not found' }, 404, cors)
+
+    try {
+      const { status, data } = await handleDevice(match[1], match[2] ?? 'update', request, env)
+      return json(data, status, cors)
+    } catch (err) {
+      if (err instanceof HttpError) return json({ error: err.message }, err.status, cors)
+      console.error(err)
+      return json({ error: 'server error' }, 500, cors)
+    }
+  },
+
+  /** Runs every minute: sends whatever is due right now. */
+  async scheduled(controller, env): Promise<void> {
+    const minute = Math.floor(controller.scheduledTime / 60_000) * 60_000
+    const state = await loadState(env)
+    let changed = false
+    let sent = 0
+
+    for (const [id, device] of Object.entries(state.devices)) {
+      for (const rule of dueRules(device.rules, minute, device.timeZone)) {
+        const message: PushMessage = { ...rule.push, tag: rule.id }
+        const result = await sendPush(device.subscription, message, vapid(env), rule.push.ttl ?? 3600)
+        sent += 1
+        if (result.status === 404 || result.status === 410) {
+          // The phone unsubscribed or the app was removed.
+          delete state.devices[id]
+          changed = true
+          break
+        }
+        if (result.status >= 400) console.error(`push ${rule.id} failed`, result.status, result.detail)
+      }
+    }
+
+    if (sent > 0) console.log(`${new Date(minute).toISOString()}: sent ${sent}`)
+    if (changed) await saveState(env, state)
+  },
+} satisfies ExportedHandler<Env>

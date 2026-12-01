@@ -1,0 +1,45 @@
+// Runs in the service worker when a push arrives. Money stays on the phone:
+// the server only says "time for the weekly summary", and the numbers are read here.
+import { summarize, transactionsBetween } from '../finance/data'
+import { formatMoney } from '../finance/model'
+import { addDays, startOfWeek, toKey } from '../lib/date'
+import type { PushMessage } from './protocol'
+
+export interface ShownNotification {
+  title: string
+  body: string
+  url: string
+  tag: string
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+export async function notificationFor(message: PushMessage, now = new Date()): Promise<ShownNotification> {
+  const shown = { title: message.title, body: message.body, url: message.url, tag: message.tag }
+  try {
+    if (message.kind === 'finance-evening') {
+      const today = toKey(now)
+      const list = await transactionsBetween(today, today)
+      const spent = summarize(list).expense
+      return {
+        ...shown,
+        url: `#/finance/day/${today}`,
+        body: list.length
+          ? `Σήμερα πέρασες ${plural(list.length, 'κίνηση', 'κινήσεις')}, έξοδα ${formatMoney(spent)}. Λείπει κάτι;`
+          : 'Δεν έχεις περάσει ακόμα τίποτα σήμερα. Πάτα για να σημειώσεις τα έξοδα.',
+      }
+    }
+    if (message.kind === 'finance-weekly') {
+      const start = startOfWeek(now)
+      const s = summarize(await transactionsBetween(toKey(start), toKey(addDays(start, 6))))
+      return {
+        ...shown,
+        url: `#/finance/week/${toKey(start)}`,
+        body: `Έξοδα εβδομάδας: ${formatMoney(s.expense)} · Έσοδα: ${formatMoney(s.income)}`,
+      }
+    }
+  } catch {
+    // Could not read the data: show the server's text instead.
+  }
+  return shown
+}

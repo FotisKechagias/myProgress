@@ -1,6 +1,8 @@
+import { liveQuery } from 'dexie'
 import { useEffect } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import UpdatePrompt from './components/UpdatePrompt'
+import { PUSH_DEVICE_KEY, db, getMeta } from './db'
 import { addDueFixedExpenses } from './finance/fixed'
 import { MODULES, type ModuleId } from './modules'
 import CalendarDay from './pages/CalendarDay'
@@ -8,6 +10,7 @@ import CalendarMonth from './pages/CalendarMonth'
 import Home from './pages/Home'
 import ModulePlaceholder from './pages/ModulePlaceholder'
 import Settings from './pages/Settings'
+import EventFormPage from './pages/calendar/EventForm'
 import BalancesPage from './pages/finance/Balances'
 import FinanceOverview from './pages/finance/FinanceOverview'
 import FinancePeriod from './pages/finance/FinancePeriod'
@@ -15,6 +18,8 @@ import FixedExpenseFormPage from './pages/finance/FixedExpenseForm'
 import FixedExpenses from './pages/finance/FixedExpenses'
 import History from './pages/finance/History'
 import TransactionFormPage from './pages/finance/TransactionForm'
+import { syncNotifications } from './push/client'
+import { PREFS_KEY } from './push/rules'
 
 /** Modules that have their own screens; the rest show what is coming. */
 const BUILT: ModuleId[] = ['finance', 'calendar']
@@ -27,29 +32,73 @@ function ScrollToTop() {
   return null
 }
 
-/** Adds due fixed expenses when the app opens and whenever it comes back to the screen. */
-function useFixedExpenses() {
+/** Runs `task` now and every time the app comes back to the screen. */
+function useOnOpen(task: () => void) {
   useEffect(() => {
     const run = () => {
-      if (document.visibilityState === 'visible') void addDueFixedExpenses()
+      if (document.visibilityState === 'visible') task()
     }
     run()
     document.addEventListener('visibilitychange', run)
     return () => document.removeEventListener('visibilitychange', run)
+  }, [task])
+}
+
+const addFixed = () => void addDueFixedExpenses()
+
+/** Sends the schedule to the notification server whenever events or notification settings change. */
+function useNotificationSync() {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const later = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => void syncNotifications().catch(() => {}), 1500)
+    }
+    const watch = liveQuery(() => Promise.all([db.events.toArray(), getMeta(PREFS_KEY), getMeta(PUSH_DEVICE_KEY)]))
+    const subscription = watch.subscribe({ next: later, error: () => {} })
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') later()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearTimeout(timer)
+      subscription.unsubscribe()
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [])
 }
 
+/** Tapping a notification while the app is open: go to the screen it points to. */
+function useOpenFromNotification() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== 'open' || typeof event.data.url !== 'string') return
+      const { hash } = new URL(event.data.url)
+      if (hash.startsWith('#/')) void navigate(hash.slice(1))
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
+  }, [navigate])
+}
+
 export default function App() {
-  useFixedExpenses()
+  useOnOpen(addFixed)
+  useNotificationSync()
+  useOpenFromNotification()
 
   return (
     <>
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/settings" element={<Settings />} />
+
         <Route path="/calendar" element={<CalendarMonth />} />
         <Route path="/calendar/:date" element={<CalendarDay />} />
-        <Route path="/settings" element={<Settings />} />
+        <Route path="/calendar/event/new" element={<EventFormPage />} />
+        <Route path="/calendar/event/:id" element={<EventFormPage />} />
 
         <Route path="/finance" element={<FinanceOverview />} />
         <Route path="/finance/new" element={<TransactionFormPage />} />
