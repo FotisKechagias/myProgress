@@ -84,7 +84,11 @@ export default function CalendarMonth() {
             return (
               <Link key={key} to={`/calendar/${key}`} className={classes.join(' ')} aria-label={formatDayMonthYear(d)}>
                 <span className="cal-num">{d.getDate()}</span>
-                <span className={marked?.has(key) ? 'cal-dot is-on' : 'cal-dot'} />
+                <span className="cal-dots">
+                  {(marked?.get(key) ?? []).map((m) => (
+                    <i key={m} style={accentStyle(m)} />
+                  ))}
+                </span>
               </Link>
             )
           })}

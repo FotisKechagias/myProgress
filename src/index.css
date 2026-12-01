@@ -29,6 +29,7 @@
 
   --pos: #13803f;
   --neg: #c8323a;
+  --water: #0f8bd6;
   --seg-on: #ffffff;
   --cat-fixed: #55698f;
   --cat-entertainment: #d6286f;
@@ -69,6 +70,7 @@
 
     --pos: #4ade80;
     --neg: #ff7b7b;
+    --water: #4cc0ff;
     --seg-on: #3b3f49;
     --cat-fixed: #9db0d6;
     --cat-entertainment: #f472b6;
@@ -589,14 +591,17 @@ svg {
   font-weight: 700;
 }
 
-.cal-dot {
+.cal-dots {
+  display: flex;
+  gap: 3px;
+  height: 5px;
+}
+
+.cal-dots i {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-}
-
-.cal-dot.is-on {
-  background: var(--accent, var(--primary));
+  background: var(--accent);
 }
 
 /* ---------- Calendar: day ---------- */
@@ -1402,6 +1407,199 @@ a.list-row:active {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* ---------- Diet ---------- */
+
+.weekday-picker--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.input-unit .input {
+  padding-right: 56px;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -6px 0 6px;
+}
+
+.recipe {
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+
+.plan-actions {
+  margin: 0 0 14px;
+}
+
+.plan-day {
+  padding: 4px 16px 6px;
+}
+
+.plan-day-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0 4px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+
+.plan-slot {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+
+.plan-slot:active {
+  opacity: 0.7;
+}
+
+.plan-slot-label {
+  flex: none;
+  width: 104px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.plan-slot-meal {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.plan-slot-meal.is-empty {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  cursor: pointer;
+}
+
+.check-row + .check-row {
+  border-top: 1px solid var(--border);
+}
+
+.check-row input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent, var(--primary));
+}
+
+.check-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.check-count {
+  color: var(--text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.check-row.is-done .check-text {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+button.list-row {
+  width: 100%;
+  text-align: left;
+}
+
+button.list-row + button.list-row {
+  border-top: 1px solid var(--border);
+}
+
+.text-link {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--link);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.water-count {
+  font-size: 15px;
+}
+
+.water-count strong {
+  font-size: 22px;
+}
+
+.water-card .action-row {
+  margin: 12px 0 8px;
+}
+
+.btn-water {
+  background: color-mix(in srgb, var(--water) 16%, var(--surface));
+  color: color-mix(in srgb, var(--water) 80%, var(--text));
+}
+
+.water-ask {
+  text-align: center;
+}
+
+.water-ask.is-asking {
+  border-color: var(--water);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--water) 25%, transparent);
+}
+
+.water-question {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 6px 0 2px;
+}
+
+.water-ask .action-row {
+  margin-bottom: 0;
+}
+
+.water-bar > span {
+  background: var(--water);
+}
+
+.water-bar {
+  margin-top: 8px;
+}
+
+.week-bars {
+  display: grid;
+  gap: 8px;
+}
+
+.week-bar {
+  display: grid;
+  grid-template-columns: 52px 1fr 24px;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.week-bar .water-bar {
+  margin-top: 0;
+}
+
+.week-bar-day {
+  color: var(--text-2);
+}
+
+.week-bar-value {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Toast ---------- */

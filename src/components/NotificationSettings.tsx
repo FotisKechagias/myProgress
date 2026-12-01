@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { getMeta, setMeta } from '../db'
+import type { WaterPref } from '../diet/water'
 import {
   DEVICE_KEY,
   LOST,
@@ -42,6 +43,62 @@ function PrefRow({ label, pref, onChange }: { label: string; pref: TimedPref; on
             onChange={(e) => e.target.value && onChange({ ...pref, time: e.target.value })}
           />
         </label>
+      )}
+    </div>
+  )
+}
+
+const WATER_INTERVALS = [30, 45, 60, 90, 120]
+
+function WaterRow({ pref, onChange }: { pref: WaterPref; onChange: (pref: WaterPref) => void }) {
+  const invalid = pref.to <= pref.from
+  return (
+    <div className="pref">
+      <label className="pref-main">
+        <span>Υπενθύμιση για νερό</span>
+        <input
+          type="checkbox"
+          className="switch"
+          checked={pref.on}
+          onChange={(e) => onChange({ ...pref, on: e.target.checked })}
+        />
+      </label>
+      {pref.on && (
+        <>
+          <label className="pref-time">
+            <span>Από</span>
+            <input
+              type="time"
+              className="input"
+              value={pref.from}
+              onChange={(e) => e.target.value && onChange({ ...pref, from: e.target.value })}
+            />
+          </label>
+          <label className="pref-time">
+            <span>Έως</span>
+            <input
+              type="time"
+              className="input"
+              value={pref.to}
+              onChange={(e) => e.target.value && onChange({ ...pref, to: e.target.value })}
+            />
+          </label>
+          <label className="pref-time">
+            <span>Κάθε</span>
+            <select
+              className="input"
+              value={pref.every}
+              onChange={(e) => onChange({ ...pref, every: Number(e.target.value) })}
+            >
+              {WATER_INTERVALS.map((m) => (
+                <option key={m} value={m}>
+                  {m} λεπτά
+                </option>
+              ))}
+            </select>
+          </label>
+          {invalid && <p className="form-note">Το «Έως» πρέπει να είναι μετά το «Από».</p>}
+        </>
       )}
     </div>
   )
@@ -140,6 +197,7 @@ export default function NotificationSettings() {
         pref={prefs.financeWeekly}
         onChange={(financeWeekly) => savePrefs((p) => ({ ...p, financeWeekly }))}
       />
+      <WaterRow pref={prefs.water} onChange={(water) => savePrefs((p) => ({ ...p, water }))} />
       <p className="card-text pref-note">Για τα events, την υπενθύμιση τη διαλέγεις μέσα σε κάθε event.</p>
 
       {blocked && (

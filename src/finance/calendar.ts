@@ -4,6 +4,7 @@ import { formatMoney } from './model'
 
 /** In the calendar each day shows only one amount: what was spent that day. */
 export const financeDayProvider: DayProvider = {
+  module: 'finance',
   async entriesForDay(day) {
     const list = await db.transactions.where('date').equals(day).toArray()
     const spent = list.reduce((sum, t) => (t.kind === 'expense' ? sum + t.amount : sum), 0)

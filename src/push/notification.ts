@@ -1,5 +1,6 @@
 // Runs in the service worker when a push arrives. Money stays on the phone:
 // the server only says "time for the weekly summary", and the numbers are read here.
+import { countYes, waterLogsFor } from '../diet/water'
 import { summarize, transactionsBetween } from '../finance/data'
 import { formatMoney } from '../finance/model'
 import { addDays, startOfWeek, toKey } from '../lib/date'
@@ -27,6 +28,13 @@ export async function notificationFor(message: PushMessage, now = new Date()): P
         body: list.length
           ? `Σήμερα πέρασες ${plural(list.length, 'κίνηση', 'κινήσεις')}, έξοδα ${formatMoney(spent)}. Λείπει κάτι;`
           : 'Δεν έχεις περάσει ακόμα τίποτα σήμερα. Πάτα για να σημειώσεις τα έξοδα.',
+      }
+    }
+    if (message.kind === 'water') {
+      const yes = countYes(await waterLogsFor(toKey(now)))
+      return {
+        ...shown,
+        body: yes ? `Ήπιες νερό; Σήμερα έχεις πει «ναι» ${plural(yes, 'φορά', 'φορές')}.` : shown.body,
       }
     }
     if (message.kind === 'finance-weekly') {

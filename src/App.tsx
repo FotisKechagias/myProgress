@@ -11,6 +11,14 @@ import Home from './pages/Home'
 import ModulePlaceholder from './pages/ModulePlaceholder'
 import Settings from './pages/Settings'
 import EventFormPage from './pages/calendar/EventForm'
+import DietHome from './pages/diet/DietHome'
+import MealFormPage from './pages/diet/MealForm'
+import MealView from './pages/diet/MealView'
+import Meals from './pages/diet/Meals'
+import RandomPlan from './pages/diet/RandomPlan'
+import SlotPicker from './pages/diet/SlotPicker'
+import Water from './pages/diet/Water'
+import WeekPlan from './pages/diet/WeekPlan'
 import BalancesPage from './pages/finance/Balances'
 import FinanceOverview from './pages/finance/FinanceOverview'
 import FinancePeriod from './pages/finance/FinancePeriod'
@@ -22,7 +30,7 @@ import { syncNotifications } from './push/client'
 import { PREFS_KEY } from './push/rules'
 
 /** Modules that have their own screens; the rest show what is coming. */
-const BUILT: ModuleId[] = ['finance', 'calendar']
+const BUILT: ModuleId[] = ['finance', 'calendar', 'diet']
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -110,6 +118,16 @@ export default function App() {
         <Route path="/finance/history" element={<History />} />
         <Route path="/finance/week/:start" element={<FinancePeriod type="week" />} />
         <Route path="/finance/day/:start" element={<FinancePeriod type="day" />} />
+
+        <Route path="/diet" element={<DietHome />} />
+        <Route path="/diet/meals" element={<Meals />} />
+        <Route path="/diet/meals/new" element={<MealFormPage />} />
+        <Route path="/diet/meals/:id" element={<MealView />} />
+        <Route path="/diet/meals/:id/edit" element={<MealFormPage />} />
+        <Route path="/diet/plan" element={<WeekPlan />} />
+        <Route path="/diet/plan/random" element={<RandomPlan />} />
+        <Route path="/diet/plan/slot" element={<SlotPicker />} />
+        <Route path="/diet/water" element={<Water />} />
 
         {MODULES.filter((m) => !BUILT.includes(m.id)).map((m) => (
           <Route key={m.id} path={m.path} element={<ModulePlaceholder module={m} />} />

@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
+import { logWater } from '../diet/water'
 import { saveTransaction } from '../finance/data'
 import type { Transaction } from '../finance/model'
 import { notificationFor } from './notification'
@@ -44,6 +45,20 @@ describe('notificationFor', () => {
     const shown = await notificationFor(message('finance-weekly'), now)
     expect(shown.body.replace(/\s/g, ' ')).toBe('Έξοδα εβδομάδας: 32,40 € · Έσοδα: 1.500,00 €')
     expect(shown.url).toBe('#/finance/week/2026-11-30')
+  })
+
+  it('water: says how many times you answered yes today', async () => {
+    await logWater(true, new Date(2026, 11, 6, 9, 0))
+    await logWater(false, new Date(2026, 11, 6, 9, 45))
+    await logWater(true, new Date(2026, 11, 6, 10, 30))
+    await logWater(true, new Date(2026, 11, 5, 10, 30)) // yesterday
+    const shown = await notificationFor(message('water'), now)
+    expect(shown.body).toBe('Ήπιες νερό; Σήμερα έχεις πει «ναι» 2 φορές.')
+  })
+
+  it('water: keeps the server’s text before the first yes', async () => {
+    const shown = await notificationFor(message('water'), now)
+    expect(shown.body).toBe('Κείμενο server')
   })
 
   it('other kinds keep the server’s text', async () => {

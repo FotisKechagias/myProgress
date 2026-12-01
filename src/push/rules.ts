@@ -1,5 +1,6 @@
 import { occurrencesBetween, startOn, type CalendarEvent } from '../calendar/events'
 import { db, getMeta } from '../db'
+import type { WaterPref } from '../diet/water'
 import { addDays } from '../lib/date'
 import type { Rule } from './protocol'
 
@@ -13,6 +14,7 @@ export interface NotificationPrefs {
   financeEvening: TimedPref
   /** Sunday, at the given time. */
   financeWeekly: TimedPref
+  water: WaterPref
 }
 
 export const PREFS_KEY = 'notificationPrefs'
@@ -20,6 +22,7 @@ export const PREFS_KEY = 'notificationPrefs'
 export const DEFAULT_PREFS: NotificationPrefs = {
   financeEvening: { on: true, time: '22:00' },
   financeWeekly: { on: true, time: '21:00' },
+  water: { on: true, from: '08:00', to: '20:00', every: 45 },
 }
 
 export async function getPrefs(): Promise<NotificationPrefs> {
@@ -67,6 +70,28 @@ export function financeRules(prefs: NotificationPrefs): Rule[] {
   return rules
 }
 
+/** "Did you drink water?" every few minutes during the day. Each one replaces the previous one. */
+export function waterRules(prefs: NotificationPrefs): Rule[] {
+  const { on, from, to, every } = prefs.water
+  if (!on) return []
+  return [
+    {
+      id: 'water',
+      type: 'interval',
+      from,
+      to,
+      every,
+      push: {
+        kind: 'water',
+        title: 'Νερό 💧',
+        body: 'Ήπιες νερό; Πάτα για να απαντήσεις.',
+        url: '#/diet/water?ask=1',
+        ttl: every * 60,
+      },
+    },
+  ]
+}
+
 /** Text under the event title, as seen when the reminder arrives. */
 export function reminderText(e: CalendarEvent, reminder: number): string {
   if (e.allDay) return reminder > 0 ? 'Αύριο, όλη μέρα' : 'Σήμερα, όλη μέρα'
@@ -105,5 +130,5 @@ export function eventRules(events: CalendarEvent[], now: Date): Rule[] {
 /** Everything the server should send for this device. */
 export async function buildRules(now = new Date()): Promise<Rule[]> {
   const [prefs, events] = await Promise.all([getPrefs(), db.events.toArray()])
-  return [...financeRules(prefs), ...eventRules(events, now)]
+  return [...financeRules(prefs), ...waterRules(prefs), ...eventRules(events, now)]
 }

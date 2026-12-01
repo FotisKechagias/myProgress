@@ -5,6 +5,7 @@ import type { DayProvider } from './providers'
 
 /** The day's events, shown first in the calendar day view. */
 export const eventsDayProvider: DayProvider = {
+  module: 'calendar',
   async entriesForDay(day) {
     const d = fromKey(day)
     if (!d) return []

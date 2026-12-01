@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CalendarEvent } from '../calendar/events'
-import { DEFAULT_PREFS, eventRules, financeRules, reminderText } from './rules'
+import { DEFAULT_PREFS, eventRules, financeRules, reminderText, waterRules } from './rules'
 
 const ev = (e: Partial<CalendarEvent>): CalendarEvent => ({
   id: 'gym',
@@ -58,6 +58,25 @@ describe('reminderText', () => {
     expect(reminderText(ev({}), 60)).toBe('Σε 1 ώρα · 18:00')
     expect(reminderText(ev({}), 120)).toBe('Σε 2 ώρες · 18:00')
     expect(reminderText(ev({}), 1440)).toBe('Αύριο στις 18:00')
+  })
+})
+
+describe('waterRules', () => {
+  it('asks every 45 minutes from 08:00 to 20:00 by default, each one replacing the last', () => {
+    expect(waterRules(DEFAULT_PREFS)).toEqual([
+      expect.objectContaining({
+        id: 'water',
+        type: 'interval',
+        from: '08:00',
+        to: '20:00',
+        every: 45,
+        push: expect.objectContaining({ kind: 'water', url: '#/diet/water?ask=1', ttl: 45 * 60 }),
+      }),
+    ])
+  })
+
+  it('is left out when switched off', () => {
+    expect(waterRules({ ...DEFAULT_PREFS, water: { ...DEFAULT_PREFS.water, on: false } })).toEqual([])
   })
 })
 

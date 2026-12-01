@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
+import { logWater } from './diet/water'
 import { notificationFor } from './push/notification'
 import type { PushMessage } from './push/protocol'
 
@@ -38,20 +39,33 @@ self.addEventListener('push', (event) => {
   // iOS stops delivering pushes to apps that receive one without showing a notification.
   event.waitUntil(
     (async () => {
-      const shown = await notificationFor(readMessage(event))
-      await self.registration.showNotification(shown.title, {
+      const message = readMessage(event)
+      const shown = await notificationFor(message)
+      const options: NotificationOptions & { actions?: { action: string; title: string }[] } = {
         body: shown.body,
         tag: shown.tag,
         icon: 'pwa-192x192.png',
         badge: 'pwa-64x64.png',
-        data: { url: shown.url },
-      })
+        data: { url: shown.url, kind: message.kind },
+      }
+      // Where the system shows notification buttons, water can be answered without opening the app.
+      if (message.kind === 'water') {
+        options.actions = [
+          { action: 'yes', title: 'Ναι' },
+          { action: 'no', title: 'Όχι' },
+        ]
+      }
+      await self.registration.showNotification(shown.title, options)
     })(),
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  if (event.notification.data?.kind === 'water' && (event.action === 'yes' || event.action === 'no')) {
+    event.waitUntil(logWater(event.action === 'yes'))
+    return
+  }
   const url = new URL(String(event.notification.data?.url ?? '#/'), self.registration.scope).href
   event.waitUntil(
     (async () => {
