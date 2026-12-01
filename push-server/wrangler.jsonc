@@ -4,7 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-20",
   "workers_dev": true,
-  "kv_namespaces": [{ "binding": "STORE" }],
+  // Created on the first deploy. Keeping the id makes every deploy use this same store.
+  "kv_namespaces": [{ "binding": "STORE", "id": "0b67ab6ea2f5456ab58c907f5e924709" }],
   // Every minute: send the notifications that are due.
   "triggers": { "crons": ["* * * * *"] },
   "vars": {
