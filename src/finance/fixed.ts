@@ -1,0 +1,74 @@
+import { db } from '../db'
+import { addMonths, fromMonthKey, startOfMonth, toKey, toMonthKey } from '../lib/date'
+import { newId } from './data'
+import type { AccountId } from './model'
+
+export interface FixedExpenseInput {
+  name: string
+  amount: number
+  account: AccountId
+  dayOfMonth: number
+}
+
+/** The date a fixed expense falls on in a month (the month's last day if it is shorter). */
+export function dueDate(month: Date, dayOfMonth: number): Date {
+  const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+  return new Date(month.getFullYear(), month.getMonth(), Math.min(dayOfMonth, lastDay))
+}
+
+/**
+ * Adds every fixed expense whose day has come and that hasn't been added yet,
+ * including months missed while the app wasn't opened. Safe to call often.
+ */
+export async function addDueFixedExpenses(now = new Date()): Promise<void> {
+  const currentMonth = startOfMonth(now).getTime()
+  // Reading inside the transaction means two overlapping runs can't add the same expense twice.
+  await db.transaction('rw', db.fixedExpenses, db.transactions, async () => {
+    const fixed = await db.fixedExpenses.toArray()
+    for (const f of fixed) {
+      let lastMonth = f.lastMonth
+      let month = addMonths(fromMonthKey(lastMonth) ?? new Date(currentMonth), 1)
+      while (month.getTime() <= currentMonth) {
+        const due = dueDate(month, f.dayOfMonth)
+        if (due.getTime() > now.getTime()) break
+        await db.transactions.add({
+          id: newId(),
+          kind: 'expense',
+          category: 'fixed',
+          amount: f.amount,
+          account: f.account,
+          date: toKey(due),
+          time: '09:00',
+          note: f.name,
+          fixedId: f.id,
+          createdAt: Date.now(),
+        })
+        lastMonth = toMonthKey(month)
+        month = addMonths(month, 1)
+      }
+      if (lastMonth !== f.lastMonth) await db.fixedExpenses.update(f.id, { lastMonth })
+    }
+  })
+}
+
+export async function createFixedExpense(input: FixedExpenseInput, includeThisMonth: boolean): Promise<void> {
+  const thisMonth = startOfMonth(new Date())
+  await db.fixedExpenses.add({
+    id: newId(),
+    ...input,
+    lastMonth: toMonthKey(includeThisMonth ? addMonths(thisMonth, -1) : thisMonth),
+    createdAt: Date.now(),
+  })
+  await addDueFixedExpenses()
+}
+
+/** Changes apply from the next time the expense is added. */
+export async function updateFixedExpense(id: string, input: FixedExpenseInput): Promise<void> {
+  await db.fixedExpenses.update(id, { ...input })
+  await addDueFixedExpenses()
+}
+
+/** Stops the expense. What has already been added stays. */
+export async function deleteFixedExpense(id: string): Promise<void> {
+  await db.fixedExpenses.delete(id)
+}

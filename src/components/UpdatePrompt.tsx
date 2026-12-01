@@ -43,7 +43,7 @@ export default function UpdatePrompt() {
 
   if (offlineReady) {
     return (
-      <div className="toast" role="status">
+      <div className="toast toast--passive" role="status">
         <span className="toast-text">Η εφαρμογή είναι έτοιμη να δουλεύει χωρίς internet.</span>
       </div>
     )

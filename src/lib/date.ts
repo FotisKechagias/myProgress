@@ -23,6 +23,12 @@ export function fromMonthKey(key: string | null): Date | null {
 export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
 export const addMonths = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth() + n, 1)
 export const startOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1)
+export const endOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 0)
+/** Weeks start on Monday. */
+export const startOfWeek = (d: Date) => addDays(d, -((d.getDay() + 6) % 7))
+
+/** Current time as 'HH:MM'. */
+export const nowTime = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 
 /** The days shown in a month view: whole weeks, Monday first. */
 export function monthGrid(month: Date): Date[] {
@@ -44,9 +50,30 @@ const weekday = formatter({ weekday: 'long' })
 const dayMonthYear = formatter({ day: 'numeric', month: 'long', year: 'numeric' })
 const weekdayDayMonth = formatter({ weekday: 'long', day: 'numeric', month: 'long' })
 const dateTime = formatter({ day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const longDate = formatter({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+const shortDate = formatter({ day: 'numeric', month: 'short' })
+const shortDateYear = formatter({ day: 'numeric', month: 'short', year: 'numeric' })
 
 export const formatMonthYear = (d: Date) => capitalize(monthYear.format(d))
 export const formatWeekday = (d: Date) => capitalize(weekday.format(d))
 export const formatDayMonthYear = (d: Date) => dayMonthYear.format(d)
 export const formatWeekdayDayMonth = (d: Date) => capitalize(weekdayDayMonth.format(d))
 export const formatDateTime = (d: Date) => dateTime.format(d)
+export const formatLongDate = (d: Date) => capitalize(longDate.format(d))
+
+/** "30 Νοε – 6 Δεκ", with the year when it isn't the current one. */
+export function formatWeekRange(start: Date) {
+  const end = addDays(start, 6)
+  const thisYear = end.getFullYear() === new Date().getFullYear()
+  return `${shortDate.format(start)} – ${(thisYear ? shortDate : shortDateYear).format(end)}`
+}
+
+/** "Σήμερα", "Χθες", or e.g. "Τρίτη 1 Δεκεμβρίου". */
+export function relativeDayLabel(key: string) {
+  const d = fromKey(key)
+  if (!d) return key
+  const today = new Date()
+  if (key === toKey(today)) return 'Σήμερα'
+  if (key === toKey(addDays(today, -1))) return 'Χθες'
+  return formatWeekdayDayMonth(d)
+}

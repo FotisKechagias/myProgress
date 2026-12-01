@@ -1,11 +1,40 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../components/Icon'
+import { LAST_BACKUP_KEY, getMeta, hasUserData } from '../db'
 import { formatWeekdayDayMonth } from '../lib/date'
 import { isStandalone, readFlag, writeFlag } from '../lib/storage'
 import { MODULES, accentStyle } from '../modules'
 
 const INSTALL_HINT_FLAG = 'installHintDismissed'
+const BACKUP_REMINDER_DAYS = 14
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Shown when there is data and no backup in the last two weeks. */
+function BackupReminder() {
+  const state = useLiveQuery(async () => {
+    const [hasData, last] = await Promise.all([hasUserData(), getMeta<string>(LAST_BACKUP_KEY)])
+    return { hasData, last }
+  }, [])
+  if (!state?.hasData) return null
+
+  const daysAgo = state.last ? Math.floor((Date.now() - new Date(state.last).getTime()) / DAY_MS) : null
+  if (daysAgo !== null && daysAgo < BACKUP_REMINDER_DAYS) return null
+
+  return (
+    <Link to="/settings" className="card hint-card hint-card--warn">
+      <span className="hint-icon">
+        <Icon name="shield" size={20} />
+      </span>
+      <span className="hint-text">
+        <strong>{daysAgo === null ? 'Κάνε το πρώτο backup' : `Τελευταίο backup πριν από ${daysAgo} μέρες`}</strong>
+        <p>Τα δεδομένα υπάρχουν μόνο σε αυτή τη συσκευή. Πάτα εδώ για εξαγωγή.</p>
+      </span>
+      <Icon name="chevronRight" size={18} className="chevron" />
+    </Link>
+  )
+}
 
 function InstallHint() {
   const [hidden, setHidden] = useState(() => isStandalone() || readFlag(INSTALL_HINT_FLAG))
@@ -48,6 +77,7 @@ export default function Home() {
       </header>
 
       <InstallHint />
+      <BackupReminder />
 
       <nav className="module-list" aria-label="Κατηγορίες">
         {MODULES.map((m) => (

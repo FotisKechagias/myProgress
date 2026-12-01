@@ -36,7 +36,24 @@ export async function storageUsage(): Promise<number | null> {
   }
 }
 
-// Small per-device UI flags (like a dismissed hint). Never used for real data.
+// Small per-device conveniences (a dismissed hint, the last account used).
+// Never used for real data, which lives in IndexedDB.
+export function readValue(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+export function writeValue(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Storage unavailable: the value simply isn't remembered.
+  }
+}
+
 export function readFlag(key: string): boolean {
   try {
     return localStorage.getItem(key) === '1'

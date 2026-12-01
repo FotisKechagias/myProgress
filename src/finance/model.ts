@@ -1,0 +1,106 @@
+import type { IconName } from '../components/Icon'
+
+export type AccountId = 'revolut' | 'piraeus' | 'cash'
+export type TxKind = 'expense' | 'income'
+export type ExpenseCategory = 'fixed' | 'entertainment' | 'coffee' | 'supermarket' | 'other'
+
+/** Amounts are stored in cents (integers) to avoid rounding errors. */
+export interface Transaction {
+  id: string
+  kind: TxKind
+  amount: number
+  /** Only for expenses. */
+  category?: ExpenseCategory
+  account: AccountId
+  /** 'YYYY-MM-DD' */
+  date: string
+  /** 'HH:MM' */
+  time: string
+  note?: string
+  /** Set when the expense was added automatically from a fixed expense. */
+  fixedId?: string
+  createdAt: number
+}
+
+export interface FixedExpense {
+  id: string
+  name: string
+  amount: number
+  account: AccountId
+  /** 1–31. In shorter months it falls on the month's last day. */
+  dayOfMonth: number
+  /** Last month ('YYYY-MM') for which the expense has been added. */
+  lastMonth: string
+  createdAt: number
+}
+
+export interface AccountRow {
+  id: AccountId
+  /** Chosen so that opening balance + income − expenses = the balance the user entered. */
+  openingBalance: number
+}
+
+export const ACCOUNTS: { id: AccountId; label: string }[] = [
+  { id: 'revolut', label: 'Revolut' },
+  { id: 'piraeus', label: 'Πειραιώς' },
+  { id: 'cash', label: 'Μετρητά' },
+]
+
+export interface CategoryInfo {
+  id: ExpenseCategory
+  label: string
+  icon: IconName
+  color: string
+}
+
+export const EXPENSE_CATEGORIES: CategoryInfo[] = [
+  { id: 'fixed', label: 'Πάγια', icon: 'repeat', color: 'var(--cat-fixed)' },
+  { id: 'entertainment', label: 'Ψυχαγωγία', icon: 'ticket', color: 'var(--cat-entertainment)' },
+  { id: 'coffee', label: 'Καφές', icon: 'coffee', color: 'var(--cat-coffee)' },
+  { id: 'supermarket', label: 'Σούπερ μάρκετ', icon: 'cart', color: 'var(--cat-supermarket)' },
+  { id: 'other', label: 'Άλλα έξοδα', icon: 'dots', color: 'var(--cat-other)' },
+]
+
+const INCOME_INFO = { label: 'Έσοδο', icon: 'banknote' as IconName, color: 'var(--pos)' }
+
+export const accountLabel = (id: AccountId) => ACCOUNTS.find((a) => a.id === id)?.label ?? id
+
+export const categoryInfo = (id: ExpenseCategory | undefined) =>
+  EXPENSE_CATEGORIES.find((c) => c.id === id) ?? EXPENSE_CATEGORIES[EXPENSE_CATEGORIES.length - 1]
+
+/** Label, icon and colour for a transaction. */
+export const txInfo = (t: Pick<Transaction, 'kind' | 'category'>) =>
+  t.kind === 'income' ? INCOME_INFO : categoryInfo(t.category)
+
+const eur = new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR' })
+
+/** 1250 → "12,50 €" */
+export const formatMoney = (cents: number) => eur.format(cents / 100)
+
+/** "+12,50 €", "−3,00 €", "0,00 €" */
+export function formatSigned(cents: number) {
+  const sign = cents > 0 ? '+' : cents < 0 ? '−' : ''
+  return sign + eur.format(Math.abs(cents) / 100)
+}
+
+/** For editing: 123450 → "1234,50" */
+export const centsToInput = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
+
+/**
+ * Reads amounts typed as "12,50", "12.50", "12", "1.234,50" or "1,234.50".
+ * Returns cents, or null if the text isn't a valid amount.
+ */
+export function parseMoney(input: string, allowNegative = false): number | null {
+  let s = input.replace(/[\s€]/g, '')
+  let negative = false
+  if (allowNegative && /^[-−]/.test(s)) {
+    negative = true
+    s = s.slice(1)
+  }
+  const sep = Math.max(s.lastIndexOf(','), s.lastIndexOf('.'))
+  const intPart = (sep === -1 ? s : s.slice(0, sep)).replace(/[.,]/g, '') || '0'
+  const fracPart = sep === -1 ? '' : s.slice(sep + 1)
+  if (!/^\d+$/.test(intPart) || !/^\d{0,2}$/.test(fracPart) || s === '') return null
+  const cents = Number(intPart) * 100 + Number(fracPart.padEnd(2, '0'))
+  return negative ? -cents : cents
+}

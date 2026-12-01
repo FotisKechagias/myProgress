@@ -2,12 +2,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
-import { getMeta, setMeta } from '../db'
+import { LAST_BACKUP_KEY, getMeta, setMeta } from '../db'
 import { BackupFileError, createBackupFile, deliverBackupFile, restoreFromFile } from '../lib/backup'
 import { formatDateTime } from '../lib/date'
 import { isStoragePersisted, requestPersistentStorage, storageUsage } from '../lib/storage'
-
-const LAST_BACKUP_KEY = 'lastBackupAt'
 
 interface Message {
   kind: 'ok' | 'error'

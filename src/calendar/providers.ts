@@ -1,3 +1,4 @@
+import { financeDayProvider } from '../finance/calendar'
 import type { ModuleId } from '../modules'
 
 /** One line in the day view, e.g. "Έξοδα ημέρας — 23,40 €". */
@@ -16,8 +17,8 @@ export interface DayProvider {
   daysWithData(from: string, to: string): Promise<string[]>
 }
 
-// Each module registers its provider here as it gets built (finance in phase 2, and so on).
-export const dayProviders: DayProvider[] = []
+// Each module adds its provider here as it gets built.
+export const dayProviders: DayProvider[] = [financeDayProvider]
 
 export async function entriesForDay(day: string): Promise<DayEntry[]> {
   const lists = await Promise.all(dayProviders.map((p) => p.entriesForDay(day)))

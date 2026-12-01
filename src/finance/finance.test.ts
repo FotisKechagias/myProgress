@@ -1,0 +1,152 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '../db'
+import { toKey } from '../lib/date'
+import { financeDayProvider } from './calendar'
+import { deleteTransaction, getBalances, saveTransaction, setBalances, summarize, transactionsBetween } from './data'
+import { addDueFixedExpenses, dueDate } from './fixed'
+import type { FixedExpense, Transaction } from './model'
+
+let seq = 0
+function tx(t: Partial<Transaction> & Pick<Transaction, 'kind' | 'amount' | 'account'>): Transaction {
+  seq += 1
+  return { id: `t${seq}`, date: '2026-12-01', time: '10:00', createdAt: seq, ...t }
+}
+
+function rent(t: Partial<FixedExpense> = {}): FixedExpense {
+  return { id: 'rent', name: 'Ενοίκιο', amount: 45000, account: 'piraeus', dayOfMonth: 5, lastMonth: '2026-11', createdAt: 0, ...t }
+}
+
+async function addedDates() {
+  return (await db.transactions.toArray()).map((t) => t.date).sort()
+}
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+})
+
+describe('fixed expenses', () => {
+  it('are added once their day has come, including months the app was not opened', async () => {
+    await db.fixedExpenses.add(rent())
+
+    await addDueFixedExpenses(new Date(2026, 11, 4, 23, 59))
+    expect(await addedDates()).toEqual([])
+
+    await addDueFixedExpenses(new Date(2026, 11, 5, 8, 0))
+    expect(await addedDates()).toEqual(['2026-12-05'])
+
+    await addDueFixedExpenses(new Date(2027, 2, 20))
+    expect(await addedDates()).toEqual(['2026-12-05', '2027-01-05', '2027-02-05', '2027-03-05'])
+
+    await addDueFixedExpenses(new Date(2027, 2, 21))
+    expect(await db.transactions.count()).toBe(4)
+    expect((await db.fixedExpenses.get('rent'))?.lastMonth).toBe('2027-03')
+  })
+
+  it('are added as expenses in the "fixed" category with the template details', async () => {
+    await db.fixedExpenses.add(rent())
+    await addDueFixedExpenses(new Date(2026, 11, 10))
+    const [added] = await db.transactions.toArray()
+    expect(added).toMatchObject({
+      kind: 'expense',
+      category: 'fixed',
+      amount: 45000,
+      account: 'piraeus',
+      note: 'Ενοίκιο',
+      fixedId: 'rent',
+      date: '2026-12-05',
+    })
+  })
+
+  it('fall on the last day of shorter months', () => {
+    expect(toKey(dueDate(new Date(2027, 1, 1), 31))).toBe('2027-02-28')
+    expect(toKey(dueDate(new Date(2028, 1, 1), 30))).toBe('2028-02-29')
+    expect(toKey(dueDate(new Date(2027, 3, 1), 31))).toBe('2027-04-30')
+  })
+
+  it('are never added twice when two runs overlap', async () => {
+    await db.fixedExpenses.add(rent())
+    const now = new Date(2026, 11, 10)
+    await Promise.all([addDueFixedExpenses(now), addDueFixedExpenses(now), addDueFixedExpenses(now)])
+    expect(await db.transactions.count()).toBe(1)
+  })
+
+  it('do not come back for a month after the user deletes that month', async () => {
+    await db.fixedExpenses.add(rent())
+    await addDueFixedExpenses(new Date(2026, 11, 10))
+    const [added] = await db.transactions.toArray()
+    await deleteTransaction(added.id)
+    await addDueFixedExpenses(new Date(2026, 11, 11))
+    expect(await db.transactions.count()).toBe(0)
+  })
+})
+
+describe('balances', () => {
+  it('start from what the user entered and follow every transaction', async () => {
+    await setBalances({ revolut: 120000, piraeus: 250050, cash: 8000 })
+    await saveTransaction(tx({ kind: 'expense', amount: 450, account: 'cash', category: 'coffee' }))
+    await saveTransaction(tx({ kind: 'income', amount: 150000, account: 'piraeus' }))
+
+    const b = await getBalances()
+    expect(b.isSetUp).toBe(true)
+    expect(b.byAccount).toEqual({ revolut: 120000, piraeus: 400050, cash: 7550 })
+    expect(b.total).toBe(527600)
+  })
+
+  it('can be corrected later without touching the transactions', async () => {
+    await setBalances({ revolut: 0, piraeus: 0, cash: 10000 })
+    await saveTransaction(tx({ kind: 'expense', amount: 2500, account: 'cash', category: 'other' }))
+    await setBalances({ revolut: 0, piraeus: 0, cash: 5000 })
+
+    expect((await getBalances()).byAccount.cash).toBe(5000)
+    expect(await db.transactions.count()).toBe(1)
+
+    await saveTransaction(tx({ kind: 'expense', amount: 1000, account: 'cash', category: 'coffee' }))
+    expect((await getBalances()).byAccount.cash).toBe(4000)
+  })
+
+  it('are not set up until the user enters them', async () => {
+    expect((await getBalances()).isSetUp).toBe(false)
+  })
+})
+
+describe('summaries', () => {
+  it('give income, expenses, the signed total and spending per category', () => {
+    const s = summarize([
+      tx({ kind: 'income', amount: 100000, account: 'piraeus' }),
+      tx({ kind: 'expense', amount: 450, account: 'cash', category: 'coffee' }),
+      tx({ kind: 'expense', amount: 3000, account: 'revolut', category: 'supermarket' }),
+      tx({ kind: 'expense', amount: 500, account: 'revolut', category: 'other' }),
+    ])
+    expect(s).toMatchObject({ income: 100000, expense: 3950, net: 96050 })
+    expect(s.byCategory).toEqual({ fixed: 0, entertainment: 0, coffee: 450, supermarket: 3000, other: 500 })
+    expect(summarize([tx({ kind: 'expense', amount: 700, account: 'cash', category: 'coffee' })]).net).toBe(-700)
+  })
+
+  it('list a period newest first, including both end days', async () => {
+    await saveTransaction(tx({ id: 'a', kind: 'expense', amount: 1, account: 'cash', date: '2026-11-30', time: '09:00' }))
+    await saveTransaction(tx({ id: 'b', kind: 'expense', amount: 1, account: 'cash', date: '2026-12-01', time: '08:00' }))
+    await saveTransaction(tx({ id: 'c', kind: 'expense', amount: 1, account: 'cash', date: '2026-12-01', time: '18:30' }))
+    await saveTransaction(tx({ id: 'd', kind: 'expense', amount: 1, account: 'cash', date: '2026-12-31', time: '12:00' }))
+    await saveTransaction(tx({ id: 'e', kind: 'expense', amount: 1, account: 'cash', date: '2027-01-01', time: '00:10' }))
+
+    const december = await transactionsBetween('2026-12-01', '2026-12-31')
+    expect(december.map((t) => t.id)).toEqual(['d', 'c', 'b'])
+  })
+})
+
+describe('calendar', () => {
+  it('shows only the day’s total spending, and marks only days with expenses', async () => {
+    await saveTransaction(tx({ kind: 'expense', amount: 450, account: 'cash', category: 'coffee', date: '2026-12-01' }))
+    await saveTransaction(tx({ kind: 'expense', amount: 2390, account: 'revolut', category: 'supermarket', date: '2026-12-01' }))
+    await saveTransaction(tx({ kind: 'income', amount: 150000, account: 'piraeus', date: '2026-12-01' }))
+    await saveTransaction(tx({ kind: 'income', amount: 5000, account: 'cash', date: '2026-12-02' }))
+
+    const entries = await financeDayProvider.entriesForDay('2026-12-01')
+    expect(entries).toHaveLength(1)
+    expect(entries[0].value?.replace(/\s/g, ' ')).toBe('28,40 €')
+    expect(await financeDayProvider.entriesForDay('2026-12-02')).toEqual([])
+    expect(await financeDayProvider.daysWithData('2026-12-01', '2026-12-31')).toEqual(['2026-12-01'])
+  })
+})

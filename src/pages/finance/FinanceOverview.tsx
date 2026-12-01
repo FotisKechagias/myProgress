@@ -1,0 +1,108 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link, useSearchParams } from 'react-router'
+import { Icon } from '../../components/Icon'
+import TopBar from '../../components/TopBar'
+import { db } from '../../db'
+import { PeriodSummary, signClass } from '../../finance/components'
+import { getBalances, transactionsBetween } from '../../finance/data'
+import { ACCOUNTS, formatMoney } from '../../finance/model'
+import { addMonths, endOfMonth, formatMonthYear, fromMonthKey, startOfMonth, toKey, toMonthKey } from '../../lib/date'
+import { accentStyle } from '../../modules'
+
+export default function FinanceOverview() {
+  const [params, setParams] = useSearchParams()
+  const today = new Date()
+  const month = fromMonthKey(params.get('m')) ?? startOfMonth(today)
+  const from = toKey(month)
+  const to = toKey(endOfMonth(month))
+  const list = useLiveQuery(() => transactionsBetween(from, to), [from, to])
+  const balances = useLiveQuery(getBalances, [])
+  const fixedCount = useLiveQuery(() => db.fixedExpenses.count(), [])
+  const isCurrentMonth = toMonthKey(month) === toMonthKey(today)
+
+  const showMonth = (delta: number) => setParams({ m: toMonthKey(addMonths(month, delta)) }, { replace: true })
+
+  return (
+    <main className="page" style={accentStyle('finance')}>
+      <TopBar
+        back="/"
+        backLabel="Αρχική"
+        right={
+          !isCurrentMonth && (
+            <button className="text-btn" onClick={() => setParams({}, { replace: true })}>
+              Τρέχων μήνας
+            </button>
+          )
+        }
+      />
+      <h1 className="large-title">Οικονομικά</h1>
+
+      {balances &&
+        (balances.isSetUp ? (
+          <Link to="/finance/balances" className="card balance-card">
+            <span className="balance-label">Συνολικά χρήματα</span>
+            <span className={`balance-total ${balances.total < 0 ? 'is-neg' : ''}`}>{formatMoney(balances.total)}</span>
+            <span className="balance-accounts">
+              {ACCOUNTS.map((a) => (
+                <span key={a.id} className="balance-account">
+                  <span>{a.label}</span>
+                  <strong className={signClass(Math.min(0, balances.byAccount[a.id]))}>
+                    {formatMoney(balances.byAccount[a.id])}
+                  </strong>
+                </span>
+              ))}
+            </span>
+            <Icon name="pencil" size={18} className="balance-edit" />
+          </Link>
+        ) : (
+          <section className="card hint-card setup-card">
+            <span className="hint-icon">
+              <Icon name="wallet" size={20} />
+            </span>
+            <div className="hint-text">
+              <strong>Ξεκίνα από τα υπόλοιπα</strong>
+              <p>Γράψε πόσα έχεις τώρα σε Revolut, Πειραιώς και μετρητά. Μετά ενημερώνονται μόνα τους με κάθε κίνηση.</p>
+              <Link to="/finance/balances" className="btn btn-primary btn-sm">
+                Ορισμός υπολοίπων
+              </Link>
+            </div>
+          </section>
+        ))}
+
+      <div className="action-row">
+        <Link to="/finance/new?kind=expense" className="btn btn-expense">
+          <Icon name="minus" size={20} />
+          Έξοδο
+        </Link>
+        <Link to="/finance/new?kind=income" className="btn btn-income">
+          <Icon name="plus" size={20} />
+          Έσοδο
+        </Link>
+      </div>
+
+      <div className="link-tiles">
+        <Link to="/finance/fixed" className="link-tile">
+          <Icon name="repeat" size={20} />
+          <span>Πάγια</span>
+          {fixedCount ? <small>{fixedCount}</small> : null}
+        </Link>
+        <Link to="/finance/history" className="link-tile">
+          <Icon name="archive" size={20} />
+          <span>Αρχείο</span>
+        </Link>
+      </div>
+
+      <div className="period-nav">
+        <button className="icon-btn" onClick={() => showMonth(-1)} aria-label="Προηγούμενος μήνας">
+          <Icon name="chevronLeft" />
+        </button>
+        <h2>{formatMonthYear(month)}</h2>
+        <button className="icon-btn" onClick={() => showMonth(1)} aria-label="Επόμενος μήνας">
+          <Icon name="chevronRight" />
+        </button>
+      </div>
+
+      {list && <PeriodSummary list={list} />}
+    </main>
+  )
+}
