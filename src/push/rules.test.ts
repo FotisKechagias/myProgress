@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CalendarEvent } from '../calendar/events'
-import { DEFAULT_PREFS, eventRules, financeRules, reminderText, studyRules, waterRules } from './rules'
+import { DEFAULT_PREFS, dayCloseRules, eventRules, financeRules, jwRules, mergePrefs, reminderText, studyRules, waterRules } from './rules'
 
 const ev = (e: Partial<CalendarEvent>): CalendarEvent => ({
   id: 'gym',
@@ -78,6 +78,17 @@ describe('waterRules', () => {
   it('is left out when switched off', () => {
     expect(waterRules({ ...DEFAULT_PREFS, water: { ...DEFAULT_PREFS.water, on: false } })).toEqual([])
   })
+
+  it('goes quiet until midnight once today’s goal is met', () => {
+    const afternoon = new Date(2026, 11, 2, 15, 10)
+    expect(waterRules(DEFAULT_PREFS, 7, afternoon)[0].pausedUntil).toBeUndefined()
+    expect(waterRules(DEFAULT_PREFS, 8, afternoon)[0].pausedUntil).toBe(new Date(2026, 11, 3).getTime())
+  })
+
+  it('never pauses without a goal', () => {
+    const noGoal = { ...DEFAULT_PREFS, water: { ...DEFAULT_PREFS.water, goal: 0 } }
+    expect(waterRules(noGoal, 20)[0].pausedUntil).toBeUndefined()
+  })
 })
 
 describe('studyRules', () => {
@@ -94,9 +105,44 @@ describe('studyRules', () => {
   })
 })
 
+const separateEvenings = { ...DEFAULT_PREFS, dayClose: { on: false, time: '22:00' } }
+
+describe('day close', () => {
+  it('is one notification at 22:00 that opens the day-close screen', () => {
+    expect(dayCloseRules(DEFAULT_PREFS)).toEqual([
+      expect.objectContaining({
+        id: 'day-close',
+        type: 'daily',
+        time: '22:00',
+        push: expect.objectContaining({ kind: 'day-close', url: '#/day-close' }),
+      }),
+    ])
+  })
+
+  it('replaces the separate evening reminders for expenses and field service', () => {
+    expect(financeRules(DEFAULT_PREFS).map((r) => r.id)).toEqual(['finance-weekly'])
+    expect(jwRules(DEFAULT_PREFS).map((r) => r.id)).toEqual(['jw-weekly', 'jw-monthly'])
+  })
+
+  it('when switched off, the separate reminders come back', () => {
+    expect(dayCloseRules(separateEvenings)).toEqual([])
+    expect(financeRules(separateEvenings).map((r) => r.id)).toEqual(['finance-evening', 'finance-weekly'])
+    expect(jwRules(separateEvenings).map((r) => r.id)).toEqual(['jw-ask', 'jw-weekly', 'jw-monthly'])
+  })
+})
+
+describe('mergePrefs', () => {
+  it('gives settings saved by an older version the new defaults, key by key', () => {
+    const old = { water: { on: true, from: '09:00', to: '21:00', every: 60 } } as never
+    const prefs = mergePrefs(old)
+    expect(prefs.water).toEqual({ on: true, from: '09:00', to: '21:00', every: 60, goal: 8 })
+    expect(prefs.dayClose).toEqual({ on: true, time: '22:00' })
+  })
+})
+
 describe('financeRules', () => {
   it('has the evening reminder daily and the summary on Sundays', () => {
-    const rules = financeRules(DEFAULT_PREFS)
+    const rules = financeRules(separateEvenings)
     expect(rules).toEqual([
       expect.objectContaining({ id: 'finance-evening', type: 'daily', time: '22:00' }),
       expect.objectContaining({ id: 'finance-weekly', type: 'daily', time: '21:00', weekdays: [6] }),
@@ -104,7 +150,7 @@ describe('financeRules', () => {
   })
 
   it('leaves out what is switched off', () => {
-    const rules = financeRules({ ...DEFAULT_PREFS, financeEvening: { on: false, time: '22:00' } })
+    const rules = financeRules({ ...separateEvenings, financeEvening: { on: false, time: '22:00' } })
     expect(rules.map((r) => r.id)).toEqual(['finance-weekly'])
   })
 })

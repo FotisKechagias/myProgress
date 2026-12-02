@@ -9,7 +9,7 @@ import { startStopwatch } from '../../lib/stopwatch'
 import { useStopwatch } from '../../lib/useStopwatch'
 import { accentStyle } from '../../modules'
 import { allWorkouts, previousOf } from '../../workout/data'
-import { compareWorkouts, goalText, repsPerMinute, totalReps } from '../../workout/model'
+import { EXERCISES, compareWorkouts, goalText, personalRecords, repsPerMinute, totalReps } from '../../workout/model'
 
 export const WORKOUT_TIMER = 'stopwatch:workout'
 
@@ -58,6 +58,24 @@ export default function WorkoutHome() {
           <h2 className="section-title">Στόχος για την επόμενη</h2>
           <section className="card goal-card">
             <p>{goalText(last)}</p>
+          </section>
+        </>
+      )}
+
+      {list.length > 0 && (
+        <>
+          <h2 className="section-title">Ρεκόρ</h2>
+          <section className="card list-card">
+            {personalRecords(list).map((r) => (
+              <Link key={r.exercise} to={`/workout/${r.workoutId}`} className="list-row">
+                <span className="list-text">
+                  <span className="list-title">{EXERCISES.find((ex) => ex.id === r.exercise)?.label}</span>
+                  <span className="list-meta">{relativeDayLabel(r.date)}</span>
+                </span>
+                <span className="list-value">🏆 {r.reps}</span>
+                <Icon name="chevronRight" size={18} className="chevron" />
+              </Link>
+            ))}
           </section>
         </>
       )}

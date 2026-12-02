@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import BarChart from '../../components/BarChart'
+import GoalCard from '../../components/GoalCard'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
 import { decimalHours, serviceBetween, setServiceMinutes, totalMinutes } from '../../jw/service'
@@ -20,6 +21,7 @@ import {
   toMonthKey,
 } from '../../lib/date'
 import { formatHM } from '../../lib/duration'
+import { daysLeftInMonth, getGoals, setGoal } from '../../lib/goals'
 import { accentStyle } from '../../modules'
 
 const QUICK = [15, 30, 45, 60]
@@ -42,7 +44,8 @@ export default function ServicePage() {
     return { all, week: totalMinutes(week), month }
   }, [todayKey])
   const current = useLiveQuery(() => db.service.get(date).then((d) => d ?? null), [date])
-  if (!data) return null
+  const goals = useLiveQuery(getGoals, [])
+  if (!data || !goals) return null
 
   const thisMonth = toMonthKey(data.month)
   const monthDays = data.all.filter((d) => d.date.startsWith(thisMonth)).sort((a, b) => b.date.localeCompare(a.date))
@@ -81,6 +84,14 @@ export default function ServicePage() {
           <span className="total-value">{formatHM((data.all.find((d) => d.date === todayKey)?.minutes ?? 0) * 60)}</span>
         </div>
       </section>
+
+      <GoalCard
+        title="Στόχος μήνα"
+        goalHours={goals.jwMonthHours}
+        doneMinutes={months[0].minutes}
+        daysLeft={daysLeftInMonth(fromKey(todayKey)!)}
+        onChange={(hours) => void setGoal('jwMonthHours', hours)}
+      />
 
       {monthDays.length > 0 && (
         <>
@@ -139,10 +150,12 @@ interface FormProps {
   isToday: boolean
   initial: number
   highlight: boolean
-  onDateChange: (date: string) => void
+  /** Without it the date can't be changed (as on the day-close screen). */
+  onDateChange?: (date: string) => void
 }
 
-function ServiceForm({ date, isToday, initial, highlight, onDateChange }: FormProps) {
+/** "How many minutes today?" with quick +15/+30/+45/+60. Also used on the day-close screen. */
+export function ServiceForm({ date, isToday, initial, highlight, onDateChange }: FormProps) {
   const [minutes, setMinutes] = useState(initial ? String(initial) : '')
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -189,10 +202,12 @@ function ServiceForm({ date, isToday, initial, highlight, onDateChange }: FormPr
           </button>
         ))}
       </div>
-      <label className="field">
-        <span className="field-label">Ημερομηνία</span>
-        <input type="date" className="input" value={date} onChange={(e) => onDateChange(e.target.value)} />
-      </label>
+      {onDateChange && (
+        <label className="field">
+          <span className="field-label">Ημερομηνία</span>
+          <input type="date" className="input" value={date} onChange={(e) => onDateChange(e.target.value)} />
+        </label>
+      )}
       {error && (
         <p className="message message--error" role="alert">
           {error}

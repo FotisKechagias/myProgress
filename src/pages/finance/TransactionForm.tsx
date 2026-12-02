@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router'
+import FrequentExpenses from '../../components/FrequentExpenses'
 import { Icon } from '../../components/Icon'
 import Segmented from '../../components/Segmented'
 import TopBar, { SaveButton } from '../../components/TopBar'
@@ -104,6 +105,8 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
           value={kind}
           onChange={setKind}
         />
+
+        {!existing && kind === 'expense' && <FrequentExpenses date={date} time={time} onSaved={goBack} />}
 
         <label className="amount-field">
           <span className="sr-only">Ποσό</span>

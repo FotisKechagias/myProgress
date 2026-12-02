@@ -7,9 +7,11 @@ import UpdatePrompt from './components/UpdatePrompt'
 import { updateBadge } from './diet/badge'
 import { PUSH_DEVICE_KEY, db, getMeta } from './db'
 import { addDueFixedExpenses } from './finance/fixed'
+import { toKey } from './lib/date'
 import { MODULES, type ModuleId } from './modules'
 import CalendarDay from './pages/CalendarDay'
 import CalendarMonth from './pages/CalendarMonth'
+import DayClose from './pages/DayClose'
 import Home from './pages/Home'
 import ModulePlaceholder from './pages/ModulePlaceholder'
 import SearchPage from './pages/SearchPage'
@@ -116,7 +118,15 @@ function useNotificationSync() {
       clearTimeout(timer)
       timer = setTimeout(() => void syncNotifications().catch(() => {}), 1500)
     }
-    const watch = liveQuery(() => Promise.all([db.events.toArray(), getMeta(PREFS_KEY), getMeta(PUSH_DEVICE_KEY)]))
+    // Today's water answers too: reaching the goal pauses the water reminders.
+    const watch = liveQuery(() =>
+      Promise.all([
+        db.events.toArray(),
+        getMeta(PREFS_KEY),
+        getMeta(PUSH_DEVICE_KEY),
+        db.waterLogs.where('date').equals(toKey(new Date())).toArray(),
+      ]),
+    )
     const subscription = watch.subscribe({ next: later, error: () => {} })
     const onVisible = () => {
       if (document.visibilityState === 'visible') later()
@@ -158,6 +168,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/search" element={<SearchPage />} />
+        <Route path="/day-close" element={<DayClose />} />
 
         <Route path="/calendar" element={<CalendarMonth />} />
         <Route path="/calendar/:date" element={<CalendarDay />} />

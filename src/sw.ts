@@ -2,6 +2,7 @@
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { answerWater, updateBadge } from './diet/badge'
+import { syncFromWorker } from './push/sync'
 import { notificationFor } from './push/notification'
 import type { PushMessage } from './push/protocol'
 
@@ -64,7 +65,12 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   if (event.notification.data?.kind === 'water' && (event.action === 'yes' || event.action === 'no')) {
-    event.waitUntil(answerWater(event.action === 'yes'))
+    // Syncing right away lets the server stop the reminders as soon as today's goal is met.
+    event.waitUntil(
+      answerWater(event.action === 'yes')
+        .then(() => syncFromWorker(self.registration))
+        .catch(() => {}),
+    )
     return
   }
   const url = new URL(String(event.notification.data?.url ?? '#/'), self.registration.scope).href

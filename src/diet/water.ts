@@ -11,7 +11,14 @@ export interface WaterPref {
   to: string
   /** minutes between reminders */
   every: number
+  /** «Yes» answers that are enough for a day; reminders stop once reached. 0 = no goal. */
+  goal: number
 }
+
+export const WATER_GOALS = [0, 4, 5, 6, 7, 8, 9, 10, 12]
+
+/** Has today's goal been met? */
+export const goalReached = (pref: WaterPref, yes: number) => pref.goal > 0 && yes >= pref.goal
 
 const minutesOf = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number)

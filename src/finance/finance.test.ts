@@ -3,7 +3,15 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
 import { toKey } from '../lib/date'
 import { financeDayProvider } from './calendar'
-import { deleteTransaction, getBalances, saveTransaction, setBalances, summarize, transactionsBetween } from './data'
+import {
+  deleteTransaction,
+  frequentExpenses,
+  getBalances,
+  saveTransaction,
+  setBalances,
+  summarize,
+  transactionsBetween,
+} from './data'
 import { addDueFixedExpenses, dueDate } from './fixed'
 import type { FixedExpense, Transaction } from './model'
 
@@ -148,5 +156,45 @@ describe('calendar', () => {
     expect(entries[0].value?.replace(/\s/g, ' ')).toBe('28,40 €')
     expect(await financeDayProvider.entriesForDay('2026-12-02')).toEqual([])
     expect(await financeDayProvider.daysWithData('2026-12-01', '2026-12-31')).toEqual(['2026-12-01'])
+  })
+})
+
+describe('frequentExpenses', () => {
+  const coffee = (account: Transaction['account'] = 'cash', note = 'Freddo') =>
+    tx({ kind: 'expense', amount: 350, account, category: 'coffee', note })
+
+  it('offers what was entered the same way at least twice, most often first', () => {
+    const list = [
+      coffee(),
+      coffee(),
+      coffee('cash', 'freddo '), // same note, other case and spacing
+      tx({ kind: 'expense', amount: 1200, account: 'revolut', category: 'supermarket' }),
+      tx({ kind: 'expense', amount: 1200, account: 'revolut', category: 'supermarket' }),
+      tx({ kind: 'expense', amount: 999, account: 'cash', category: 'other' }), // only once
+    ]
+    expect(frequentExpenses(list)).toEqual([
+      { category: 'coffee', account: 'cash', amount: 350, note: 'Freddo', count: 3 },
+      { category: 'supermarket', account: 'revolut', amount: 1200, note: undefined, count: 2 },
+    ])
+  })
+
+  it('keeps a different account or amount apart and leaves out income and fixed expenses', () => {
+    const list = [
+      coffee('cash'),
+      coffee('revolut'),
+      tx({ kind: 'income', amount: 5000, account: 'cash' }),
+      tx({ kind: 'income', amount: 5000, account: 'cash' }),
+      tx({ kind: 'expense', amount: 45000, account: 'piraeus', category: 'fixed', fixedId: 'rent' }),
+      tx({ kind: 'expense', amount: 45000, account: 'piraeus', category: 'fixed', fixedId: 'rent' }),
+    ]
+    expect(frequentExpenses(list)).toEqual([])
+  })
+
+  it('shows at most four', () => {
+    const list = [100, 200, 300, 400, 500].flatMap((amount) => [
+      tx({ kind: 'expense', amount, account: 'cash', category: 'other' }),
+      tx({ kind: 'expense', amount, account: 'cash', category: 'other' }),
+    ])
+    expect(frequentExpenses(list)).toHaveLength(4)
   })
 })

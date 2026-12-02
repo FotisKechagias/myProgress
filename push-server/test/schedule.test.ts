@@ -60,6 +60,13 @@ describe('ruleFires', () => {
     expect(fired).toHaveLength(17)
   })
 
+  it('a paused rule stays quiet until the pause ends', () => {
+    const tomorrow = athens(2026, 12, 2, 0, 0, 2)
+    const water: Rule = { id: 'w', type: 'interval', from: '08:00', to: '20:00', every: 45, push, pausedUntil: tomorrow }
+    expect(dueRules([water], athens(2026, 12, 1, 15, 30, 2), TZ)).toHaveLength(0)
+    expect(dueRules([water], athens(2026, 12, 2, 8, 0, 2), TZ)).toHaveLength(1)
+  })
+
   it('once: only in its own minute', () => {
     const ms = athens(2026, 12, 1, 17, 45, 2)
     const reminder: Rule = { id: 'r', type: 'once', at: ms + 20_000, push }

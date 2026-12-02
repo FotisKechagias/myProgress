@@ -1,11 +1,13 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { db } from '../db'
+import { db, setMeta } from '../db'
 import { logWater } from '../diet/water'
 import { saveTransaction } from '../finance/data'
 import type { Transaction } from '../finance/model'
 import { notificationFor } from './notification'
 import type { PushMessage } from './protocol'
+import { PREFS_KEY } from './rules'
+import { setServiceMinutes } from '../jw/service'
 
 const now = new Date(2026, 11, 6, 21, 0) // Sunday evening
 
@@ -47,18 +49,32 @@ describe('notificationFor', () => {
     expect(shown.url).toBe('#/finance/week/2026-11-30')
   })
 
-  it('water: says how many times you answered yes today', async () => {
+  it('water: shows today’s yes answers against the goal', async () => {
     await logWater(true, new Date(2026, 11, 6, 9, 0))
     await logWater(false, new Date(2026, 11, 6, 9, 45))
     await logWater(true, new Date(2026, 11, 6, 10, 30))
     await logWater(true, new Date(2026, 11, 5, 10, 30)) // yesterday
     const shown = await notificationFor(message('water'), now)
-    expect(shown.body).toBe('Ήπιες νερό; Σήμερα έχεις πει «ναι» 2 φορές.')
+    expect(shown.body).toBe('Ήπιες νερό; Σήμερα 2 από 8 «ναι».')
   })
 
-  it('water: keeps the server’s text before the first yes', async () => {
-    const shown = await notificationFor(message('water'), now)
-    expect(shown.body).toBe('Κείμενο server')
+  it('water without a goal: counts the yes answers, or keeps the server’s text before the first', async () => {
+    await setMeta(PREFS_KEY, { water: { goal: 0 } })
+    expect((await notificationFor(message('water'), now)).body).toBe('Κείμενο server')
+    await logWater(true, new Date(2026, 11, 6, 9, 0))
+    await logWater(true, new Date(2026, 11, 6, 10, 0))
+    expect((await notificationFor(message('water'), now)).body).toBe('Ήπιες νερό; Σήμερα έχεις πει «ναι» 2 φορές.')
+  })
+
+  it('day close: today’s expenses, field service and water in one line', async () => {
+    await saveTransaction(tx({ kind: 'expense', amount: 450, date: '2026-12-06' }))
+    await saveTransaction(tx({ kind: 'expense', amount: 800, date: '2026-12-05' })) // yesterday
+    await setServiceMinutes('2026-12-06', 90)
+    await logWater(true, new Date(2026, 11, 6, 9, 0))
+    const shown = await notificationFor(message('day-close'), now)
+    expect(shown.body.replace(/\s/g, ' ')).toBe(
+      'Σήμερα: έξοδα 4,50 € · έργο 1ώ 30′ · νερό 1 «ναι». Λείπει κάτι; Πάτα για να κλείσεις τη μέρα.',
+    )
   })
 
   it('study weekly: total time this week and how many times', async () => {

@@ -7,7 +7,7 @@ import TopBar from '../../components/TopBar'
 import { db } from '../../db'
 import { answerWater, updateBadge } from '../../diet/badge'
 import { deleteWithUndo } from '../../lib/undo'
-import { countYes, remindersPerDay, remindersSoFar, waterLogsFor } from '../../diet/water'
+import { countYes, goalReached, remindersPerDay, remindersSoFar, waterLogsFor } from '../../diet/water'
 import { WEEKDAYS_SHORT, addDays, fromKey, toKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
 import { getPrefs } from '../../push/rules'
@@ -33,9 +33,12 @@ export default function Water() {
   const { today, recent, water } = data
   const yes = countYes(today)
   const perDay = remindersPerDay(water)
+  const reached = goalReached(water, yes)
+  /** What a full bar means: the goal, or else every reminder answered «yes». */
+  const target = water.goal || perDay
   const days = Array.from({ length: 7 }, (_, i) => toKey(addDays(fromKey(todayKey)!, i - 6)))
   const yesByDay = days.map((d) => recent.filter((l) => l.date === d && l.drank).length)
-  const scale = Math.max(perDay, ...yesByDay, 1)
+  const scale = Math.max(target, ...yesByDay, 1)
 
   async function respond(drank: boolean) {
     await answerWater(drank)
@@ -65,7 +68,7 @@ export default function Water() {
       <section className="card">
         <div className="row">
           <span className="row-label">«Ναι»</span>
-          <span className="row-value">{yes}</span>
+          <span className="row-value">{water.goal ? `${yes} από ${water.goal}` : yes}</span>
         </div>
         <div className="row">
           <span className="row-label">«Όχι»</span>
@@ -79,10 +82,15 @@ export default function Water() {
             </span>
           </div>
         )}
-        {perDay > 0 && (
+        {target > 0 && (
           <div className="cat-bar water-bar" aria-hidden="true">
-            <span style={{ width: `${Math.min(100, (yes / perDay) * 100)}%` }} />
+            <span style={{ width: `${Math.min(100, (yes / target) * 100)}%` }} />
           </div>
+        )}
+        {reached && (
+          <p className="message message--ok" role="status">
+            Έφτασες τον στόχο! 💧{water.on && ' Οι υπενθυμίσεις σταματούν για σήμερα.'}
+          </p>
         )}
       </section>
 

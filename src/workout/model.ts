@@ -84,3 +84,35 @@ export const goalText = (last: WorkoutSession) => {
   const total = totalReps(last.reps)
   return `Πάνω από ${total} επαναλήψεις σε ${formatClock(last.duration)}, ή ${total} σε λιγότερο χρόνο.`
 }
+
+export interface PersonalRecord {
+  exercise: Exercise
+  reps: number
+  /** The workout where it was first reached. */
+  workoutId: string
+  date: string
+}
+
+/** The most reps of each exercise in a single workout. On a tie, the first time counts. */
+export function personalRecords(list: WorkoutSession[]): PersonalRecord[] {
+  const records: PersonalRecord[] = []
+  for (const ex of EXERCISES) {
+    let best: WorkoutSession | undefined
+    for (const w of list) {
+      const reps = w.reps[ex.id] ?? 0
+      const bestReps = best ? (best.reps[ex.id] ?? 0) : 0
+      if (reps > bestReps || (best && reps === bestReps && w.startedAt < best.startedAt)) best = w
+    }
+    if (best) records.push({ exercise: ex.id, reps: best.reps[ex.id], workoutId: best.id, date: best.date })
+  }
+  return records
+}
+
+/** Exercises where `w` beats every earlier workout. None for the very first one. */
+export function newRecords(w: WorkoutSession, earlier: WorkoutSession[]): Exercise[] {
+  if (earlier.length === 0) return []
+  return EXERCISES.filter((ex) => {
+    const reps = w.reps[ex.id] ?? 0
+    return reps > 0 && earlier.every((e) => reps > (e.reps[ex.id] ?? 0))
+  }).map((ex) => ex.id)
+}

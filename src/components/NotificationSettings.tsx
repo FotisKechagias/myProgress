@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { getMeta, setMeta } from '../db'
-import type { WaterPref } from '../diet/water'
+import { WATER_GOALS, type WaterPref } from '../diet/water'
 import {
   DEVICE_KEY,
   LOST,
@@ -97,7 +97,22 @@ function WaterRow({ pref, onChange }: { pref: WaterPref; onChange: (pref: WaterP
               ))}
             </select>
           </label>
+          <label className="pref-time">
+            <span>Στόχος</span>
+            <select
+              className="input"
+              value={pref.goal}
+              onChange={(e) => onChange({ ...pref, goal: Number(e.target.value) })}
+            >
+              {WATER_GOALS.map((n) => (
+                <option key={n} value={n}>
+                  {n ? `${n} «ναι»` : 'Χωρίς στόχο'}
+                </option>
+              ))}
+            </select>
+          </label>
           {invalid && <p className="form-note">Το «Έως» πρέπει να είναι μετά το «Από».</p>}
+          {pref.goal > 0 && <p className="form-note">Μόλις φτάσεις τον στόχο, σταματούν για εκείνη τη μέρα.</p>}
         </>
       )}
     </div>
@@ -188,10 +203,19 @@ export default function NotificationSettings() {
       </div>
 
       <PrefRow
-        label="Βραδινή υπενθύμιση για τα έξοδα"
-        pref={prefs.financeEvening}
-        onChange={(financeEvening) => savePrefs((p) => ({ ...p, financeEvening }))}
+        label="Κλείσιμο ημέρας (έξοδα, έργο, νερό)"
+        pref={prefs.dayClose}
+        onChange={(dayClose) => savePrefs((p) => ({ ...p, dayClose }))}
       />
+      {prefs.dayClose.on ? (
+        <p className="card-text pref-note">Μία ειδοποίηση το βράδυ, αντί για χωριστές για τα έξοδα και το έργο.</p>
+      ) : (
+        <PrefRow
+          label="Βραδινή υπενθύμιση για τα έξοδα"
+          pref={prefs.financeEvening}
+          onChange={(financeEvening) => savePrefs((p) => ({ ...p, financeEvening }))}
+        />
+      )}
       <PrefRow
         label="Σύνοψη εβδομάδας (Κυριακή)"
         pref={prefs.financeWeekly}
@@ -208,11 +232,13 @@ export default function NotificationSettings() {
         pref={prefs.studyMonthly}
         onChange={(studyMonthly) => savePrefs((p) => ({ ...p, studyMonthly }))}
       />
-      <PrefRow
-        label="Έργο: βραδινή ερώτηση για τα λεπτά"
-        pref={prefs.jwAsk}
-        onChange={(jwAsk) => savePrefs((p) => ({ ...p, jwAsk }))}
-      />
+      {!prefs.dayClose.on && (
+        <PrefRow
+          label="Έργο: βραδινή ερώτηση για τα λεπτά"
+          pref={prefs.jwAsk}
+          onChange={(jwAsk) => savePrefs((p) => ({ ...p, jwAsk }))}
+        />
+      )}
       <PrefRow
         label="Έργο εβδομάδας (Κυριακή)"
         pref={prefs.jwWeekly}

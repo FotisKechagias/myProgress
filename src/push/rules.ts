@@ -1,7 +1,7 @@
 import { occurrencesBetween, startOn, type CalendarEvent } from '../calendar/events'
 import { db, getMeta } from '../db'
-import type { WaterPref } from '../diet/water'
-import { addDays } from '../lib/date'
+import { countYes, goalReached, waterLogsFor, type WaterPref } from '../diet/water'
+import { addDays, toKey } from '../lib/date'
 import type { Rule } from './protocol'
 
 export interface TimedPref {
@@ -11,6 +11,9 @@ export interface TimedPref {
 }
 
 export interface NotificationPrefs {
+  /** One evening notification and one screen for the day: expenses, field service, water. */
+  dayClose: TimedPref
+  /** Not sent while dayClose is on (it covers expenses). */
   financeEvening: TimedPref
   /** Sunday, at the given time. */
   financeWeekly: TimedPref
@@ -19,7 +22,7 @@ export interface NotificationPrefs {
   studyWeekly: TimedPref
   /** The 1st of each month, about the month that ended. */
   studyMonthly: TimedPref
-  /** Every evening: "how many minutes of field service today?" */
+  /** Every evening: "how many minutes of field service today?" Not sent while dayClose is on. */
   jwAsk: TimedPref
   /** Sunday, at the given time. */
   jwWeekly: TimedPref
@@ -30,9 +33,10 @@ export interface NotificationPrefs {
 export const PREFS_KEY = 'notificationPrefs'
 
 export const DEFAULT_PREFS: NotificationPrefs = {
+  dayClose: { on: true, time: '22:00' },
   financeEvening: { on: true, time: '22:00' },
   financeWeekly: { on: true, time: '21:00' },
-  water: { on: true, from: '08:00', to: '20:00', every: 45 },
+  water: { on: true, from: '08:00', to: '20:00', every: 45, goal: 8 },
   studyWeekly: { on: true, time: '20:30' },
   studyMonthly: { on: true, time: '09:00' },
   jwAsk: { on: true, time: '21:30' },
@@ -40,8 +44,17 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   jwMonthly: { on: true, time: '08:30' },
 }
 
+/** Saved settings on top of the defaults, key by key, so settings added later get their default. */
+export function mergePrefs(saved: Partial<NotificationPrefs> | undefined): NotificationPrefs {
+  const entries = Object.entries(DEFAULT_PREFS).map(([key, value]) => [
+    key,
+    { ...value, ...(saved?.[key as keyof NotificationPrefs] ?? {}) },
+  ])
+  return Object.fromEntries(entries) as NotificationPrefs
+}
+
 export async function getPrefs(): Promise<NotificationPrefs> {
-  return { ...DEFAULT_PREFS, ...(await getMeta<Partial<NotificationPrefs>>(PREFS_KEY)) }
+  return mergePrefs(await getMeta<Partial<NotificationPrefs>>(PREFS_KEY))
 }
 
 const MINUTE = 60_000
@@ -51,9 +64,28 @@ export const HORIZON_DAYS = 60
 const MAX_EVENT_RULES = 400
 const SUNDAY = 6
 
+/** The evening wrap-up: today's expenses, field service and water on one screen. */
+export function dayCloseRules(prefs: NotificationPrefs): Rule[] {
+  if (!prefs.dayClose.on) return []
+  return [
+    {
+      id: 'day-close',
+      type: 'daily',
+      time: prefs.dayClose.time,
+      push: {
+        kind: 'day-close',
+        title: 'Κλείσιμο ημέρας',
+        body: 'Έξοδα, έργο και νερό της ημέρας σε μία οθόνη.',
+        url: '#/day-close',
+        ttl: 4 * 3600,
+      },
+    },
+  ]
+}
+
 export function financeRules(prefs: NotificationPrefs): Rule[] {
   const rules: Rule[] = []
-  if (prefs.financeEvening.on) {
+  if (prefs.financeEvening.on && !prefs.dayClose.on) {
     rules.push({
       id: 'finance-evening',
       type: 'daily',
@@ -85,10 +117,14 @@ export function financeRules(prefs: NotificationPrefs): Rule[] {
   return rules
 }
 
-/** "Did you drink water?" every few minutes during the day. Each one replaces the previous one. */
-export function waterRules(prefs: NotificationPrefs): Rule[] {
+/**
+ * "Did you drink water?" every few minutes during the day. Each one replaces the previous one.
+ * Once today's goal of «yes» answers is met, the rest of the day stays quiet.
+ */
+export function waterRules(prefs: NotificationPrefs, yesToday = 0, now = new Date()): Rule[] {
   const { on, from, to, every } = prefs.water
   if (!on) return []
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
   return [
     {
       id: 'water',
@@ -96,6 +132,7 @@ export function waterRules(prefs: NotificationPrefs): Rule[] {
       from,
       to,
       every,
+      ...(goalReached(prefs.water, yesToday) ? { pausedUntil: tomorrow } : {}),
       push: {
         kind: 'water',
         title: 'Νερό 💧',
@@ -147,7 +184,7 @@ export function studyRules(prefs: NotificationPrefs): Rule[] {
 export function jwRules(prefs: NotificationPrefs): Rule[] {
   const rules: Rule[] = []
   const url = '#/jw/service'
-  if (prefs.jwAsk.on) {
+  if (prefs.jwAsk.on && !prefs.dayClose.on) {
     rules.push({
       id: 'jw-ask',
       type: 'daily',
@@ -213,10 +250,11 @@ export function eventRules(events: CalendarEvent[], now: Date): Rule[] {
 
 /** Everything the server should send for this device. */
 export async function buildRules(now = new Date()): Promise<Rule[]> {
-  const [prefs, events] = await Promise.all([getPrefs(), db.events.toArray()])
+  const [prefs, events, water] = await Promise.all([getPrefs(), db.events.toArray(), waterLogsFor(toKey(now))])
   return [
+    ...dayCloseRules(prefs),
     ...financeRules(prefs),
-    ...waterRules(prefs),
+    ...waterRules(prefs, countYes(water), now),
     ...studyRules(prefs),
     ...jwRules(prefs),
     ...eventRules(events, now),

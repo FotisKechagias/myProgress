@@ -31,7 +31,15 @@ export function TodayCard() {
     const next = occurrencesBetween(events, today, addDays(today, 1)).find((o) =>
       o.event.allDay ? o.date === todayKey : startOn(o.event, o.date).getTime() >= now.getTime(),
     )
-    return { next, spent: summarize(tx).expense, yes: countYes(logs), due: remindersSoFar(prefs.water, now), waterOn: prefs.water.on }
+    return {
+      next,
+      spent: summarize(tx).expense,
+      yes: countYes(logs),
+      due: remindersSoFar(prefs.water, now),
+      waterOn: prefs.water.on,
+      goal: prefs.water.goal,
+      evening: now.getHours() >= 18,
+    }
   }, [todayKey])
   if (!data) return null
 
@@ -62,8 +70,9 @@ export function TodayCard() {
         'bowl',
         'Νερό σήμερα',
         `${data.yes} «ναι»`,
-        data.waterOn ? `από ${data.due}` : undefined,
+        data.goal ? `στόχος ${data.goal}` : data.waterOn ? `από ${data.due}` : undefined,
       )}
+      {data.evening && row('/day-close', 'calendar', 'moon', 'Το βράδυ', 'Κλείσιμο ημέρας')}
     </section>
   )
 }

@@ -80,6 +80,7 @@ function isRule(value: unknown): value is Rule {
     isText(push.url, 500) &&
     (push.ttl === undefined || isInt(push.ttl, 0, 7 * 86400))
   if (!pushOk || !isText(r.id, 200)) return false
+  if (r.pausedUntil !== undefined && !(typeof r.pausedUntil === 'number' && Number.isFinite(r.pausedUntil))) return false
   switch (r.type) {
     case 'once':
       return typeof r.at === 'number' && Number.isFinite(r.at)

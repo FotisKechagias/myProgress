@@ -20,3 +20,9 @@ export async function saveWorkout(w: WorkoutSession): Promise<void> {
 export async function deleteWorkout(id: string): Promise<void> {
   await db.workouts.delete(id)
 }
+
+/** Every workout done before `w`, from a list ordered by allWorkouts(). */
+export function earlierThan(list: WorkoutSession[], w: WorkoutSession): WorkoutSession[] {
+  const index = list.findIndex((other) => other.id === w.id)
+  return index === -1 ? list.filter((other) => other.startedAt < w.startedAt) : list.slice(index + 1)
+}

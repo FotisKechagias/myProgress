@@ -2332,3 +2332,121 @@ html[data-nav='POP'] .page {
     transition: none !important;
   }
 }
+
+/* ---------- Frequent expenses ---------- */
+
+.freq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.freq-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.freq-chip:active {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.freq-chip svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.freq-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.freq-title {
+  overflow: hidden;
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.freq-meta {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: calc(12px * var(--ts, 1));
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Goals ---------- */
+
+.hours-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  color: var(--text);
+  text-align: left;
+}
+
+button.hours-goal:active {
+  opacity: 0.8;
+}
+
+.hours-goal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hours-goal-bar {
+  height: 8px;
+  border-radius: 4px;
+}
+
+.hours-goal-bar > span {
+  border-radius: 4px;
+}
+
+.hours-goal-empty {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.verdict-card .record-line {
+  margin-top: 6px;
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 600;
+}
+
+/* ---------- Day close ---------- */
+
+.day-close-date {
+  margin: -12px 4px 0;
+  color: var(--text-2);
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 600;
+}
+
+.day-close-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.day-close-block .tx-list li:first-child .tx-row {
+  padding-top: 0;
+  border-top: 0;
+}

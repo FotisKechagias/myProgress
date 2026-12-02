@@ -15,6 +15,7 @@ import {
   weekDays,
   weekEntries,
 } from './plan'
+import { waterBadgeCount } from './badge'
 import { countYes, logWater, remindersPerDay, remindersSoFar, waterLogsFor } from './water'
 
 /** Repeatable "random" numbers, so a failing case can be reproduced. */
@@ -148,7 +149,7 @@ describe('meal prep and shopping', () => {
 })
 
 describe('water reminders', () => {
-  const pref = { on: true, from: '08:00', to: '20:00', every: 45 }
+  const pref = { on: true, from: '08:00', to: '20:00', every: 45, goal: 8 }
   const at = (h: number, m: number) => new Date(2026, 11, 1, h, m)
 
   it('are 17 a day from 08:00 to 20:00 every 45 minutes', () => {
@@ -162,6 +163,17 @@ describe('water reminders', () => {
     expect(remindersSoFar(pref, at(8, 44))).toBe(1)
     expect(remindersSoFar(pref, at(8, 45))).toBe(2)
     expect(remindersSoFar(pref, at(23, 0))).toBe(17)
+  })
+})
+
+describe('water badge', () => {
+  it('counts unanswered reminders, and clears once the goal of 8 «yes» is met', async () => {
+    const afternoon = new Date(2026, 11, 2, 15, 0) // 10 reminders so far
+    await logWater(true, new Date(2026, 11, 2, 9, 0))
+    await logWater(false, new Date(2026, 11, 2, 10, 0))
+    expect(await waterBadgeCount(afternoon)).toBe(8)
+    for (let i = 0; i < 7; i++) await logWater(true, new Date(2026, 11, 2, 11, i))
+    expect(await waterBadgeCount(afternoon)).toBe(0)
   })
 })
 

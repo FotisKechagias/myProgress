@@ -1,0 +1,69 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { tint } from '../finance/components'
+import { deleteTransaction, newId, recentFrequentExpenses, saveTransaction, type FrequentExpense } from '../finance/data'
+import { accountLabel, categoryInfo, formatMoney } from '../finance/model'
+import { nowTime } from '../lib/date'
+import { showToast } from '../lib/toast'
+import { Icon } from './Icon'
+
+interface Props {
+  /** 'YYYY-MM-DD' the expense is saved on. */
+  date: string
+  /** 'HH:MM'; now if left out. */
+  time?: string
+  onSaved?: () => void
+}
+
+/** The expenses you enter most often, saved with one tap (and undone from the message). */
+export default function FrequentExpenses({ date, time, onSaved }: Props) {
+  const list = useLiveQuery(() => recentFrequentExpenses(), [])
+  if (!list?.length) return null
+
+  async function add(f: FrequentExpense) {
+    const id = newId()
+    await saveTransaction({
+      id,
+      kind: 'expense',
+      amount: f.amount,
+      category: f.category,
+      account: f.account,
+      date,
+      time: time ?? nowTime(),
+      note: f.note,
+      createdAt: Date.now(),
+    })
+    showToast(`${f.note ?? categoryInfo(f.category).label} ${formatMoney(f.amount)} ✓`, {
+      label: 'Αναίρεση',
+      run: () => void deleteTransaction(id),
+    })
+    onSaved?.()
+  }
+
+  return (
+    <div className="field">
+      <span className="field-label">Συχνά (ένα πάτημα)</span>
+      <div className="freq-grid">
+        {list.map((f) => {
+          const info = categoryInfo(f.category)
+          return (
+            <button
+              key={`${f.category}|${f.account}|${f.amount}|${f.note ?? ''}`}
+              type="button"
+              className="freq-chip"
+              style={tint(info.color)}
+              onClick={() => void add(f)}
+            >
+              <Icon name={info.icon} size={20} />
+              <span className="freq-text">
+                <span className="freq-title">{f.note ?? info.label}</span>
+                <span className="freq-meta">
+                  {formatMoney(f.amount)} · {accountLabel(f.account)}
+                </span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

@@ -16,11 +16,18 @@ export interface PushContent {
  * When to send. Times are 'HH:MM' in the device's time zone; weekdays are 0 = Monday … 6 = Sunday.
  * The server checks every rule once a minute.
  */
+interface RuleBase {
+  id: string
+  push: PushContent
+  /** Nothing is sent before this time (ms), e.g. water once today's goal is met. */
+  pausedUntil?: number
+}
+
 export type Rule =
-  | { id: string; type: 'once'; at: number; push: PushContent }
-  | { id: string; type: 'daily'; time: string; weekdays?: number[]; push: PushContent }
-  | { id: string; type: 'monthly'; day: number; time: string; push: PushContent }
-  | { id: string; type: 'interval'; from: string; to: string; every: number; weekdays?: number[]; push: PushContent }
+  | (RuleBase & { type: 'once'; at: number })
+  | (RuleBase & { type: 'daily'; time: string; weekdays?: number[] })
+  | (RuleBase & { type: 'monthly'; day: number; time: string })
+  | (RuleBase & { type: 'interval'; from: string; to: string; every: number; weekdays?: number[] })
 
 /** A browser PushSubscription as JSON. */
 export interface SubscriptionJSON {

@@ -7,8 +7,8 @@ import { formatClock } from '../../lib/duration'
 import { accentStyle } from '../../modules'
 import { db } from '../../db'
 import { deleteWithUndo } from '../../lib/undo'
-import { allWorkouts, previousOf } from '../../workout/data'
-import { EXERCISES, compareWorkouts, timeTolerance, totalReps } from '../../workout/model'
+import { allWorkouts, earlierThan, previousOf } from '../../workout/data'
+import { EXERCISES, compareWorkouts, newRecords, timeTolerance, totalReps } from '../../workout/model'
 import { formatPace } from './WorkoutHome'
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0')
@@ -26,12 +26,17 @@ export default function WorkoutView() {
   const data = useLiveQuery(async () => {
     const list = await allWorkouts()
     const workout = list.find((w) => w.id === id) ?? null
-    return { workout, previous: workout ? (previousOf(list, workout) ?? null) : null }
+    return {
+      workout,
+      previous: workout ? (previousOf(list, workout) ?? null) : null,
+      records: workout ? newRecords(workout, earlierThan(list, workout)) : [],
+    }
   }, [id])
   if (!data) return null
   if (!data.workout) return <Navigate to="/workout" replace />
 
-  const { workout: w, previous: prev } = data
+  const { workout: w, previous: prev, records } = data
+  const recordNames = EXERCISES.filter((ex) => records.includes(ex.id)).map((ex) => ex.label)
   const c = compareWorkouts(w, prev ?? undefined)
 
   async function remove() {
@@ -54,6 +59,7 @@ export default function WorkoutView() {
 
       <section className={`card verdict-card verdict-${c.verdict}`}>
         <p>{c.message}</p>
+        {recordNames.length > 0 && <p className="record-line">🏆 Νέο ρεκόρ: {recordNames.join(', ')}</p>}
       </section>
 
       <section className="card totals section-gap">
@@ -84,7 +90,10 @@ export default function WorkoutView() {
         {EXERCISES.map((ex) => (
           <div key={ex.id} className="list-row">
             <span className="list-text">
-              <span className="list-title">{ex.label}</span>
+              <span className="list-title">
+                {ex.label}
+                {records.includes(ex.id) && <span aria-label=" (νέο ρεκόρ)"> 🏆</span>}
+              </span>
               <span className="list-meta">{ex.english}</span>
             </span>
             {prev && <span className={deltaClass(w.reps[ex.id] - prev.reps[ex.id])}>{signed(w.reps[ex.id] - prev.reps[ex.id])}</span>}

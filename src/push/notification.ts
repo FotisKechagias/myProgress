@@ -5,9 +5,10 @@ import { summarize, transactionsBetween } from '../finance/data'
 import { formatMoney } from '../finance/model'
 import { decimalHours, serviceBetween, totalMinutes } from '../jw/service'
 import { addDays, addMonths, endOfMonth, startOfWeek, toKey } from '../lib/date'
-import { formatHoursLong } from '../lib/duration'
+import { formatHM, formatHoursLong } from '../lib/duration'
 import { MONTHS_ACCUSATIVE, studyBetween, totalSeconds } from '../programming/study'
 import type { PushMessage } from './protocol'
+import { getPrefs } from './rules'
 
 export interface ShownNotification {
   title: string
@@ -21,6 +22,20 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export async function notificationFor(message: PushMessage, now = new Date()): Promise<ShownNotification> {
   const shown = { title: message.title, body: message.body, url: message.url, tag: message.tag }
   try {
+    if (message.kind === 'day-close') {
+      const today = toKey(now)
+      const [list, [service], logs] = await Promise.all([
+        transactionsBetween(today, today),
+        serviceBetween(today, today),
+        waterLogsFor(today),
+      ])
+      const parts = [
+        `έξοδα ${formatMoney(summarize(list).expense)}`,
+        `έργο ${formatHM((service?.minutes ?? 0) * 60)}`,
+        `νερό ${countYes(logs)} «ναι»`,
+      ]
+      return { ...shown, body: `Σήμερα: ${parts.join(' · ')}. Λείπει κάτι; Πάτα για να κλείσεις τη μέρα.` }
+    }
     if (message.kind === 'finance-evening') {
       const today = toKey(now)
       const list = await transactionsBetween(today, today)
@@ -35,10 +50,16 @@ export async function notificationFor(message: PushMessage, now = new Date()): P
       }
     }
     if (message.kind === 'water') {
-      const yes = countYes(await waterLogsFor(toKey(now)))
+      const [logs, prefs] = await Promise.all([waterLogsFor(toKey(now)), getPrefs()])
+      const yes = countYes(logs)
+      const goal = prefs.water.goal
       return {
         ...shown,
-        body: yes ? `Ήπιες νερό; Σήμερα έχεις πει «ναι» ${plural(yes, 'φορά', 'φορές')}.` : shown.body,
+        body: goal
+          ? `Ήπιες νερό; Σήμερα ${yes} από ${goal} «ναι».`
+          : yes
+            ? `Ήπιες νερό; Σήμερα έχεις πει «ναι» ${plural(yes, 'φορά', 'φορές')}.`
+            : shown.body,
       }
     }
     if (message.kind === 'jw-ask') {

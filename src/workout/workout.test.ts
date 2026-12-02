@@ -2,8 +2,17 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
 import { workoutDayProvider } from './calendar'
-import { allWorkouts, previousOf, saveWorkout } from './data'
-import { compareWorkouts, goalText, repsPerMinute, totalReps, type Reps, type WorkoutSession } from './model'
+import { allWorkouts, earlierThan, previousOf, saveWorkout } from './data'
+import {
+  compareWorkouts,
+  goalText,
+  newRecords,
+  personalRecords,
+  repsPerMinute,
+  totalReps,
+  type Reps,
+  type WorkoutSession,
+} from './model'
 
 const reps = (pullups: number, pushups: number, dips: number, abs: number): Reps => ({ pullups, pushups, dips, abs })
 const session = (id: string, duration: number, r: Reps, startedAt = 0): WorkoutSession => ({
@@ -100,5 +109,29 @@ describe('stored workouts', () => {
     const [row] = await workoutDayProvider.entriesForDay('2026-12-01')
     expect(row).toMatchObject({ title: 'Προπόνηση · 25:12', value: '120 επαν.', to: '/workout/a' })
     expect(await workoutDayProvider.daysWithData('2026-11-30', '2026-12-06')).toEqual(['2026-12-01'])
+  })
+})
+
+describe('records per exercise', () => {
+  const first = { ...session('a', 1500, reps(10, 40, 20, 0), 1), date: '2026-11-20' }
+  const second = { ...session('b', 1500, reps(12, 40, 18, 0), 2), date: '2026-11-25' }
+  const third = { ...session('c', 1500, reps(11, 45, 20, 0), 3), date: '2026-12-01' }
+  const newestFirst = [third, second, first]
+
+  it('the best of each exercise in one workout; on a tie the first time counts', () => {
+    expect(personalRecords(newestFirst)).toEqual([
+      { exercise: 'pullups', reps: 12, workoutId: 'b', date: '2026-11-25' },
+      { exercise: 'pushups', reps: 45, workoutId: 'c', date: '2026-12-01' },
+      { exercise: 'dips', reps: 20, workoutId: 'a', date: '2026-11-20' },
+    ]) // no abs yet: no record
+  })
+
+  it('a workout sets a new record where it beats every earlier one', () => {
+    expect(newRecords(second, earlierThan(newestFirst, second))).toEqual(['pullups'])
+    expect(newRecords(third, earlierThan(newestFirst, third))).toEqual(['pushups']) // dips only equal
+  })
+
+  it('the very first workout is the starting point, not a record', () => {
+    expect(newRecords(first, earlierThan(newestFirst, first))).toEqual([])
   })
 })

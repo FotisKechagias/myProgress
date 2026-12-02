@@ -61,5 +61,5 @@ export function ruleFires(rule: Rule, minuteStart: number, t: LocalTime): boolea
 /** Rules due in the minute that starts at `minuteStart`, for a device in `timeZone`. */
 export function dueRules(rules: Rule[], minuteStart: number, timeZone: string): Rule[] {
   const t = localTime(minuteStart, timeZone)
-  return rules.filter((r) => ruleFires(r, minuteStart, t))
+  return rules.filter((r) => !(r.pausedUntil && minuteStart < r.pausedUntil) && ruleFires(r, minuteStart, t))
 }

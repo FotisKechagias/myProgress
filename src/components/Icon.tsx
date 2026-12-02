@@ -146,6 +146,7 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   home: <path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h4.5v-6h4v6h4.5V9.5" />,
+  moon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />,
   mic: (
     <>
       <rect x="9" y="3" width="6" height="11" rx="3" />

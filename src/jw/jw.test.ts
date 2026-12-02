@@ -43,7 +43,7 @@ describe('field service minutes', () => {
 
 describe('field service notifications', () => {
   it('ask every evening, report on Sundays and give the hours on the 1st', () => {
-    expect(jwRules(DEFAULT_PREFS)).toEqual([
+    expect(jwRules({ ...DEFAULT_PREFS, dayClose: { on: false, time: '22:00' } })).toEqual([
       expect.objectContaining({ id: 'jw-ask', type: 'daily', time: '21:30' }),
       expect.objectContaining({ id: 'jw-weekly', type: 'daily', weekdays: [6], time: '20:00' }),
       expect.objectContaining({ id: 'jw-monthly', type: 'monthly', day: 1, time: '08:30' }),

@@ -1,29 +1,9 @@
-import { PUSH_DEVICE_KEY as DEVICE_KEY, PUSH_SYNC_KEY as SYNC_KEY, db, getMeta, setMeta } from '../db'
+import { db, getMeta, setMeta } from '../db'
 import { isStandalone } from '../lib/storage'
-import { PUSH_SERVER_URL, VAPID_PUBLIC_KEY } from './config'
-import type { DeviceUpdate, SubscriptionJSON } from './protocol'
-import { buildRules } from './rules'
+import { VAPID_PUBLIC_KEY } from './config'
+import { DEVICE_KEY, PushError, SYNC_KEY, post, syncSchedule, toBase64Url, upload, type PushDevice } from './sync'
 
-/** This phone's identity on the notification server. Not included in backups. */
-export interface PushDevice {
-  id: string
-  secret: string
-}
-
-export interface SyncState {
-  hash: string
-  at: number
-  error?: string
-}
-
-export { DEVICE_KEY, SYNC_KEY }
-/** Sync error meaning the phone dropped the subscription (the user can reconnect). */
-export const LOST = 'lost'
-
-const DAY = 24 * 60 * 60 * 1000
-
-/** A message that can be shown to the user as is. */
-export class PushError extends Error {}
+export { DEVICE_KEY, LOST, PushError, SYNC_KEY, type PushDevice, type SyncState } from './sync'
 
 export type PushSupport = 'supported' | 'needs-install' | 'unsupported'
 
@@ -32,12 +12,6 @@ export function pushSupport(): PushSupport {
   // On iPhone, push is only offered to apps added to the home screen.
   if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !isStandalone()) return 'needs-install'
   return 'unsupported'
-}
-
-function toBase64Url(bytes: Uint8Array): string {
-  let s = ''
-  for (const b of bytes) s += String.fromCharCode(b)
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
 function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
@@ -63,42 +37,6 @@ const readyWorker = () =>
     10_000,
     'Η εφαρμογή δεν έχει φορτώσει πλήρως. Κλείσ’ την και άνοιξέ την ξανά.',
   )
-
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return toBase64Url(new Uint8Array(digest))
-}
-
-async function post(path: string, body: unknown): Promise<Response> {
-  let res: Response
-  try {
-    res = await fetch(`${PUSH_SERVER_URL}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-  } catch {
-    throw new PushError('Δεν υπάρχει σύνδεση με τον server ειδοποιήσεων. Έλεγξε το internet.')
-  }
-  if (!res.ok) throw new PushError(`Ο server ειδοποιήσεων απάντησε με σφάλμα (${res.status}).`)
-  return res
-}
-
-const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
-
-/** Sends this phone's subscription and schedule to the server. */
-async function upload(device: PushDevice, subscription: PushSubscription) {
-  const rules = await buildRules()
-  const tz = timeZone()
-  const update: DeviceUpdate = {
-    secret: device.secret,
-    subscription: subscription.toJSON() as SubscriptionJSON,
-    timeZone: tz,
-    rules,
-  }
-  await post(`/devices/${device.id}`, update)
-  await setMeta(SYNC_KEY, { hash: await sha256(JSON.stringify([tz, subscription.endpoint, rules])), at: Date.now() })
-}
 
 /** Must be called straight from a tap: iOS only asks for permission after a user action. */
 export async function enableNotifications(): Promise<void> {
@@ -132,23 +70,7 @@ export async function enableNotifications(): Promise<void> {
 export async function syncNotifications(): Promise<void> {
   const device = await getMeta<PushDevice>(DEVICE_KEY)
   if (!device || pushSupport() !== 'supported' || !navigator.onLine) return
-
-  const subscription = await (await readyWorker()).pushManager.getSubscription()
-  const last = await getMeta<SyncState>(SYNC_KEY)
-  if (!subscription) {
-    await setMeta(SYNC_KEY, { hash: '', at: last?.at ?? 0, error: LOST })
-    return
-  }
-
-  const rules = await buildRules()
-  const hash = await sha256(JSON.stringify([timeZone(), subscription.endpoint, rules]))
-  if (last && !last.error && last.hash === hash && Date.now() - last.at < 3 * DAY) return
-
-  try {
-    await upload(device, subscription)
-  } catch (err) {
-    await setMeta(SYNC_KEY, { hash: '', at: last?.at ?? 0, error: err instanceof Error ? err.message : String(err) })
-  }
+  await syncSchedule(device, await readyWorker())
 }
 
 export async function sendTestNotification(): Promise<void> {

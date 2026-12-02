@@ -1,4 +1,5 @@
 import { db } from '../db'
+import { addDays, toKey } from '../lib/date'
 import { ACCOUNTS, EXPENSE_CATEGORIES, type AccountId, type ExpenseCategory, type Transaction } from './model'
 
 export const newId = () => crypto.randomUUID()
@@ -92,4 +93,45 @@ export async function saveTransaction(t: Transaction): Promise<void> {
 
 export async function deleteTransaction(id: string): Promise<void> {
   await db.transactions.delete(id)
+}
+
+/** An expense entered the same way again and again, offered as a one-tap button. */
+export interface FrequentExpense {
+  category: ExpenseCategory
+  account: AccountId
+  amount: number
+  note?: string
+  /** Times it was entered. */
+  count: number
+}
+
+/**
+ * Expenses with the same category, account, amount and note, entered at least twice.
+ * Most often first; fixed expenses are left out (they are added by themselves).
+ */
+export function frequentExpenses(list: Transaction[], limit = 4): FrequentExpense[] {
+  const groups = new Map<string, FrequentExpense & { last: number }>()
+  for (const t of list) {
+    if (t.kind !== 'expense' || t.fixedId || t.category === 'fixed') continue
+    const note = t.note?.trim() || undefined
+    const category = t.category ?? 'other'
+    const key = [category, t.account, t.amount, note?.toLocaleLowerCase('el') ?? ''].join('|')
+    const group = groups.get(key)
+    if (group) {
+      group.count += 1
+      group.last = Math.max(group.last, t.createdAt)
+    } else {
+      groups.set(key, { category, account: t.account, amount: t.amount, note, count: 1, last: t.createdAt })
+    }
+  }
+  return [...groups.values()]
+    .filter((g) => g.count >= 2)
+    .sort((a, b) => b.count - a.count || b.last - a.last)
+    .slice(0, limit)
+    .map(({ last: _last, ...f }) => f)
+}
+
+/** Frequent expenses of the last 90 days. */
+export async function recentFrequentExpenses(now = new Date(), limit = 4): Promise<FrequentExpense[]> {
+  return frequentExpenses(await transactionsBetween(toKey(addDays(now, -90)), toKey(now)), limit)
 }

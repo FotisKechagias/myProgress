@@ -1,7 +1,7 @@
 // The number on the app icon: water reminders not answered today. Used by the app and the service worker.
 import { toKey } from '../lib/date'
 import { getPrefs } from '../push/rules'
-import { logWater, remindersSoFar, waterLogsFor } from './water'
+import { countYes, goalReached, logWater, remindersSoFar, waterLogsFor } from './water'
 
 type BadgeNavigator = {
   setAppBadge?: (count?: number) => Promise<void>
@@ -10,6 +10,7 @@ type BadgeNavigator = {
 
 export async function waterBadgeCount(now = new Date()): Promise<number> {
   const [prefs, logs] = await Promise.all([getPrefs(), waterLogsFor(toKey(now))])
+  if (goalReached(prefs.water, countYes(logs))) return 0
   return Math.max(0, remindersSoFar(prefs.water, now) - logs.length)
 }
 

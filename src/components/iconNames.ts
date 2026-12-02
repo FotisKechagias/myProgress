@@ -41,3 +41,4 @@ export type IconName =
   | 'image'
   | 'mic'
   | 'home'
+  | 'moon'

@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Fragment, useState, type FormEvent } from 'react'
 import BarChart, { type BarDatum } from '../../components/BarChart'
+import GoalCard from '../../components/GoalCard'
 import { Icon } from '../../components/Icon'
 import { formatDayMonthNumeric } from '../../lib/date'
 import TopBar from '../../components/TopBar'
@@ -8,6 +9,7 @@ import { db } from '../../db'
 import { addDays, endOfMonth, fromKey, relativeDayLabel, startOfMonth, startOfWeek, toKey, nowTime } from '../../lib/date'
 import { formatClock, formatHM, parseClock } from '../../lib/duration'
 import { clearStopwatch, elapsedSeconds, pauseStopwatch, resumeStopwatch, startStopwatch } from '../../lib/stopwatch'
+import { daysLeftInWeek, getGoals, setGoal } from '../../lib/goals'
 import { deleteWithUndo } from '../../lib/undo'
 import { useStopwatch } from '../../lib/useStopwatch'
 import { accentStyle } from '../../modules'
@@ -34,7 +36,8 @@ export default function StudyPage() {
       month: totalSeconds(monthList),
     }
   }, [todayKey])
-  if (!data || timer.loading) return null
+  const goals = useLiveQuery(getGoals, [])
+  if (!data || !goals || timer.loading) return null
 
   async function stop() {
     await pauseStopwatch(STUDY_TIMER)
@@ -101,6 +104,14 @@ export default function StudyPage() {
           <span className="total-value">{formatHM(data.month)}</span>
         </div>
       </section>
+
+      <GoalCard
+        title="Στόχος εβδομάδας"
+        goalHours={goals.studyWeekHours}
+        doneMinutes={Math.round(data.week / 60)}
+        daysLeft={daysLeftInWeek(fromKey(todayKey)!)}
+        onChange={(hours) => void setGoal('studyWeekHours', hours)}
+      />
 
       <div className="section-gap">
         <BarChart title="Ώρες μελέτης ανά εβδομάδα" bars={weeklyBars(data.recent, todayKey)} />
