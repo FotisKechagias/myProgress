@@ -6,7 +6,6 @@ import type { IconName } from './iconNames'
 const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Αρχική', icon: 'home' },
   { to: '/calendar', label: 'Ημερολόγιο', icon: 'calendar' },
-  { to: '/search', label: 'Αναζήτηση', icon: 'search' },
   { to: '/settings', label: 'Ρυθμίσεις', icon: 'settings' },
 ]
 
@@ -14,7 +13,6 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
 const SHOWN = new Set([
   '/',
   '/calendar',
-  '/search',
   '/settings',
   '/finance',
   '/finance/history',

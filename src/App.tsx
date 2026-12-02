@@ -14,7 +14,6 @@ import CalendarMonth from './pages/CalendarMonth'
 import DayClose from './pages/DayClose'
 import Home from './pages/Home'
 import ModulePlaceholder from './pages/ModulePlaceholder'
-import SearchPage from './pages/SearchPage'
 import Settings from './pages/Settings'
 import EventFormPage from './pages/calendar/EventForm'
 import DietHome from './pages/diet/DietHome'
@@ -167,7 +166,6 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/settings" element={<Settings />} />
-        <Route path="/search" element={<SearchPage />} />
         <Route path="/day-close" element={<DayClose />} />
 
         <Route path="/calendar" element={<CalendarMonth />} />

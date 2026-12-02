@@ -461,14 +461,6 @@ svg {
   border-radius: 9px;
 }
 
-.icon-btn--round {
-  border-radius: 50%;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
-}
-
 /* ---------- Settings rows ---------- */
 
 .row {
@@ -2108,9 +2100,6 @@ body.has-tabbar .toast {
   bottom: calc(env(safe-area-inset-bottom) + 76px);
 }
 
-.tab-title {
-  padding-top: 20px;
-}
 
 /* ---------- Screen transitions ---------- */
 
@@ -2198,55 +2187,12 @@ html[data-nav='POP'] .page {
   justify-content: center;
 }
 
-.today-card {
-  margin-bottom: 12px;
-}
 
-.quick-actions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 18px;
-}
 
-.quick {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 76px;
-  padding: 8px 4px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  font-size: calc(13px * var(--ts, 1));
-  font-weight: 600;
-  text-align: center;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-  user-select: none;
-  -webkit-user-select: none;
-}
 
-.quick svg {
-  color: var(--accent);
-}
 
-.quick-emoji {
-  font-size: calc(20px * var(--ts, 1));
-  line-height: 22px;
-}
 
-.quick:active {
-  background: var(--surface-2);
-}
 
-.quick.is-running {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
-}
 
 .card.is-asking {
   border-color: var(--accent);

@@ -2,7 +2,6 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../components/Icon'
-import { QuickActions, TodayCard } from '../components/Today'
 import { LAST_BACKUP_KEY, getMeta, hasUserData } from '../db'
 import { formatWeekdayDayMonth } from '../lib/date'
 import { isStandalone, readFlag, writeFlag } from '../lib/storage'
@@ -72,18 +71,14 @@ export default function Home() {
           <p className="home-date">{formatWeekdayDayMonth(new Date())}</p>
           <h1 className="large-title">myProgress</h1>
         </div>
-        <Link to="/settings" className="icon-btn icon-btn--round" aria-label="Ρυθμίσεις">
-          <Icon name="settings" />
-        </Link>
       </header>
 
       <InstallHint />
       <BackupReminder />
-      <TodayCard />
-      <QuickActions />
 
       <nav className="module-list" aria-label="Κατηγορίες">
-        {MODULES.map((m) => (
+        {/* The calendar is in the tab bar. */}
+        {MODULES.filter((m) => m.id !== 'calendar').map((m) => (
           <Link key={m.id} to={m.path} className="module-btn" style={accentStyle(m.id)}>
             <span className="module-icon">
               <Icon name={m.icon} />
