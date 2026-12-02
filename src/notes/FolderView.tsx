@@ -80,7 +80,9 @@ export default function FolderView({ area, folderId }: { area: NoteArea; folderI
           <p className="muted">
             {folderId
               ? 'Πρόσθεσε σημειώσεις ή υποφακέλους.'
-              : 'Φτιάξε έναν φάκελο για κάθε γλώσσα ή project, π.χ. «Python» ή «JavaScript».'}
+              : area === 'programming'
+                ? 'Φτιάξε έναν φάκελο για κάθε γλώσσα ή project, π.χ. «Python» ή «JavaScript».'
+                : 'Γράψε κατευθείαν μια σημείωση, ή φτιάξε φακέλους για να τις οργανώσεις.'}
           </p>
         </section>
       )}

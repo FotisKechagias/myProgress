@@ -19,6 +19,9 @@ import RandomPlan from './pages/diet/RandomPlan'
 import SlotPicker from './pages/diet/SlotPicker'
 import Water from './pages/diet/Water'
 import WeekPlan from './pages/diet/WeekPlan'
+import JwHome from './pages/jw/JwHome'
+import JwNotes, { JwFolder } from './pages/jw/JwNotes'
+import ServicePage from './pages/jw/ServicePage'
 import FolderPage from './pages/notes/FolderPage'
 import MoveNote from './pages/notes/MoveNote'
 import ProgrammingHome from './pages/programming/ProgrammingHome'
@@ -38,7 +41,7 @@ import { syncNotifications } from './push/client'
 import { PREFS_KEY } from './push/rules'
 
 /** Modules that have their own screens; the rest show what is coming. */
-const BUILT: ModuleId[] = ['finance', 'calendar', 'diet', 'workout', 'programming']
+const BUILT: ModuleId[] = ['finance', 'calendar', 'diet', 'workout', 'programming', 'jw']
 
 // The note editor is the biggest screen: load it only when a note is opened (it is still kept offline).
 const NotePage = lazy(() => import('./pages/notes/NotePage'))
@@ -158,6 +161,11 @@ export default function App() {
           }
         />
         <Route path="/notes/:id/move" element={<MoveNote />} />
+
+        <Route path="/jw" element={<JwHome />} />
+        <Route path="/jw/service" element={<ServicePage />} />
+        <Route path="/jw/:section" element={<JwNotes />} />
+        <Route path="/jw/:section/folder/:id" element={<JwFolder />} />
 
         {MODULES.filter((m) => !BUILT.includes(m.id)).map((m) => (
           <Route key={m.id} path={m.path} element={<ModulePlaceholder module={m} />} />

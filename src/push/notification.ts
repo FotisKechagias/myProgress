@@ -3,6 +3,7 @@
 import { countYes, waterLogsFor } from '../diet/water'
 import { summarize, transactionsBetween } from '../finance/data'
 import { formatMoney } from '../finance/model'
+import { decimalHours, serviceBetween, totalMinutes } from '../jw/service'
 import { addDays, addMonths, endOfMonth, startOfWeek, toKey } from '../lib/date'
 import { formatHoursLong } from '../lib/duration'
 import { MONTHS_ACCUSATIVE, studyBetween, totalSeconds } from '../programming/study'
@@ -37,6 +38,34 @@ export async function notificationFor(message: PushMessage, now = new Date()): P
       return {
         ...shown,
         body: yes ? `Ήπιες νερό; Σήμερα έχεις πει «ναι» ${plural(yes, 'φορά', 'φορές')}.` : shown.body,
+      }
+    }
+    if (message.kind === 'jw-ask') {
+      const today = toKey(now)
+      const [done] = await serviceBetween(today, today)
+      return {
+        ...shown,
+        body: done ? `Σήμερα έχεις γράψει ${formatHoursLong(done.minutes * 60)}. Πάτα αν θες να το αλλάξεις.` : shown.body,
+      }
+    }
+    if (message.kind === 'jw-weekly') {
+      const start = startOfWeek(now)
+      const minutes = totalMinutes(await serviceBetween(toKey(start), toKey(addDays(start, 6))))
+      return {
+        ...shown,
+        body: minutes ? `Αυτή την εβδομάδα: ${formatHoursLong(minutes * 60)} έργο.` : 'Αυτή την εβδομάδα δεν έχεις γράψει έργο.',
+      }
+    }
+    if (message.kind === 'jw-monthly') {
+      // Sent on the 1st, about the month that just ended.
+      const month = addMonths(now, -1)
+      const minutes = totalMinutes(await serviceBetween(toKey(month), toKey(endOfMonth(month))))
+      const name = MONTHS_ACCUSATIVE[month.getMonth()]
+      return {
+        ...shown,
+        body: minutes
+          ? `Τον ${name}: ${decimalHours(minutes)} ώρες έργο (${formatHoursLong(minutes * 60)}).`
+          : `Τον ${name} δεν έχεις γράψει έργο.`,
       }
     }
     if (message.kind === 'study-weekly') {

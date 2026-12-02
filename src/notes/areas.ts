@@ -1,3 +1,4 @@
+import type { IconName } from '../components/iconNames'
 import type { ModuleId } from '../modules'
 import type { NoteArea } from './model'
 
@@ -8,17 +9,36 @@ export interface AreaInfo {
   /** Screen of one of its folders. */
   folderPath: (id: string) => string
   module: ModuleId
+  icon: IconName
 }
 
-// JW sections join here in phase 6.
+const jwArea = (section: string, label: string, icon: IconName): AreaInfo => ({
+  label,
+  path: `/jw/${section}`,
+  folderPath: (id) => `/jw/${section}/folder/${id}`,
+  module: 'jw',
+  icon,
+})
+
 export const AREAS: Record<NoteArea, AreaInfo> = {
   programming: {
     label: 'Προγραμματισμός',
     path: '/programming',
     folderPath: (id) => `/programming/folder/${id}`,
     module: 'programming',
+    icon: 'code',
   },
+  'jw-starts': jwArea('starts', 'Ξεκινήματα', 'note'),
+  'jw-study': jwArea('study', 'Προσωπική μελέτη', 'book'),
+  'jw-talks': jwArea('talks', 'Δημόσιες ομιλίες', 'mic'),
 }
+
+/** The JW note areas, by the section name used in their address (/jw/<section>). */
+export const JW_SECTIONS: { section: string; area: NoteArea }[] = [
+  { section: 'starts', area: 'jw-starts' },
+  { section: 'study', area: 'jw-study' },
+  { section: 'talks', area: 'jw-talks' },
+]
 
 export const areaInfo = (area: NoteArea): AreaInfo => AREAS[area] ?? AREAS.programming
 

@@ -1,5 +1,6 @@
 import { dietDayProvider } from '../diet/calendar'
 import { financeDayProvider } from '../finance/calendar'
+import { jwDayProvider } from '../jw/calendar'
 import type { ModuleId } from '../modules'
 import { studyDayProvider } from '../programming/calendar'
 import { workoutDayProvider } from '../workout/calendar'
@@ -29,6 +30,7 @@ export const dayProviders: DayProvider[] = [
   dietDayProvider,
   workoutDayProvider,
   studyDayProvider,
+  jwDayProvider,
 ]
 
 export async function entriesForDay(day: string): Promise<DayEntry[]> {

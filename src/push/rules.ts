@@ -19,6 +19,12 @@ export interface NotificationPrefs {
   studyWeekly: TimedPref
   /** The 1st of each month, about the month that ended. */
   studyMonthly: TimedPref
+  /** Every evening: "how many minutes of field service today?" */
+  jwAsk: TimedPref
+  /** Sunday, at the given time. */
+  jwWeekly: TimedPref
+  /** The 1st of each month: the hours of the month that ended. */
+  jwMonthly: TimedPref
 }
 
 export const PREFS_KEY = 'notificationPrefs'
@@ -29,6 +35,9 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   water: { on: true, from: '08:00', to: '20:00', every: 45 },
   studyWeekly: { on: true, time: '20:30' },
   studyMonthly: { on: true, time: '09:00' },
+  jwAsk: { on: true, time: '21:30' },
+  jwWeekly: { on: true, time: '20:00' },
+  jwMonthly: { on: true, time: '08:30' },
 }
 
 export async function getPrefs(): Promise<NotificationPrefs> {
@@ -134,6 +143,39 @@ export function studyRules(prefs: NotificationPrefs): Rule[] {
   return rules
 }
 
+/** Field service: the evening question, the weekly total and the hours of the month on the 1st. */
+export function jwRules(prefs: NotificationPrefs): Rule[] {
+  const rules: Rule[] = []
+  const url = '#/jw/service'
+  if (prefs.jwAsk.on) {
+    rules.push({
+      id: 'jw-ask',
+      type: 'daily',
+      time: prefs.jwAsk.time,
+      push: { kind: 'jw-ask', title: 'Έργο σήμερα', body: 'Πόσα λεπτά έργο έκανες σήμερα;', url: `${url}?ask=1`, ttl: 4 * 3600 },
+    })
+  }
+  if (prefs.jwWeekly.on) {
+    rules.push({
+      id: 'jw-weekly',
+      type: 'daily',
+      weekdays: [SUNDAY],
+      time: prefs.jwWeekly.time,
+      push: { kind: 'jw-weekly', title: 'Έργο εβδομάδας', body: 'Δες πόσο έργο έκανες αυτή την εβδομάδα.', url, ttl: 12 * 3600 },
+    })
+  }
+  if (prefs.jwMonthly.on) {
+    rules.push({
+      id: 'jw-monthly',
+      type: 'monthly',
+      day: 1,
+      time: prefs.jwMonthly.time,
+      push: { kind: 'jw-monthly', title: 'Έργο μήνα', body: 'Δες τις ώρες του μήνα που πέρασε.', url, ttl: 24 * 3600 },
+    })
+  }
+  return rules
+}
+
 /** Text under the event title, as seen when the reminder arrives. */
 export function reminderText(e: CalendarEvent, reminder: number): string {
   if (e.allDay) return reminder > 0 ? 'Αύριο, όλη μέρα' : 'Σήμερα, όλη μέρα'
@@ -172,5 +214,11 @@ export function eventRules(events: CalendarEvent[], now: Date): Rule[] {
 /** Everything the server should send for this device. */
 export async function buildRules(now = new Date()): Promise<Rule[]> {
   const [prefs, events] = await Promise.all([getPrefs(), db.events.toArray()])
-  return [...financeRules(prefs), ...waterRules(prefs), ...studyRules(prefs), ...eventRules(events, now)]
+  return [
+    ...financeRules(prefs),
+    ...waterRules(prefs),
+    ...studyRules(prefs),
+    ...jwRules(prefs),
+    ...eventRules(events, now),
+  ]
 }

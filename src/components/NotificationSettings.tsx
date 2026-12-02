@@ -208,6 +208,21 @@ export default function NotificationSettings() {
         pref={prefs.studyMonthly}
         onChange={(studyMonthly) => savePrefs((p) => ({ ...p, studyMonthly }))}
       />
+      <PrefRow
+        label="Έργο: βραδινή ερώτηση για τα λεπτά"
+        pref={prefs.jwAsk}
+        onChange={(jwAsk) => savePrefs((p) => ({ ...p, jwAsk }))}
+      />
+      <PrefRow
+        label="Έργο εβδομάδας (Κυριακή)"
+        pref={prefs.jwWeekly}
+        onChange={(jwWeekly) => savePrefs((p) => ({ ...p, jwWeekly }))}
+      />
+      <PrefRow
+        label="Ώρες έργου του μήνα (την 1η)"
+        pref={prefs.jwMonthly}
+        onChange={(jwMonthly) => savePrefs((p) => ({ ...p, jwMonthly }))}
+      />
       <p className="card-text pref-note">Για τα events, την υπενθύμιση τη διαλέγεις μέσα σε κάθε event.</p>
 
       {blocked && (

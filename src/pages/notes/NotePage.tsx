@@ -1,6 +1,7 @@
+import Image from '@tiptap/extension-image'
 import { EditorContent, useEditor, useEditorState, type Content, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import type { IconName } from '../../components/iconNames'
@@ -9,6 +10,7 @@ import { db } from '../../db'
 import { accentStyle } from '../../modules'
 import { areaInfo, notePlace } from '../../notes/areas'
 import { deleteNote, saveNote } from '../../notes/data'
+import { imageToDataUrl } from '../../notes/images'
 import type { Note } from '../../notes/model'
 
 /** /notes/:id — opens a note; with ?new=1 it starts a new one that is stored once something is written. */
@@ -93,7 +95,11 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
   }, [flush])
 
   const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false } })],
+    extensions: [
+      StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false } }),
+      // Photos are shrunk and kept inside the note, so they work offline and travel in backups.
+      Image.configure({ allowBase64: true }),
+    ],
     content: (initial.content as Content) ?? '',
     onUpdate: ({ editor: e }) => change({ content: e.getJSON(), text: e.getText({ blockSeparator: '\n' }) }),
     editorProps: { attributes: { class: 'note-body', 'aria-label': 'Κείμενο σημείωσης' } },
@@ -145,6 +151,42 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
   )
 }
 
+/** Adds a photo from the library or the camera. */
+function ImageTool({ editor }: { editor: Editor }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function add(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setBusy(true)
+    try {
+      editor.chain().focus().setImage({ src: await imageToDataUrl(file) }).run()
+    } catch {
+      window.alert('Η εικόνα δεν μπόρεσε να προστεθεί.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="tool"
+        aria-label="Εικόνα"
+        disabled={busy}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => input.current?.click()}
+      >
+        <Icon name="image" size={19} />
+      </button>
+      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => void add(e)} />
+    </>
+  )
+}
+
 function Toolbar({ editor }: { editor: Editor }) {
   const s = useEditorState({
     editor,
@@ -183,6 +225,7 @@ function Toolbar({ editor }: { editor: Editor }) {
       {tool('Έντονα', s.bold, () => chain().toggleBold().run(), <b>B</b>)}
       {tool('Πλάγια', s.italic, () => chain().toggleItalic().run(), <i>I</i>)}
       {tool('Επικεφαλίδα', s.heading, () => chain().toggleHeading({ level: 2 }).run(), <b>H</b>)}
+      <ImageTool editor={editor} />
       {tool('Λίστα', s.bullet, () => chain().toggleBulletList().run(), 'list')}
       {tool('Αριθμημένη λίστα', s.ordered, () => chain().toggleOrderedList().run(), 'listOrdered')}
       {tool('Κώδικας στη γραμμή', s.code, () => chain().toggleCode().run(), 'code')}

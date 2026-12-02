@@ -1996,6 +1996,49 @@ button.list-row + button.list-row {
   text-decoration: underline;
 }
 
+.note-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+
+.note-body img.ProseMirror-selectednode {
+  outline: 3px solid var(--accent);
+}
+
+/* ---------- JW ---------- */
+
+.service-card {
+  display: block;
+}
+
+.service-total {
+  display: block;
+  margin: 2px 0 6px;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.card.is-asking {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.quick-adds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.quick-adds .btn {
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 15px;
+}
+
 .note-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));

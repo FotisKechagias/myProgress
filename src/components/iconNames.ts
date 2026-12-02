@@ -38,3 +38,5 @@ export type IconName =
   | 'quote'
   | 'undo'
   | 'redo'
+  | 'image'
+  | 'mic'

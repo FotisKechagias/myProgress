@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { CalendarEvent } from './calendar/events'
 import type { Meal, PlanEntry, WaterLog } from './diet/model'
 import type { AccountRow, FixedExpense, Transaction } from './finance/model'
+import type { ServiceDay } from './jw/service'
 import type { Folder, Note } from './notes/model'
 import type { StudySession } from './programming/study'
 import type { WorkoutSession } from './workout/model'
@@ -32,6 +33,7 @@ export const db = new Dexie('myProgress') as Dexie & {
   studySessions: EntityTable<StudySession, 'id'>
   folders: EntityTable<Folder, 'id'>
   notes: EntityTable<Note, 'id'>
+  service: EntityTable<ServiceDay, 'date'>
 }
 
 db.version(1).stores({
@@ -63,6 +65,11 @@ db.version(5).stores({
   studySessions: 'id, date',
   folders: 'id, area',
   notes: 'id, area, updatedAt',
+})
+
+// Phase 6: JW field service (notes reuse the notes tables)
+db.version(6).stores({
+  service: 'date',
 })
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {
