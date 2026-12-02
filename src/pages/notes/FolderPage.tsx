@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Icon } from '../../components/Icon'
+import NameSheet from '../../components/NameSheet'
 import TopBar from '../../components/TopBar'
 import { accentStyle } from '../../modules'
 import { areaInfo } from '../../notes/areas'
@@ -13,6 +14,7 @@ import type { NoteArea } from '../../notes/model'
 export default function FolderPage({ area }: { area: NoteArea }) {
   const { id = '' } = useParams()
   const navigate = useNavigate()
+  const [renaming, setRenaming] = useState(false)
   const folders = useLiveQuery(() => foldersOf(area), [area])
   if (!folders) return null
 
@@ -24,9 +26,9 @@ export default function FolderPage({ area }: { area: NoteArea }) {
   const parent = path.length > 1 ? path[path.length - 2] : null
   const parentPath = parent ? info.folderPath(parent.id) : info.path
 
-  async function rename() {
-    const name = window.prompt('Νέο όνομα φακέλου', folder!.name)
-    if (name?.trim()) await renameFolder(id, name)
+  async function rename(name: string) {
+    await renameFolder(id, name)
+    setRenaming(false)
   }
 
   async function remove() {
@@ -43,6 +45,14 @@ export default function FolderPage({ area }: { area: NoteArea }) {
   return (
     <main className="page" style={accentStyle(info.module)}>
       <TopBar back={parentPath} backLabel={parent?.name ?? info.label} />
+      {renaming && (
+        <NameSheet
+          title="Μετονομασία φακέλου"
+          initial={folder.name}
+          onSave={(name) => void rename(name)}
+          onClose={() => setRenaming(false)}
+        />
+      )}
       <nav className="breadcrumb" aria-label="Διαδρομή">
         <Link to={info.path}>{info.label}</Link>
         {path.slice(0, -1).map((f) => (
@@ -62,7 +72,7 @@ export default function FolderPage({ area }: { area: NoteArea }) {
       <FolderView area={area} folderId={id} />
 
       <div className="btn-stack section-gap">
-        <button className="btn" onClick={() => void rename()}>
+        <button className="btn" onClick={() => setRenaming(true)}>
           <Icon name="pencil" size={20} />
           Μετονομασία φακέλου
         </button>

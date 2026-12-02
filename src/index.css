@@ -2022,6 +2022,82 @@ button.list-row + button.list-row {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Screen transitions ---------- */
+
+body {
+  overflow-x: clip;
+}
+
+@keyframes page-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+@keyframes page-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+
+html[data-nav='PUSH'] .page {
+  animation: page-from-right 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html[data-nav='POP'] .page {
+  animation: page-from-left 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ---------- Name sheet ---------- */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 72px) 16px 16px;
+  background: rgba(0, 0, 0, 0.35);
+  animation: fade-in 0.15s ease-out;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+}
+
+.sheet .action-row {
+  margin: 0;
+}
+
+.sheet-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Apple's minimum comfortable tap size */
+.icon-btn--sm,
+.tool {
+  width: 44px;
+  height: 44px;
+}
+
 .text-btn--strong {
   font-weight: 600;
 }

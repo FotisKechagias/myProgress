@@ -1,5 +1,5 @@
 import { liveQuery } from 'dexie'
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router'
 import Toaster from './components/Toaster'
 import UpdatePrompt from './components/UpdatePrompt'
@@ -54,6 +54,16 @@ const scrollPositions = new Map<string, number>()
 function ScrollMemory() {
   const location = useLocation()
   const type = useNavigationType()
+  const firstScreen = useRef(true)
+
+  // Before the new screen is painted: forward screens slide in from the right, back from the left (see index.css).
+  useLayoutEffect(() => {
+    if (firstScreen.current) {
+      firstScreen.current = false
+      return
+    }
+    document.documentElement.dataset.nav = type
+  }, [location.key, type])
 
   useEffect(() => {
     const remember = () => scrollPositions.set(location.key, window.scrollY)

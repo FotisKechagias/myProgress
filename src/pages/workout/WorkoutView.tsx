@@ -5,7 +5,9 @@ import TopBar from '../../components/TopBar'
 import { formatWeekdayDayMonth, fromKey } from '../../lib/date'
 import { formatClock } from '../../lib/duration'
 import { accentStyle } from '../../modules'
-import { allWorkouts, deleteWorkout, previousOf } from '../../workout/data'
+import { db } from '../../db'
+import { deleteWithUndo } from '../../lib/undo'
+import { allWorkouts, previousOf } from '../../workout/data'
 import { EXERCISES, compareWorkouts, timeTolerance, totalReps } from '../../workout/model'
 import { formatPace } from './WorkoutHome'
 
@@ -33,8 +35,7 @@ export default function WorkoutView() {
   const c = compareWorkouts(w, prev ?? undefined)
 
   async function remove() {
-    if (!window.confirm('Να διαγραφεί η προπόνηση;')) return
-    await deleteWorkout(w.id)
+    await deleteWithUndo(db.workouts, w.id, 'Η προπόνηση διαγράφηκε')
     void navigate('/workout', { replace: true })
   }
 

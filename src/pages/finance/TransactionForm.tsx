@@ -7,7 +7,8 @@ import TopBar, { SaveButton } from '../../components/TopBar'
 import { showToast } from '../../lib/toast'
 import { db } from '../../db'
 import { tint } from '../../finance/components'
-import { deleteTransaction, newId, saveTransaction } from '../../finance/data'
+import { newId, saveTransaction } from '../../finance/data'
+import { deleteWithUndo } from '../../lib/undo'
 import {
   ACCOUNTS,
   EXPENSE_CATEGORIES,
@@ -81,8 +82,8 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
   }
 
   async function handleDelete() {
-    if (!existing || !window.confirm('Να διαγραφεί αυτή η κίνηση;')) return
-    await deleteTransaction(existing.id)
+    if (!existing) return
+    await deleteWithUndo(db.transactions, existing.id, 'Η κίνηση διαγράφηκε')
     goBack()
   }
 

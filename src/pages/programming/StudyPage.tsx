@@ -6,6 +6,7 @@ import { db } from '../../db'
 import { addDays, endOfMonth, fromKey, relativeDayLabel, startOfMonth, startOfWeek, toKey, nowTime } from '../../lib/date'
 import { formatClock, formatHM, parseClock } from '../../lib/duration'
 import { clearStopwatch, elapsedSeconds, pauseStopwatch, resumeStopwatch, startStopwatch } from '../../lib/stopwatch'
+import { deleteWithUndo } from '../../lib/undo'
 import { useStopwatch } from '../../lib/useStopwatch'
 import { accentStyle } from '../../modules'
 import { studyBetween, totalSeconds, type StudySession } from '../../programming/study'
@@ -120,7 +121,7 @@ export default function StudyPage() {
 
 function SessionRow({ session: s }: { session: StudySession }) {
   async function remove() {
-    if (window.confirm('Να διαγραφεί αυτή η μελέτη;')) await db.studySessions.delete(s.id)
+    await deleteWithUndo(db.studySessions, s.id, 'Η μελέτη διαγράφηκε')
   }
   return (
     <div className="list-row">

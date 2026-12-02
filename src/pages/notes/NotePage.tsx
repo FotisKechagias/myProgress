@@ -9,7 +9,8 @@ import TopBar from '../../components/TopBar'
 import { db } from '../../db'
 import { accentStyle } from '../../modules'
 import { areaInfo, notePlace } from '../../notes/areas'
-import { deleteNote, saveNote } from '../../notes/data'
+import { deleteWithUndo } from '../../lib/undo'
+import { saveNote } from '../../notes/data'
 import { imageToDataUrl } from '../../notes/images'
 import type { Note } from '../../notes/model'
 
@@ -106,10 +107,13 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
   })
 
   async function remove() {
-    if (!window.confirm('Να διαγραφεί η σημείωση;')) return
     clearTimeout(timer.current)
+    if (isStored.current) {
+      // Keep the latest text, so "Αναίρεση" brings back exactly what was on screen.
+      if (dirty.current) await saveNote(latest.current)
+      await deleteWithUndo(db.notes, initial.id, 'Η σημείωση διαγράφηκε')
+    }
     dirty.current = false
-    if (isStored.current) await deleteNote(initial.id)
     isStored.current = false
     void navigate(back, { replace: true })
   }

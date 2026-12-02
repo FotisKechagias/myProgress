@@ -14,6 +14,7 @@ import {
 import { Icon } from '../../components/Icon'
 import TopBar, { SaveButton } from '../../components/TopBar'
 import { showToast } from '../../lib/toast'
+import { deleteWithUndo } from '../../lib/undo'
 import { PUSH_DEVICE_KEY, db, getMeta } from '../../db'
 import { WEEKDAYS_SHORT, fromKey, toKey } from '../../lib/date'
 import { useGoBack } from '../../lib/useGoBack'
@@ -87,10 +88,7 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
 
   async function handleDelete() {
     if (!existing) return
-    const question =
-      existing.repeat === 'none' ? 'Να διαγραφεί το event;' : 'Θα διαγραφούν όλες οι επαναλήψεις του. Συνέχεια;'
-    if (!window.confirm(question)) return
-    await db.events.delete(existing.id)
+    await deleteWithUndo(db.events, existing.id, 'Το event διαγράφηκε')
     goBack()
   }
 

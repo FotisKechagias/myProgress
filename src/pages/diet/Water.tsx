@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
 import { answerWater, updateBadge } from '../../diet/badge'
+import { deleteWithUndo } from '../../lib/undo'
 import { countYes, remindersPerDay, remindersSoFar, waterLogsFor } from '../../diet/water'
 import { WEEKDAYS_SHORT, addDays, fromKey, toKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
@@ -99,7 +100,7 @@ export default function Water() {
                   type="button"
                   className="icon-btn icon-btn--sm"
                   aria-label="Διαγραφή απάντησης"
-                  onClick={() => void db.waterLogs.delete(log.id).then(() => updateBadge())}
+                  onClick={() => void deleteWithUndo(db.waterLogs, log.id, 'Η απάντηση διαγράφηκε', () => void updateBadge())}
                 >
                   <Icon name="close" size={16} />
                 </button>

@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Icon } from '../components/Icon'
+import NameSheet from '../components/NameSheet'
 import { relativeDayLabel, toKey } from '../lib/date'
 import { areaInfo } from './areas'
 import { createFolder, foldersOf, notesOf } from './data'
@@ -30,6 +32,7 @@ export function NoteRow({ note }: { note: Note }) {
 /** Subfolders and notes of one folder (or of the area's top level), with "new" buttons. */
 export default function FolderView({ area, folderId }: { area: NoteArea; folderId: string | null }) {
   const navigate = useNavigate()
+  const [naming, setNaming] = useState(false)
   const data = useLiveQuery(async () => {
     const [folders, notes] = await Promise.all([foldersOf(area), notesOf(area)])
     return { folders, notes }
@@ -47,9 +50,9 @@ export default function FolderView({ area, folderId }: { area: NoteArea; folderI
       .join(' · ')
   }
 
-  async function addFolder() {
-    const name = window.prompt('Όνομα φακέλου', '')
-    if (name?.trim()) await createFolder(area, folderId, name)
+  async function addFolder(name: string) {
+    await createFolder(area, folderId, name)
+    setNaming(false)
   }
 
   function addNote() {
@@ -60,8 +63,9 @@ export default function FolderView({ area, folderId }: { area: NoteArea; folderI
 
   return (
     <>
+      {naming && <NameSheet title="Νέος φάκελος" onSave={(name) => void addFolder(name)} onClose={() => setNaming(false)} />}
       <div className="action-row">
-        <button className="btn" onClick={() => void addFolder()}>
+        <button className="btn" onClick={() => setNaming(true)}>
           <Icon name="folder" size={20} />
           Φάκελος
         </button>
