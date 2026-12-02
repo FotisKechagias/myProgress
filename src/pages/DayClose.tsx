@@ -57,7 +57,7 @@ export default function DayClose() {
     <main className="page">
       <TopBar back="/" backLabel="Αρχική" />
       <h1 className="large-title">Κλείσιμο ημέρας</h1>
-      <p className="day-close-date">{formatWeekdayDayMonth(fromKey(todayKey)!)}</p>
+      <p className="page-subtitle">{formatWeekdayDayMonth(fromKey(todayKey)!)}</p>
 
       <div style={accentStyle('finance')}>
         <h2 className="section-title">Έξοδα σήμερα · {formatMoney(summarize(data.txs).expense)}</h2>

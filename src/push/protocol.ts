@@ -2,7 +2,7 @@
 
 /** What a notification says and where tapping it goes. */
 export interface PushContent {
-  /** Lets the service worker fill in live numbers, e.g. 'finance-weekly'. */
+  /** Lets the service worker fill in live numbers, e.g. 'week-summary'. */
   kind: string
   title: string
   body: string

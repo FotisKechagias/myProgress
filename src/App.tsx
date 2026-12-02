@@ -12,6 +12,7 @@ import { MODULES, type ModuleId } from './modules'
 import CalendarDay from './pages/CalendarDay'
 import CalendarMonth from './pages/CalendarMonth'
 import DayClose from './pages/DayClose'
+import SummaryPage from './pages/SummaryPage'
 import Home from './pages/Home'
 import ModulePlaceholder from './pages/ModulePlaceholder'
 import Settings from './pages/Settings'
@@ -167,6 +168,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/day-close" element={<DayClose />} />
+        <Route path="/summary/:period" element={<SummaryPage />} />
 
         <Route path="/calendar" element={<CalendarMonth />} />
         <Route path="/calendar/:date" element={<CalendarDay />} />

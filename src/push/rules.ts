@@ -15,19 +15,13 @@ export interface NotificationPrefs {
   dayClose: TimedPref
   /** Not sent while dayClose is on (it covers expenses). */
   financeEvening: TimedPref
-  /** Sunday, at the given time. */
-  financeWeekly: TimedPref
   water: WaterPref
-  /** Sunday, at the given time. */
-  studyWeekly: TimedPref
-  /** The 1st of each month, about the month that ended. */
-  studyMonthly: TimedPref
   /** Every evening: "how many minutes of field service today?" Not sent while dayClose is on. */
   jwAsk: TimedPref
-  /** Sunday, at the given time. */
-  jwWeekly: TimedPref
-  /** The 1st of each month: the hours of the month that ended. */
-  jwMonthly: TimedPref
+  /** Sunday: expenses, study and field service of the week in one notification. */
+  weekSummary: TimedPref
+  /** The 1st of each month: field service and study of the month that ended. */
+  monthSummary: TimedPref
 }
 
 export const PREFS_KEY = 'notificationPrefs'
@@ -35,13 +29,10 @@ export const PREFS_KEY = 'notificationPrefs'
 export const DEFAULT_PREFS: NotificationPrefs = {
   dayClose: { on: true, time: '22:00' },
   financeEvening: { on: true, time: '22:00' },
-  financeWeekly: { on: true, time: '21:00' },
   water: { on: true, from: '08:00', to: '20:00', every: 45, goal: 8 },
-  studyWeekly: { on: true, time: '20:30' },
-  studyMonthly: { on: true, time: '09:00' },
   jwAsk: { on: true, time: '21:30' },
-  jwWeekly: { on: true, time: '20:00' },
-  jwMonthly: { on: true, time: '08:30' },
+  weekSummary: { on: true, time: '21:00' },
+  monthSummary: { on: true, time: '09:00' },
 }
 
 /** Saved settings on top of the defaults, key by key, so settings added later get their default. */
@@ -83,10 +74,11 @@ export function dayCloseRules(prefs: NotificationPrefs): Rule[] {
   ]
 }
 
+/** Only while dayClose is off: "note today's expenses". */
 export function financeRules(prefs: NotificationPrefs): Rule[] {
-  const rules: Rule[] = []
-  if (prefs.financeEvening.on && !prefs.dayClose.on) {
-    rules.push({
+  if (!prefs.financeEvening.on || prefs.dayClose.on) return []
+  return [
+    {
       id: 'finance-evening',
       type: 'daily',
       time: prefs.financeEvening.time,
@@ -97,20 +89,40 @@ export function financeRules(prefs: NotificationPrefs): Rule[] {
         url: '#/finance',
         ttl: 4 * 3600,
       },
-    })
-  }
-  if (prefs.financeWeekly.on) {
+    },
+  ]
+}
+
+/** One summary every Sunday (expenses, study, field service) and one on the 1st (field service, study). */
+export function summaryRules(prefs: NotificationPrefs): Rule[] {
+  const rules: Rule[] = []
+  if (prefs.weekSummary.on) {
     rules.push({
-      id: 'finance-weekly',
+      id: 'week-summary',
       type: 'daily',
       weekdays: [SUNDAY],
-      time: prefs.financeWeekly.time,
+      time: prefs.weekSummary.time,
       push: {
-        kind: 'finance-weekly',
+        kind: 'week-summary',
         title: 'Σύνοψη εβδομάδας',
-        body: 'Δες πόσα ξόδεψες αυτή την εβδομάδα.',
-        url: '#/finance/history?view=weeks',
+        body: 'Δες πώς πήγε η εβδομάδα σου.',
+        url: '#/summary/week',
         ttl: 12 * 3600,
+      },
+    })
+  }
+  if (prefs.monthSummary.on) {
+    rules.push({
+      id: 'month-summary',
+      type: 'monthly',
+      day: 1,
+      time: prefs.monthSummary.time,
+      push: {
+        kind: 'month-summary',
+        title: 'Σύνοψη μήνα',
+        body: 'Δες πώς πήγε ο μήνας που πέρασε.',
+        url: '#/summary/month',
+        ttl: 24 * 3600,
       },
     })
   }
@@ -144,73 +156,23 @@ export function waterRules(prefs: NotificationPrefs, yesToday = 0, now = new Dat
   ]
 }
 
-/** How much was studied: every Sunday for the week, and on the 1st for the month that ended. */
-export function studyRules(prefs: NotificationPrefs): Rule[] {
-  const rules: Rule[] = []
-  if (prefs.studyWeekly.on) {
-    rules.push({
-      id: 'study-weekly',
-      type: 'daily',
-      weekdays: [SUNDAY],
-      time: prefs.studyWeekly.time,
-      push: {
-        kind: 'study-weekly',
-        title: 'Μελέτη εβδομάδας',
-        body: 'Δες πόσο διάβασες αυτή την εβδομάδα.',
-        url: '#/programming/study',
-        ttl: 12 * 3600,
-      },
-    })
-  }
-  if (prefs.studyMonthly.on) {
-    rules.push({
-      id: 'study-monthly',
-      type: 'monthly',
-      day: 1,
-      time: prefs.studyMonthly.time,
-      push: {
-        kind: 'study-monthly',
-        title: 'Μελέτη μήνα',
-        body: 'Δες πόσο διάβασες τον μήνα που πέρασε.',
-        url: '#/programming/study',
-        ttl: 24 * 3600,
-      },
-    })
-  }
-  return rules
-}
-
-/** Field service: the evening question, the weekly total and the hours of the month on the 1st. */
+/** Only while dayClose is off: "how many minutes of field service today?" */
 export function jwRules(prefs: NotificationPrefs): Rule[] {
-  const rules: Rule[] = []
-  const url = '#/jw/service'
-  if (prefs.jwAsk.on && !prefs.dayClose.on) {
-    rules.push({
+  if (!prefs.jwAsk.on || prefs.dayClose.on) return []
+  return [
+    {
       id: 'jw-ask',
       type: 'daily',
       time: prefs.jwAsk.time,
-      push: { kind: 'jw-ask', title: 'Έργο σήμερα', body: 'Πόσα λεπτά έργο έκανες σήμερα;', url: `${url}?ask=1`, ttl: 4 * 3600 },
-    })
-  }
-  if (prefs.jwWeekly.on) {
-    rules.push({
-      id: 'jw-weekly',
-      type: 'daily',
-      weekdays: [SUNDAY],
-      time: prefs.jwWeekly.time,
-      push: { kind: 'jw-weekly', title: 'Έργο εβδομάδας', body: 'Δες πόσο έργο έκανες αυτή την εβδομάδα.', url, ttl: 12 * 3600 },
-    })
-  }
-  if (prefs.jwMonthly.on) {
-    rules.push({
-      id: 'jw-monthly',
-      type: 'monthly',
-      day: 1,
-      time: prefs.jwMonthly.time,
-      push: { kind: 'jw-monthly', title: 'Έργο μήνα', body: 'Δες τις ώρες του μήνα που πέρασε.', url, ttl: 24 * 3600 },
-    })
-  }
-  return rules
+      push: {
+        kind: 'jw-ask',
+        title: 'Έργο σήμερα',
+        body: 'Πόσα λεπτά έργο έκανες σήμερα;',
+        url: '#/jw/service?ask=1',
+        ttl: 4 * 3600,
+      },
+    },
+  ]
 }
 
 /** Text under the event title, as seen when the reminder arrives. */
@@ -255,8 +217,8 @@ export async function buildRules(now = new Date()): Promise<Rule[]> {
     ...dayCloseRules(prefs),
     ...financeRules(prefs),
     ...waterRules(prefs, countYes(water), now),
-    ...studyRules(prefs),
     ...jwRules(prefs),
+    ...summaryRules(prefs),
     ...eventRules(events, now),
   ]
 }

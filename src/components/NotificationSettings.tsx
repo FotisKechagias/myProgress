@@ -216,22 +216,7 @@ export default function NotificationSettings() {
           onChange={(financeEvening) => savePrefs((p) => ({ ...p, financeEvening }))}
         />
       )}
-      <PrefRow
-        label="Σύνοψη εβδομάδας (Κυριακή)"
-        pref={prefs.financeWeekly}
-        onChange={(financeWeekly) => savePrefs((p) => ({ ...p, financeWeekly }))}
-      />
       <WaterRow pref={prefs.water} onChange={(water) => savePrefs((p) => ({ ...p, water }))} />
-      <PrefRow
-        label="Μελέτη εβδομάδας (Κυριακή)"
-        pref={prefs.studyWeekly}
-        onChange={(studyWeekly) => savePrefs((p) => ({ ...p, studyWeekly }))}
-      />
-      <PrefRow
-        label="Μελέτη μήνα (την 1η του μήνα)"
-        pref={prefs.studyMonthly}
-        onChange={(studyMonthly) => savePrefs((p) => ({ ...p, studyMonthly }))}
-      />
       {!prefs.dayClose.on && (
         <PrefRow
           label="Έργο: βραδινή ερώτηση για τα λεπτά"
@@ -240,14 +225,14 @@ export default function NotificationSettings() {
         />
       )}
       <PrefRow
-        label="Έργο εβδομάδας (Κυριακή)"
-        pref={prefs.jwWeekly}
-        onChange={(jwWeekly) => savePrefs((p) => ({ ...p, jwWeekly }))}
+        label="Σύνοψη εβδομάδας (Κυριακή): έξοδα, μελέτη, έργο"
+        pref={prefs.weekSummary}
+        onChange={(weekSummary) => savePrefs((p) => ({ ...p, weekSummary }))}
       />
       <PrefRow
-        label="Ώρες έργου του μήνα (την 1η)"
-        pref={prefs.jwMonthly}
-        onChange={(jwMonthly) => savePrefs((p) => ({ ...p, jwMonthly }))}
+        label="Σύνοψη μήνα (την 1η): έργο, μελέτη"
+        pref={prefs.monthSummary}
+        onChange={(monthSummary) => savePrefs((p) => ({ ...p, monthSummary }))}
       />
       <p className="card-text pref-note">Για τα events, την υπενθύμιση τη διαλέγεις μέσα σε κάθε event.</p>
 

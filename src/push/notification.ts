@@ -3,10 +3,10 @@
 import { countYes, waterLogsFor } from '../diet/water'
 import { summarize, transactionsBetween } from '../finance/data'
 import { formatMoney } from '../finance/model'
-import { decimalHours, serviceBetween, totalMinutes } from '../jw/service'
-import { addDays, addMonths, endOfMonth, startOfWeek, toKey } from '../lib/date'
+import { serviceBetween } from '../jw/service'
+import { addMonths, toKey, toMonthKey } from '../lib/date'
 import { formatHM, formatHoursLong } from '../lib/duration'
-import { MONTHS_ACCUSATIVE, studyBetween, totalSeconds } from '../programming/study'
+import { monthRange, monthText, totalsBetween, weekRange, weekText } from '../lib/summary'
 import type { PushMessage } from './protocol'
 import { getPrefs } from './rules'
 
@@ -70,55 +70,18 @@ export async function notificationFor(message: PushMessage, now = new Date()): P
         body: done ? `Σήμερα έχεις γράψει ${formatHoursLong(done.minutes * 60)}. Πάτα αν θες να το αλλάξεις.` : shown.body,
       }
     }
-    if (message.kind === 'jw-weekly') {
-      const start = startOfWeek(now)
-      const minutes = totalMinutes(await serviceBetween(toKey(start), toKey(addDays(start, 6))))
-      return {
-        ...shown,
-        body: minutes ? `Αυτή την εβδομάδα: ${formatHoursLong(minutes * 60)} έργο.` : 'Αυτή την εβδομάδα δεν έχεις γράψει έργο.',
-      }
+    if (message.kind === 'week-summary') {
+      const { from, to } = weekRange(now)
+      return { ...shown, url: `#/summary/week?d=${toKey(from)}`, body: weekText(await totalsBetween(from, to)) }
     }
-    if (message.kind === 'jw-monthly') {
+    if (message.kind === 'month-summary') {
       // Sent on the 1st, about the month that just ended.
       const month = addMonths(now, -1)
-      const minutes = totalMinutes(await serviceBetween(toKey(month), toKey(endOfMonth(month))))
-      const name = MONTHS_ACCUSATIVE[month.getMonth()]
+      const { from, to } = monthRange(month)
       return {
         ...shown,
-        body: minutes
-          ? `Τον ${name}: ${decimalHours(minutes)} ώρες έργο (${formatHoursLong(minutes * 60)}).`
-          : `Τον ${name} δεν έχεις γράψει έργο.`,
-      }
-    }
-    if (message.kind === 'study-weekly') {
-      const start = startOfWeek(now)
-      const list = await studyBetween(toKey(start), toKey(addDays(start, 6)))
-      return {
-        ...shown,
-        body: list.length
-          ? `Αυτή την εβδομάδα διάβασες ${formatHoursLong(totalSeconds(list))}, σε ${plural(list.length, 'φορά', 'φορές')}.`
-          : 'Αυτή την εβδομάδα δεν κατέγραψες μελέτη.',
-      }
-    }
-    if (message.kind === 'study-monthly') {
-      // Sent on the 1st, about the month that just ended.
-      const month = addMonths(now, -1)
-      const list = await studyBetween(toKey(month), toKey(endOfMonth(month)))
-      const name = MONTHS_ACCUSATIVE[month.getMonth()]
-      return {
-        ...shown,
-        body: list.length
-          ? `Τον ${name} διάβασες ${formatHoursLong(totalSeconds(list))}, σε ${plural(list.length, 'φορά', 'φορές')}.`
-          : `Τον ${name} δεν κατέγραψες μελέτη.`,
-      }
-    }
-    if (message.kind === 'finance-weekly') {
-      const start = startOfWeek(now)
-      const s = summarize(await transactionsBetween(toKey(start), toKey(addDays(start, 6))))
-      return {
-        ...shown,
-        url: `#/finance/week/${toKey(start)}`,
-        body: `Έξοδα εβδομάδας: ${formatMoney(s.expense)} · Έσοδα: ${formatMoney(s.income)}`,
+        url: `#/summary/month?m=${toMonthKey(month)}`,
+        body: monthText(await totalsBetween(from, to), month),
       }
     }
   } catch {

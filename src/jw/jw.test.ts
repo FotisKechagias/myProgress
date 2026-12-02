@@ -42,11 +42,9 @@ describe('field service minutes', () => {
 })
 
 describe('field service notifications', () => {
-  it('ask every evening, report on Sundays and give the hours on the 1st', () => {
+  it('ask every evening when the day close is off', () => {
     expect(jwRules({ ...DEFAULT_PREFS, dayClose: { on: false, time: '22:00' } })).toEqual([
       expect.objectContaining({ id: 'jw-ask', type: 'daily', time: '21:30' }),
-      expect.objectContaining({ id: 'jw-weekly', type: 'daily', weekdays: [6], time: '20:00' }),
-      expect.objectContaining({ id: 'jw-monthly', type: 'monthly', day: 1, time: '08:30' }),
     ])
   })
 
@@ -57,21 +55,5 @@ describe('field service notifications', () => {
     expect((await notificationFor(message('jw-ask'), evening)).body).toBe(
       'Σήμερα έχεις γράψει 1 ώρα. Πάτα αν θες να το αλλάξεις.',
     )
-  })
-
-  it('the weekly report sums Monday to Sunday', async () => {
-    await setServiceMinutes('2026-11-30', 90)
-    await setServiceMinutes('2026-12-06', 110)
-    await setServiceMinutes('2026-11-29', 500) // previous week
-    const shown = await notificationFor(message('jw-weekly'), new Date(2026, 11, 6, 20, 0))
-    expect(shown.body).toBe('Αυτή την εβδομάδα: 3 ώρες και 20 λεπτά έργο.')
-  })
-
-  it('on the 1st it turns last month’s minutes into hours', async () => {
-    await setServiceMinutes('2026-11-03', 400)
-    await setServiceMinutes('2026-11-28', 350)
-    await setServiceMinutes('2026-12-01', 60) // this month
-    const shown = await notificationFor(message('jw-monthly'), new Date(2026, 11, 1, 8, 30))
-    expect(shown.body).toBe('Τον Νοέμβριο: 12,5 ώρες έργο (12 ώρες και 30 λεπτά).')
   })
 })

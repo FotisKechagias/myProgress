@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { CalendarEvent } from '../calendar/events'
-import { DEFAULT_PREFS, dayCloseRules, eventRules, financeRules, jwRules, mergePrefs, reminderText, studyRules, waterRules } from './rules'
+import {
+  DEFAULT_PREFS,
+  dayCloseRules,
+  eventRules,
+  financeRules,
+  jwRules,
+  mergePrefs,
+  reminderText,
+  summaryRules,
+  waterRules,
+} from './rules'
 
 const ev = (e: Partial<CalendarEvent>): CalendarEvent => ({
   id: 'gym',
@@ -91,17 +101,29 @@ describe('waterRules', () => {
   })
 })
 
-describe('studyRules', () => {
-  it('report every Sunday evening and on the 1st of each month', () => {
-    expect(studyRules(DEFAULT_PREFS)).toEqual([
-      expect.objectContaining({ id: 'study-weekly', type: 'daily', weekdays: [6], time: '20:30' }),
-      expect.objectContaining({ id: 'study-monthly', type: 'monthly', day: 1, time: '09:00' }),
+describe('summaryRules', () => {
+  it('one summary on Sunday evening and one on the 1st of each month', () => {
+    expect(summaryRules(DEFAULT_PREFS)).toEqual([
+      expect.objectContaining({
+        id: 'week-summary',
+        type: 'daily',
+        weekdays: [6],
+        time: '21:00',
+        push: expect.objectContaining({ kind: 'week-summary', url: '#/summary/week' }),
+      }),
+      expect.objectContaining({
+        id: 'month-summary',
+        type: 'monthly',
+        day: 1,
+        time: '09:00',
+        push: expect.objectContaining({ kind: 'month-summary', url: '#/summary/month' }),
+      }),
     ])
   })
 
   it('leave out what is switched off', () => {
-    const prefs = { ...DEFAULT_PREFS, studyWeekly: { on: false, time: '20:30' } }
-    expect(studyRules(prefs).map((r) => r.id)).toEqual(['study-monthly'])
+    const prefs = { ...DEFAULT_PREFS, weekSummary: { on: false, time: '21:00' } }
+    expect(summaryRules(prefs).map((r) => r.id)).toEqual(['month-summary'])
   })
 })
 
@@ -120,14 +142,14 @@ describe('day close', () => {
   })
 
   it('replaces the separate evening reminders for expenses and field service', () => {
-    expect(financeRules(DEFAULT_PREFS).map((r) => r.id)).toEqual(['finance-weekly'])
-    expect(jwRules(DEFAULT_PREFS).map((r) => r.id)).toEqual(['jw-weekly', 'jw-monthly'])
+    expect(financeRules(DEFAULT_PREFS)).toEqual([])
+    expect(jwRules(DEFAULT_PREFS)).toEqual([])
   })
 
   it('when switched off, the separate reminders come back', () => {
     expect(dayCloseRules(separateEvenings)).toEqual([])
-    expect(financeRules(separateEvenings).map((r) => r.id)).toEqual(['finance-evening', 'finance-weekly'])
-    expect(jwRules(separateEvenings).map((r) => r.id)).toEqual(['jw-ask', 'jw-weekly', 'jw-monthly'])
+    expect(financeRules(separateEvenings).map((r) => r.id)).toEqual(['finance-evening'])
+    expect(jwRules(separateEvenings).map((r) => r.id)).toEqual(['jw-ask'])
   })
 })
 
@@ -137,20 +159,18 @@ describe('mergePrefs', () => {
     const prefs = mergePrefs(old)
     expect(prefs.water).toEqual({ on: true, from: '09:00', to: '21:00', every: 60, goal: 8 })
     expect(prefs.dayClose).toEqual({ on: true, time: '22:00' })
+    expect(prefs.weekSummary).toEqual({ on: true, time: '21:00' })
   })
 })
 
 describe('financeRules', () => {
-  it('has the evening reminder daily and the summary on Sundays', () => {
-    const rules = financeRules(separateEvenings)
-    expect(rules).toEqual([
+  it('has the evening reminder daily', () => {
+    expect(financeRules(separateEvenings)).toEqual([
       expect.objectContaining({ id: 'finance-evening', type: 'daily', time: '22:00' }),
-      expect.objectContaining({ id: 'finance-weekly', type: 'daily', time: '21:00', weekdays: [6] }),
     ])
   })
 
-  it('leaves out what is switched off', () => {
-    const rules = financeRules({ ...separateEvenings, financeEvening: { on: false, time: '22:00' } })
-    expect(rules.map((r) => r.id)).toEqual(['finance-weekly'])
+  it('leaves it out when switched off', () => {
+    expect(financeRules({ ...separateEvenings, financeEvening: { on: false, time: '22:00' } })).toEqual([])
   })
 })

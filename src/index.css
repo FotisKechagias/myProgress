@@ -2379,7 +2379,7 @@ button.hours-goal:active {
 
 /* ---------- Day close ---------- */
 
-.day-close-date {
+.page-subtitle {
   margin: -12px 4px 0;
   color: var(--text-2);
   font-size: calc(15px * var(--ts, 1));
