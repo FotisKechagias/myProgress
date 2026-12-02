@@ -16,9 +16,18 @@
   --success: #1e9e57;
   --warning: #b86e05;
   --danger: #d93d42;
-  --shadow: 0 1px 2px rgba(21, 23, 28, 0.04), 0 6px 20px rgba(21, 23, 28, 0.05);
-  --radius: 18px;
+  --shadow: 0 1px 2px rgba(17, 20, 45, 0.04), 0 8px 24px -8px rgba(17, 20, 45, 0.1);
+  --radius: 20px;
   --gutter: 16px;
+
+  /* Inside a section, buttons and links take its colour, darkened enough for contrast (checked: ≥ 4.6:1). */
+  --fill-mix: 75%;
+  --ink-mix: 72%;
+  --tile-mix: 100%;
+  --wash: 16%;
+  --fill: var(--primary);
+  --ink: var(--link);
+  --font-rounded: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   --c-finance: #15a34a;
   --c-diet: #ea6c12;
@@ -59,7 +68,11 @@
     --success: #3ecf7a;
     --warning: #f5b83d;
     --danger: #ff6b6b;
-    --shadow: none;
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+    --fill-mix: 60%;
+    --ink-mix: 100%;
+    --tile-mix: 72%;
+    --wash: 22%;
 
     --c-finance: #3ecf7a;
     --c-diet: #ff9548;
@@ -78,6 +91,18 @@
     --cat-supermarket: #2dd4bf;
     --cat-other: #a3a9b6;
   }
+}
+
+[style*='--accent'] {
+  --fill: color-mix(in srgb, var(--accent) var(--fill-mix), black);
+  --ink: color-mix(in srgb, var(--accent) var(--ink-mix), black);
+  --tile: color-mix(in srgb, var(--accent) var(--tile-mix), black);
+}
+
+/* The calendar keeps the app colour for buttons and links: its amber is too light for them. */
+[style*='--c-calendar'] {
+  --fill: var(--primary);
+  --ink: var(--link);
 }
 
 /* ---------- Base ---------- */
@@ -166,14 +191,14 @@ svg {
   gap: 2px;
   margin-left: -8px;
   padding: 8px 8px 8px 4px;
-  color: var(--link);
+  color: var(--ink);
   font-size: calc(17px * var(--ts, 1));
   user-select: none;
   -webkit-user-select: none;
 }
 
 .text-btn {
-  color: var(--link);
+  color: var(--ink);
   font-size: calc(17px * var(--ts, 1));
   padding: 8px;
   margin-right: -8px;
@@ -418,11 +443,14 @@ svg {
   font-weight: 600;
   user-select: none;
   -webkit-user-select: none;
-  transition: opacity 0.12s ease;
+  transition:
+    transform 0.12s ease,
+    opacity 0.12s ease;
 }
 
 .btn:active {
-  opacity: 0.75;
+  transform: scale(0.98);
+  opacity: 0.85;
 }
 
 .btn:disabled {
@@ -431,8 +459,9 @@ svg {
 }
 
 .btn-primary {
-  background: var(--primary);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fill), white 6%), var(--fill));
   color: var(--on-primary);
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--fill) 90%, transparent);
 }
 
 .btn-stack {
@@ -1006,7 +1035,7 @@ textarea.input {
 
 .form-note a,
 .card-text a {
-  color: var(--link);
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -1127,8 +1156,9 @@ a.list-row:active {
   display: block;
 }
 
-.balance-card:active {
-  background: var(--surface-2);
+.balance-card:active,
+.service-card:active {
+  transform: scale(0.99);
 }
 
 .balance-label {
@@ -1351,7 +1381,7 @@ a.list-row:active {
 }
 
 .tx-day-head a {
-  color: var(--link);
+  color: var(--ink);
 }
 
 .tx-list {
@@ -1518,7 +1548,7 @@ button.list-row + button.list-row {
 .text-link {
   display: inline-block;
   margin-top: 4px;
-  color: var(--link);
+  color: var(--ink);
   font-weight: 600;
   font-size: calc(15px * var(--ts, 1));
 }
@@ -1838,7 +1868,7 @@ button.list-row + button.list-row {
 }
 
 .breadcrumb a {
-  color: var(--link);
+  color: var(--ink);
 }
 
 .save-status {
@@ -1984,7 +2014,7 @@ button.list-row + button.list-row {
 }
 
 .note-body a {
-  color: var(--link);
+  color: var(--ink);
   text-decoration: underline;
 }
 
@@ -2059,19 +2089,24 @@ button.list-row + button.list-row {
 /* ---------- Tab bar ---------- */
 
 .tabbar {
+  --tabbar-bottom: max(12px, calc(env(safe-area-inset-bottom) - 8px));
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 50%;
+  bottom: var(--tabbar-bottom);
   z-index: 8;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 6px max(8px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 6px)
-    max(8px, env(safe-area-inset-left));
-  border-top: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  width: min(calc(100% - 32px), 360px);
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow: 0 14px 34px -14px rgba(17, 20, 45, 0.3);
+  transform: translateX(-50%);
 }
 
 .tab {
@@ -2079,25 +2114,28 @@ button.list-row + button.list-row {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  min-height: 48px;
-  padding-top: 4px;
+  justify-content: center;
+  min-height: 52px;
+  border-radius: 999px;
   font-size: calc(11px * var(--ts, 1));
   font-weight: 600;
-  color: var(--text-3);
+  color: var(--text-2);
+  transition: background-color 0.2s ease;
   user-select: none;
   -webkit-user-select: none;
 }
 
 .tab.is-on {
   color: var(--link);
+  background: color-mix(in srgb, var(--link) 13%, transparent);
 }
 
 body.has-tabbar .page {
-  padding-bottom: calc(env(safe-area-inset-bottom) + 96px);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 112px);
 }
 
 body.has-tabbar .toast {
-  bottom: calc(env(safe-area-inset-bottom) + 76px);
+  bottom: calc(max(12px, calc(env(safe-area-inset-bottom) - 8px)) + 76px);
 }
 
 
@@ -2395,4 +2433,120 @@ button.hours-goal:active {
 .day-close-block .tx-list li:first-child .tx-row {
   padding-top: 0;
   border-top: 0;
+}
+
+/* ---------- Visual polish ---------- */
+
+/* A soft glow of the section's colour behind the title (faded in, so the status bar stays plain). */
+.page {
+  position: relative;
+  isolation: isolate;
+}
+
+.page::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 340px;
+  background: radial-gradient(
+    ellipse 95% 80% at 50% 0%,
+    color-mix(in srgb, var(--accent, var(--primary)) var(--wash), transparent),
+    transparent 72%
+  );
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 56px);
+  mask-image: linear-gradient(to bottom, transparent, #000 56px);
+  pointer-events: none;
+}
+
+/* Section icons as solid tiles, like the iPhone's Settings. */
+.module-btn .module-icon,
+.module-icon--lg {
+  color: #fff;
+  background: linear-gradient(
+    155deg,
+    color-mix(in oklab, var(--tile, var(--accent)), white 22%),
+    var(--tile, var(--accent))
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 6px 14px -8px var(--tile, var(--accent));
+}
+
+.module-btn .module-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+}
+
+.module-list {
+  gap: 10px;
+}
+
+/* The big numbers: total money and field service hours, on a card in the section's colour. */
+.balance-card,
+.service-card {
+  border: 0;
+  color: #fff;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.2), transparent 55%),
+    linear-gradient(140deg, var(--fill), color-mix(in oklab, var(--fill) 72%, #0b1030));
+  box-shadow: 0 16px 32px -16px color-mix(in srgb, var(--fill) 85%, transparent);
+  transition: transform 0.12s ease;
+}
+
+.balance-card .balance-label,
+.service-card .balance-label,
+.service-card .list-meta {
+  color: #fff;
+}
+
+.balance-card .balance-label,
+.service-card .balance-label {
+  opacity: 0.92;
+}
+
+.balance-card .balance-total.is-neg,
+.balance-account strong.is-neg {
+  color: #ffd9d9;
+}
+
+.balance-account {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.16);
+  color: #fff;
+}
+
+.balance-account strong {
+  color: #fff;
+}
+
+.balance-edit {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* SF Rounded for titles and big numbers (on iPhone; elsewhere the normal font). */
+.large-title,
+.day-title h1,
+.balance-total,
+.service-total,
+.timer-time,
+.timer-banner-time,
+.amount-input,
+.input-big,
+.total-value {
+  font-family: var(--font-rounded);
+}
+
+.home-greeting {
+  margin-top: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:active,
+  .module-btn:active,
+  .balance-card:active,
+  .service-card:active {
+    transform: none;
+  }
 }

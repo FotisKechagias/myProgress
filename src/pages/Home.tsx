@@ -11,6 +11,9 @@ const INSTALL_HINT_FLAG = 'installHintDismissed'
 const BACKUP_REMINDER_DAYS = 14
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** "Καλημέρα" until noon, "Καλησπέρα" after. */
+export const greeting = (hour: number) => (hour >= 4 && hour < 12 ? 'Καλημέρα' : 'Καλησπέρα')
+
 /** Shown when there is data and no backup in the last two weeks. */
 function BackupReminder() {
   const state = useLiveQuery(async () => {
@@ -64,12 +67,13 @@ function InstallHint() {
 }
 
 export default function Home() {
+  const now = new Date()
   return (
     <main className="page">
       <header className="home-header">
         <div>
-          <p className="home-date">{formatWeekdayDayMonth(new Date())}</p>
-          <h1 className="large-title">myProgress</h1>
+          <p className="home-date">{formatWeekdayDayMonth(now)}</p>
+          <h1 className="large-title home-greeting">{greeting(now.getHours())}</h1>
         </div>
       </header>
 
