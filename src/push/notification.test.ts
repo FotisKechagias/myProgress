@@ -26,7 +26,7 @@ describe('notificationFor', () => {
   it('evening: nudges to log expenses when nothing was entered today', async () => {
     const shown = await notificationFor(message('finance-evening'), now)
     expect(shown.body).toBe('Δεν έχεις περάσει ακόμα τίποτα σήμερα. Πάτα για να σημειώσεις τα έξοδα.')
-    expect(shown.url).toBe('#/finance/day/2026-12-06')
+    expect(shown.url).toBe('#/finance/new?kind=expense&date=2026-12-06')
   })
 
   it('evening: counts today’s transactions and spending', async () => {

@@ -12,7 +12,8 @@ import {
   type Repeat,
 } from '../../calendar/events'
 import { Icon } from '../../components/Icon'
-import TopBar from '../../components/TopBar'
+import TopBar, { SaveButton } from '../../components/TopBar'
+import { showToast } from '../../lib/toast'
 import { PUSH_DEVICE_KEY, db, getMeta } from '../../db'
 import { WEEKDAYS_SHORT, fromKey, toKey } from '../../lib/date'
 import { useGoBack } from '../../lib/useGoBack'
@@ -80,6 +81,7 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
       note: note.trim() || undefined,
       createdAt: existing?.createdAt ?? Date.now(),
     })
+    showToast('Αποθηκεύτηκε ✓')
     goBack()
   }
 
@@ -94,10 +96,10 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
 
   return (
     <main className="page" style={accentStyle('calendar')}>
-      <TopBar back="/calendar" backLabel="Άκυρο" />
+      <TopBar back="/calendar" backLabel="Άκυρο" right={<SaveButton form="event-form" />} />
       <h1 className="large-title">{existing ? 'Event' : 'Νέο event'}</h1>
 
-      <form className="form" onSubmit={handleSubmit} noValidate>
+      <form id="event-form" className="form" onSubmit={handleSubmit} noValidate>
         <label className="field">
           <span className="field-label">Τίτλος</span>
           <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="π.χ. Γυμναστική" />

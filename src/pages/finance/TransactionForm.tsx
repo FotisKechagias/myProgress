@@ -3,7 +3,8 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import Segmented from '../../components/Segmented'
-import TopBar from '../../components/TopBar'
+import TopBar, { SaveButton } from '../../components/TopBar'
+import { showToast } from '../../lib/toast'
 import { db } from '../../db'
 import { tint } from '../../finance/components'
 import { deleteTransaction, newId, saveTransaction } from '../../finance/data'
@@ -75,6 +76,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
       createdAt: existing?.createdAt ?? Date.now(),
     })
     writeValue(LAST_ACCOUNT_KEY, account)
+    showToast('Αποθηκεύτηκε ✓')
     goBack()
   }
 
@@ -88,10 +90,10 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
 
   return (
     <main className="page" style={accentStyle('finance')}>
-      <TopBar back="/finance" backLabel="Άκυρο" />
+      <TopBar back="/finance" backLabel="Άκυρο" right={<SaveButton form="tx-form" />} />
       <h1 className="large-title">{title}</h1>
 
-      <form className="form" onSubmit={handleSubmit} noValidate>
+      <form id="tx-form" className="form" onSubmit={handleSubmit} noValidate>
         <Segmented
           label="Είδος κίνησης"
           options={[

@@ -188,6 +188,16 @@ describe('stored plans and water', () => {
     expect(await db.meals.get('chicken')).toBeUndefined()
   })
 
+  it('the icon number counts today’s unanswered water reminders', async () => {
+    const { waterBadgeCount } = await import('./badge')
+    const tenOClock = new Date(2026, 11, 1, 10, 0) // reminders at 08:00, 08:45, 09:30
+    expect(await waterBadgeCount(tenOClock)).toBe(3)
+    await logWater(true, new Date(2026, 11, 1, 8, 1))
+    await logWater(false, new Date(2026, 11, 1, 8, 50))
+    expect(await waterBadgeCount(tenOClock)).toBe(1)
+    expect(await waterBadgeCount(new Date(2026, 11, 1, 7, 0))).toBe(0)
+  })
+
   it('keeps the water answers of each day', async () => {
     await logWater(true, new Date(2026, 11, 1, 9, 0))
     await logWater(false, new Date(2026, 11, 1, 9, 45))

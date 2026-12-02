@@ -27,7 +27,8 @@ export async function notificationFor(message: PushMessage, now = new Date()): P
       const spent = summarize(list).expense
       return {
         ...shown,
-        url: `#/finance/day/${today}`,
+        // Straight to a new expense for today.
+        url: `#/finance/new?kind=expense&date=${today}`,
         body: list.length
           ? `Σήμερα πέρασες ${plural(list.length, 'κίνηση', 'κινήσεις')}, έξοδα ${formatMoney(spent)}. Λείπει κάτι;`
           : 'Δεν έχεις περάσει ακόμα τίποτα σήμερα. Πάτα για να σημειώσεις τα έξοδα.',

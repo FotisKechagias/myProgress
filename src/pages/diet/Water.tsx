@@ -5,7 +5,8 @@ import { weekdayIndex } from '../../calendar/events'
 import { Icon } from '../../components/Icon'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
-import { countYes, logWater, remindersPerDay, remindersSoFar, waterLogsFor } from '../../diet/water'
+import { answerWater, updateBadge } from '../../diet/badge'
+import { countYes, remindersPerDay, remindersSoFar, waterLogsFor } from '../../diet/water'
 import { WEEKDAYS_SHORT, addDays, fromKey, toKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
 import { getPrefs } from '../../push/rules'
@@ -36,7 +37,7 @@ export default function Water() {
   const scale = Math.max(perDay, ...yesByDay, 1)
 
   async function respond(drank: boolean) {
-    await logWater(drank)
+    await answerWater(drank)
     setAnswer(drank)
   }
 
@@ -98,7 +99,7 @@ export default function Water() {
                   type="button"
                   className="icon-btn icon-btn--sm"
                   aria-label="Διαγραφή απάντησης"
-                  onClick={() => void db.waterLogs.delete(log.id)}
+                  onClick={() => void db.waterLogs.delete(log.id).then(() => updateBadge())}
                 >
                   <Icon name="close" size={16} />
                 </button>

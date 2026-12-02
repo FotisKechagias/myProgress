@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
-import TopBar from '../../components/TopBar'
+import TopBar, { SaveButton } from '../../components/TopBar'
 import { db } from '../../db'
 import { fromKey, toKey } from '../../lib/date'
 import { formatClock, parseClock } from '../../lib/duration'
@@ -89,11 +89,12 @@ function WorkoutEntry({ existing, timer }: { existing?: WorkoutSession; timer: S
       <TopBar
         back={timer ? '/workout/timer' : '/workout'}
         backLabel={timer ? 'Χρονόμετρο' : 'Άκυρο'}
+        right={<SaveButton form="workout-form" />}
       />
       <h1 className="large-title">{existing ? 'Επεξεργασία' : 'Πώς πήγε;'}</h1>
       {!existing && <p className="page-intro">Γράψε πόσες επαναλήψεις έκανες συνολικά σε κάθε άσκηση.</p>}
 
-      <form className="form" onSubmit={handleSubmit} noValidate>
+      <form id="workout-form" className="form" onSubmit={handleSubmit} noValidate>
         <div className="reps-grid">
           {EXERCISES.map((ex) => (
             <label key={ex.id} className="field">

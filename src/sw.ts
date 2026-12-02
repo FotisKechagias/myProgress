@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
-import { logWater } from './diet/water'
+import { answerWater, updateBadge } from './diet/badge'
 import { notificationFor } from './push/notification'
 import type { PushMessage } from './push/protocol'
 
@@ -56,6 +56,7 @@ self.addEventListener('push', (event) => {
         ]
       }
       await self.registration.showNotification(shown.title, options)
+      if (message.kind === 'water') await updateBadge()
     })(),
   )
 })
@@ -63,7 +64,7 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   if (event.notification.data?.kind === 'water' && (event.action === 'yes' || event.action === 'no')) {
-    event.waitUntil(logWater(event.action === 'yes'))
+    event.waitUntil(answerWater(event.action === 'yes'))
     return
   }
   const url = new URL(String(event.notification.data?.url ?? '#/'), self.registration.scope).href

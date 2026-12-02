@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../components/Icon'
+import { QuickActions, TodayCard } from '../components/Today'
 import { LAST_BACKUP_KEY, getMeta, hasUserData } from '../db'
 import { formatWeekdayDayMonth } from '../lib/date'
 import { isStandalone, readFlag, writeFlag } from '../lib/storage'
@@ -78,6 +79,8 @@ export default function Home() {
 
       <InstallHint />
       <BackupReminder />
+      <TodayCard />
+      <QuickActions />
 
       <nav className="module-list" aria-label="Κατηγορίες">
         {MODULES.map((m) => (

@@ -2,7 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
-import TopBar from '../../components/TopBar'
+import TopBar, { SaveButton } from '../../components/TopBar'
+import { showToast } from '../../lib/toast'
 import { db } from '../../db'
 import { SLOTS, isSlot, type Meal, type MealSlot } from '../../diet/model'
 import { deleteMeal } from '../../diet/plan'
@@ -55,6 +56,7 @@ function MealForm({ existing }: { existing?: Meal }) {
       recipe: recipe.trim(),
       createdAt: existing?.createdAt ?? Date.now(),
     })
+    showToast('Αποθηκεύτηκε ✓')
     if (existing) goBack()
     else void navigate(`/diet/meals/${id}`, { replace: true })
   }
@@ -68,10 +70,10 @@ function MealForm({ existing }: { existing?: Meal }) {
 
   return (
     <main className="page" style={accentStyle('diet')}>
-      <TopBar back="/diet/meals" backLabel="Άκυρο" />
+      <TopBar back="/diet/meals" backLabel="Άκυρο" right={<SaveButton form="meal-form" />} />
       <h1 className="large-title">{existing ? 'Επεξεργασία' : 'Νέο γεύμα'}</h1>
 
-      <form className="form" onSubmit={handleSubmit} noValidate>
+      <form id="meal-form" className="form" onSubmit={handleSubmit} noValidate>
         <label className="field">
           <span className="field-label">Όνομα</span>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="π.χ. Κοτόπουλο με ρύζι" />

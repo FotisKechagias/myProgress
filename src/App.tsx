@@ -1,7 +1,9 @@
 import { liveQuery } from 'dexie'
 import { Suspense, lazy, useEffect } from 'react'
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router'
+import Toaster from './components/Toaster'
 import UpdatePrompt from './components/UpdatePrompt'
+import { updateBadge } from './diet/badge'
 import { PUSH_DEVICE_KEY, db, getMeta } from './db'
 import { addDueFixedExpenses } from './finance/fixed'
 import { MODULES, type ModuleId } from './modules'
@@ -46,11 +48,36 @@ const BUILT: ModuleId[] = ['finance', 'calendar', 'diet', 'workout', 'programmin
 // The note editor is the biggest screen: load it only when a note is opened (it is still kept offline).
 const NotePage = lazy(() => import('./pages/notes/NotePage'))
 
-function ScrollToTop() {
-  const { pathname } = useLocation()
+const scrollPositions = new Map<string, number>()
+
+/** New screens start at the top; going back returns to where you were. */
+function ScrollMemory() {
+  const location = useLocation()
+  const type = useNavigationType()
+
   useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [pathname])
+    const remember = () => scrollPositions.set(location.key, window.scrollY)
+    window.addEventListener('scroll', remember, { passive: true })
+    return () => window.removeEventListener('scroll', remember)
+  }, [location.key])
+
+  useEffect(() => {
+    const saved = type === 'POP' ? scrollPositions.get(location.key) : undefined
+    if (saved === undefined) {
+      window.scrollTo(0, 0)
+      return
+    }
+    // The screen's data arrives a moment later: keep trying until the page is tall enough.
+    let frames = 0
+    let raf = 0
+    const restore = () => {
+      window.scrollTo(0, saved)
+      if (Math.abs(window.scrollY - saved) > 2 && frames++ < 30) raf = requestAnimationFrame(restore)
+    }
+    restore()
+    return () => cancelAnimationFrame(raf)
+  }, [location.key, type])
+
   return null
 }
 
@@ -67,6 +94,7 @@ function useOnOpen(task: () => void) {
 }
 
 const addFixed = () => void addDueFixedExpenses()
+const refreshBadge = () => void updateBadge()
 
 /** Sends the schedule to the notification server whenever events or notification settings change. */
 function useNotificationSync() {
@@ -107,12 +135,13 @@ function useOpenFromNotification() {
 
 export default function App() {
   useOnOpen(addFixed)
+  useOnOpen(refreshBadge)
   useNotificationSync()
   useOpenFromNotification()
 
   return (
     <>
-      <ScrollToTop />
+      <ScrollMemory />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/settings" element={<Settings />} />
@@ -173,6 +202,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <UpdatePrompt />
+      <Toaster />
     </>
   )
 }

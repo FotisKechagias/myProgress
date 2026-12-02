@@ -9,6 +9,15 @@ interface TopBarProps {
   right?: ReactNode
 }
 
+/** "Αποθήκευση" at the top right, as in iPhone apps: reachable even with the keyboard open. */
+export function SaveButton({ form }: { form: string }) {
+  return (
+    <button type="submit" form={form} className="text-btn text-btn--strong">
+      Αποθήκευση
+    </button>
+  )
+}
+
 export default function TopBar({ back, backLabel, right }: TopBarProps) {
   const goBack = useGoBack(back)
   return (
