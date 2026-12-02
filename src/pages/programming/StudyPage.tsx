@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Fragment, useState, type FormEvent } from 'react'
+import BarChart, { type BarDatum } from '../../components/BarChart'
 import { Icon } from '../../components/Icon'
+import { formatDayMonthNumeric } from '../../lib/date'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
 import { addDays, endOfMonth, fromKey, relativeDayLabel, startOfMonth, startOfWeek, toKey, nowTime } from '../../lib/date'
@@ -100,6 +102,10 @@ export default function StudyPage() {
         </div>
       </section>
 
+      <div className="section-gap">
+        <BarChart title="Ώρες μελέτης ανά εβδομάδα" bars={weeklyBars(data.recent, todayKey)} />
+      </div>
+
       {days.map((day) => {
         const list = data.recent.filter((s) => s.date === day)
         return (
@@ -117,6 +123,18 @@ export default function StudyPage() {
       })}
     </main>
   )
+}
+
+/** The last 8 weeks, Monday to Sunday. */
+function weeklyBars(recent: StudySession[], todayKey: string): BarDatum[] {
+  const monday = startOfWeek(fromKey(todayKey)!)
+  return Array.from({ length: 8 }, (_, i) => {
+    const start = addDays(monday, (i - 7) * 7)
+    const from = toKey(start)
+    const to = toKey(addDays(start, 6))
+    const seconds = totalSeconds(recent.filter((s) => s.date >= from && s.date <= to))
+    return { key: from, label: formatDayMonthNumeric(start), value: seconds, display: formatHM(seconds) }
+  })
 }
 
 function SessionRow({ session: s }: { session: StudySession }) {

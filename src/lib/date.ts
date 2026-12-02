@@ -60,6 +60,11 @@ export const formatDayMonthYear = (d: Date) => dayMonthYear.format(d)
 export const formatWeekdayDayMonth = (d: Date) => capitalize(weekdayDayMonth.format(d))
 export const formatDateTime = (d: Date) => dateTime.format(d)
 export const formatLongDate = (d: Date) => capitalize(longDate.format(d))
+const shortMonth = formatter({ month: 'short' })
+/** "Δεκ" */
+export const formatShortMonth = (d: Date) => capitalize(shortMonth.format(d))
+/** "30/11" */
+export const formatDayMonthNumeric = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}`
 
 /** "30 Νοε – 6 Δεκ", with the year when it isn't the current one. */
 export function formatWeekRange(start: Date) {

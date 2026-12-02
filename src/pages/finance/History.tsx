@@ -7,14 +7,18 @@ import TopBar from '../../components/TopBar'
 import { db } from '../../db'
 import { signClass } from '../../finance/components'
 import { summarize } from '../../finance/data'
-import { formatSigned, type Transaction } from '../../finance/model'
+import BarChart from '../../components/BarChart'
+import { formatMoney, formatSigned, type Transaction } from '../../finance/model'
 import {
   addDays,
   addMonths,
   endOfMonth,
+  formatDayMonthNumeric,
   formatMonthYear,
+  formatShortMonth,
   formatWeekRange,
   fromKey,
+  fromMonthKey,
   startOfMonth,
   startOfWeek,
   toKey,
@@ -87,6 +91,24 @@ export default function History() {
           </span>
           <p className="empty-title">Δεν υπάρχουν ακόμα κινήσεις</p>
         </section>
+      )}
+
+      {periods && (
+        <div className="section-gap">
+          <BarChart
+            title={view === 'months' ? 'Έξοδα ανά μήνα' : 'Έξοδα ανά εβδομάδα'}
+            bars={periods
+              .slice(0, view === 'months' ? 6 : 8)
+              .reverse()
+              .map((p) => ({
+                key: p.key,
+                label:
+                  view === 'months' ? formatShortMonth(fromMonthKey(p.key)!) : formatDayMonthNumeric(fromKey(p.key)!),
+                value: p.expense,
+                display: formatMoney(p.expense),
+              }))}
+          />
+        </div>
       )}
 
       {periods && periods.length > 0 && (

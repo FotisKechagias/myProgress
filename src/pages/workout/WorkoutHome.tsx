@@ -2,7 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate } from 'react-router'
 import { Icon } from '../../components/Icon'
 import TopBar from '../../components/TopBar'
-import { relativeDayLabel } from '../../lib/date'
+import BarChart from '../../components/BarChart'
+import { formatDayMonthNumeric, fromKey, relativeDayLabel } from '../../lib/date'
 import { formatClock } from '../../lib/duration'
 import { startStopwatch } from '../../lib/stopwatch'
 import { useStopwatch } from '../../lib/useStopwatch'
@@ -60,6 +61,19 @@ export default function WorkoutHome() {
           </section>
         </>
       )}
+
+      <BarChart
+        title="Επαναλήψεις ανά προπόνηση"
+        bars={list
+          .slice(0, 10)
+          .reverse()
+          .map((w) => ({
+            key: w.id,
+            label: formatDayMonthNumeric(fromKey(w.date)!),
+            value: totalReps(w.reps),
+            display: `${totalReps(w.reps)} σε ${formatClock(w.duration)}`,
+          }))}
+      />
 
       <h2 className="section-title">Προπονήσεις</h2>
       {list.length === 0 ? (

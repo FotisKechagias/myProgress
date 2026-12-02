@@ -1,6 +1,7 @@
 import { liveQuery } from 'dexie'
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router'
+import TabBar from './components/TabBar'
 import Toaster from './components/Toaster'
 import UpdatePrompt from './components/UpdatePrompt'
 import { updateBadge } from './diet/badge'
@@ -11,6 +12,7 @@ import CalendarDay from './pages/CalendarDay'
 import CalendarMonth from './pages/CalendarMonth'
 import Home from './pages/Home'
 import ModulePlaceholder from './pages/ModulePlaceholder'
+import SearchPage from './pages/SearchPage'
 import Settings from './pages/Settings'
 import EventFormPage from './pages/calendar/EventForm'
 import DietHome from './pages/diet/DietHome'
@@ -155,6 +157,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/search" element={<SearchPage />} />
 
         <Route path="/calendar" element={<CalendarMonth />} />
         <Route path="/calendar/:date" element={<CalendarDay />} />
@@ -211,6 +214,7 @@ export default function App() {
         ))}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <TabBar />
       <UpdatePrompt />
       <Toaster />
     </>

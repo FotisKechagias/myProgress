@@ -40,3 +40,4 @@ export type IconName =
   | 'redo'
   | 'image'
   | 'mic'
+  | 'home'

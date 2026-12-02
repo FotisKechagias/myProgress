@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
+import BarChart from '../../components/BarChart'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
 import { decimalHours, serviceBetween, setServiceMinutes, totalMinutes } from '../../jw/service'
@@ -10,6 +11,7 @@ import {
   endOfMonth,
   formatLongDate,
   formatMonthYear,
+  formatShortMonth,
   fromKey,
   relativeDayLabel,
   startOfMonth,
@@ -103,6 +105,18 @@ export default function ServicePage() {
           </section>
         </>
       )}
+
+      <div className="section-gap">
+        <BarChart
+          title="Ώρες έργου ανά μήνα"
+          bars={[...months].reverse().map(({ month, minutes }) => ({
+            key: toMonthKey(month),
+            label: formatShortMonth(month),
+            value: minutes,
+            display: `${decimalHours(minutes)} ώρες`,
+          }))}
+        />
+      </div>
 
       <h2 className="section-title">Ώρες ανά μήνα</h2>
       <section className="card list-card">
