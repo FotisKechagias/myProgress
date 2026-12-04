@@ -19,7 +19,7 @@
   --warning-ink: #935804;
   --danger: #d93d42;
   --shadow: 0 1px 2px rgba(17, 20, 45, 0.04), 0 8px 24px -8px rgba(17, 20, 45, 0.1);
-  --radius: 20px;
+  --radius: 24px;
   --gutter: 16px;
 
   /* Inside a section, buttons and links take its colour, darkened enough for contrast (checked: ≥ 4.6:1). */
@@ -61,9 +61,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e0f13;
-    --surface: #1a1c22;
-    --surface-2: #262930;
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-2: #2c2c2e;
     --text: #f1f2f5;
     --text-2: #a3a9b6;
     --text-3: #6b7180;
@@ -91,7 +91,7 @@
     --pos: #4ade80;
     --neg: #ff7b7b;
     --water: #4cc0ff;
-    --seg-on: #3b3f49;
+    --seg-on: #5b5b60;
     --cat-fixed: #9db0d6;
     --cat-entertainment: #f472b6;
     --cat-coffee: #d9a45f;
@@ -308,7 +308,7 @@ svg {
   min-height: 76px;
   padding: 16px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   user-select: none;
@@ -400,7 +400,7 @@ svg {
 
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 16px;
@@ -470,7 +470,7 @@ svg {
   width: 100%;
   min-height: 50px;
   padding: 0 18px;
-  border-radius: 14px;
+  border-radius: 999px;
   background: var(--surface-2);
   color: var(--text);
   font-size: calc(17px * var(--ts, 1));
@@ -495,7 +495,9 @@ svg {
 .btn-primary {
   background: linear-gradient(180deg, color-mix(in srgb, var(--fill), white 6%), var(--fill));
   color: var(--on-primary);
-  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--fill) 90%, transparent);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.25),
+    0 8px 18px -10px color-mix(in srgb, var(--fill) 90%, transparent);
 }
 
 .btn-stack {
@@ -794,7 +796,7 @@ svg {
   width: auto;
   min-height: 40px;
   padding: 0 16px;
-  border-radius: 12px;
+  border-radius: 999px;
   font-size: calc(15px * var(--ts, 1));
   margin-top: 10px;
 }
@@ -820,16 +822,16 @@ svg {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 4px;
-  padding: 4px;
-  border-radius: 14px;
-  background: var(--surface-2);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--fill-quiet);
 }
 
 .segment {
   min-height: 40px;
   padding: 0 6px;
-  border-radius: 10px;
+  border-radius: 999px;
   font-size: calc(15px * var(--ts, 1));
   font-weight: 600;
   color: var(--text-2);
@@ -840,7 +842,9 @@ svg {
 .segment.is-on {
   background: var(--seg-on);
   color: var(--text);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.12),
+    0 1px 1px rgba(0, 0, 0, 0.04);
 }
 
 /* ---------- Forms ---------- */
@@ -1594,7 +1598,7 @@ button.list-row + button.list-row {
 .btn-big {
   min-height: 60px;
   font-size: calc(19px * var(--ts, 1));
-  border-radius: 16px;
+  border-radius: 999px;
 }
 
 .timer-banner {
@@ -1817,7 +1821,11 @@ button.list-row + button.list-row {
 }
 
 .search-field .input {
+  min-height: 44px;
   padding-left: 42px;
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--fill-quiet);
 }
 
 .folder-icon,
@@ -3015,8 +3023,8 @@ button.hours-goal:active {
   min-width: 0;
   min-height: 76px;
   padding: 10px 8px 11px 9px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  border: 1px solid transparent;
+  border-radius: 16px;
   background: var(--surface);
   box-shadow: var(--shadow);
   color: var(--text);
@@ -3145,8 +3153,8 @@ body.has-tabbar .page.home-page {
   gap: 6px;
   min-width: 0;
   padding: 11px 14px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
+  border: 1px solid transparent;
+  border-radius: 22px;
   background:
     linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 65%),
     var(--surface);
@@ -3381,7 +3389,7 @@ button.widget-check:active {
   min-width: 0;
   min-height: 38px;
   padding: 0 10px;
-  border-radius: 12px;
+  border-radius: 999px;
   background: var(--fill);
   color: #fff;
   font-size: calc(15px * var(--ts, 1));
@@ -3682,6 +3690,251 @@ button.widget-check:active {
   .module-btn:active,
   .balance-card:active,
   .service-card:active {
+    transform: none;
+  }
+}
+
+/* ---------- Liquid Glass: the controls float over the content, as in iOS 26 ---------- */
+
+/*
+ * Glass only on what floats: the buttons at the top, the tab bar, menus, sheets and messages.
+ * The content itself stays plain (solid cards on the system background), as in Apple's apps.
+ */
+:root {
+  --glass: rgba(255, 255, 255, 0.6);
+  --glass-strong: rgba(255, 255, 255, 0.8);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 60%);
+  --glass-ring: inset 0 1px 0.5px rgba(255, 255, 255, 0.9), inset 0 0 0 0.5px rgba(0, 0, 0, 0.07);
+  --glass-shadow: 0 8px 24px -10px rgba(16, 24, 40, 0.26), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --glass-blur: blur(20px) saturate(1.9);
+  --pressed: color-mix(in srgb, var(--text) 8%, transparent);
+  /* Apple's fill for tracks and search fields. */
+  --fill-quiet: rgba(118, 118, 128, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --glass: rgba(44, 44, 48, 0.55);
+    --glass-strong: rgba(44, 44, 48, 0.8);
+    --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 60%);
+    --glass-ring: inset 0 1px 0.5px rgba(255, 255, 255, 0.16), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+    --glass-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.4);
+    --fill-quiet: rgba(118, 118, 128, 0.24);
+  }
+}
+
+/* "Reduce transparency" in the iPhone's accessibility settings, or no blur at all: solid instead. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--surface);
+    --glass-strong: var(--surface);
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass: var(--surface);
+    --glass-strong: var(--surface);
+  }
+}
+
+.topbar .back-link,
+.more-btn,
+.topbar-actions > .text-btn,
+.tabbar,
+.menu,
+.sheet,
+.toast {
+  border: 0;
+  background: var(--glass-sheen), var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-ring), var(--glass-shadow);
+}
+
+.menu,
+.sheet,
+.toast {
+  background: var(--glass-sheen), var(--glass-strong);
+}
+
+/* The top bar stays while the page scrolls; the content fades and blurs under it. */
+html {
+  scroll-padding-top: calc(env(safe-area-inset-top) + 64px);
+}
+
+.topbar {
+  position: sticky;
+  top: calc(env(safe-area-inset-top) + 8px);
+  z-index: 6;
+  gap: 10px;
+}
+
+.topbar::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(-8px - env(safe-area-inset-top));
+  left: calc(50% - 50vw);
+  width: 100vw;
+  height: calc(env(safe-area-inset-top) + 76px);
+  background: linear-gradient(
+    to bottom,
+    var(--bg),
+    color-mix(in srgb, var(--bg) 70%, transparent) 55%,
+    transparent
+  );
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent);
+  mask-image: linear-gradient(to bottom, #000 50%, transparent);
+  pointer-events: none;
+}
+
+.topbar .back-link {
+  min-width: 44px;
+  max-width: 64%;
+  height: 44px;
+  margin-left: 0;
+  padding: 0 15px 0 8px;
+  gap: 1px;
+  border-radius: 999px;
+  color: var(--text);
+}
+
+.topbar .back-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar-actions {
+  gap: 8px;
+}
+
+.topbar-actions > .text-btn,
+.topbar-actions > .text-btn:not(:last-child) {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  margin-right: 0;
+  padding: 0 17px;
+  border-radius: 999px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* "Αποθήκευση" and "Τέλος": the one tinted button, as Apple does for the main action. */
+.topbar-actions > .text-btn--strong {
+  color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fill), white 10%), var(--fill));
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.3),
+    0 6px 16px -8px color-mix(in srgb, var(--fill) 85%, transparent);
+}
+
+.more-btn {
+  width: 44px;
+  height: 44px;
+  margin-right: 0;
+  border-radius: 50%;
+  color: var(--text);
+}
+
+/* Pressed: the glass swells a little and gets brighter, instead of fading. */
+.topbar .back-link,
+.more-btn,
+.topbar-actions > .text-btn {
+  transition:
+    transform 0.22s cubic-bezier(0.3, 0.7, 0.4, 1.5),
+    background-color 0.15s ease;
+}
+
+.topbar .back-link:active,
+.more-btn:active,
+.more-btn[aria-expanded='true'],
+.topbar-actions > .text-btn:active {
+  opacity: 1;
+  transform: scale(1.06);
+  background: var(--glass-sheen), var(--glass-strong);
+}
+
+.topbar-actions > .text-btn--strong:active {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fill), white 18%), var(--fill));
+}
+
+/* The notes toolbar docks under the top bar. */
+.note-toolbar {
+  top: calc(env(safe-area-inset-top) + 58px);
+}
+
+/* Tab bar: the selected tab on a soft pill, its icon and name in colour. */
+.tab.is-on {
+  color: var(--link);
+  background: var(--pressed);
+}
+
+/* Menus open over the page without dimming it. */
+.menu-backdrop {
+  background: transparent;
+}
+
+.menu {
+  min-width: 230px;
+  border-radius: 24px;
+  box-shadow:
+    var(--glass-ring),
+    0 18px 50px -12px rgba(0, 0, 0, 0.35);
+}
+
+.menu-item {
+  min-height: 48px;
+  padding: 11px 18px;
+}
+
+.menu-item + .menu-item {
+  border-top-color: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.menu-item:active {
+  background: var(--pressed);
+}
+
+.sheet-backdrop {
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.sheet {
+  padding: 20px;
+  border-radius: 30px;
+  box-shadow:
+    var(--glass-ring),
+    0 24px 60px -16px rgba(0, 0, 0, 0.4);
+}
+
+/* Messages: a glass capsule instead of a dark box. */
+.toast {
+  border-radius: 28px;
+  color: var(--text);
+  box-shadow:
+    var(--glass-ring),
+    0 14px 36px -12px rgba(0, 0, 0, 0.32);
+}
+
+.toast .btn {
+  min-height: 40px;
+  border-radius: 999px;
+}
+
+.toast .icon-btn {
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar .back-link:active,
+  .more-btn:active,
+  .more-btn[aria-expanded='true'],
+  .topbar-actions > .text-btn:active {
     transform: none;
   }
 }

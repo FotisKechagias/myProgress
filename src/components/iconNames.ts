@@ -26,6 +26,7 @@ export type IconName =
   | 'utensils'
   | 'cart'
   | 'dots'
+  | 'ellipsis'
   | 'banknote'
   | 'bell'
   | 'folder'

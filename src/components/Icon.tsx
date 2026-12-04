@@ -135,6 +135,14 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M8 12h.01M12 12h.01M16 12h.01" />
     </>
   ),
+  // The "⋯" of the top bar: three solid dots, as on the iPhone.
+  ellipsis: (
+    <g fill="currentColor" stroke="none">
+      <circle cx="5.5" cy="12" r="1.8" />
+      <circle cx="12" cy="12" r="1.8" />
+      <circle cx="18.5" cy="12" r="1.8" />
+    </g>
+  ),
   banknote: (
     <>
       <rect x="2.5" y="6" width="19" height="12" rx="2" />

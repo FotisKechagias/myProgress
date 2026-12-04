@@ -56,7 +56,7 @@ export default function MoreMenu({ items }: { items: (MoreItem | false | null | 
         aria-expanded={!!place}
         onClick={() => (place ? close() : open())}
       >
-        <Icon name="dots" size={24} />
+        <Icon name="ellipsis" size={22} />
       </button>
       {place &&
         // On <body>, outside the sliding screen, so "fixed" means the display.
