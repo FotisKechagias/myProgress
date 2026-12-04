@@ -87,7 +87,7 @@ function RandomPlanForm({ weekStart, meals, excluded: initiallyExcluded, hasPlan
         const chosen = list.filter((m) => !excluded.has(m.id)).length
         return (
           <Fragment key={id}>
-            <h2 className="section-title">
+            <h2 className="group-title">
               {label} · {chosen}/{list.length}
             </h2>
             <section className="card list-card">

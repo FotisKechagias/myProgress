@@ -31,7 +31,7 @@ export default function Meals() {
         if (list.length === 0) return null
         return (
           <Fragment key={id}>
-            <h2 className="section-title">
+            <h2 className="group-title">
               {label} · {list.length}
             </h2>
             <section className="card list-card">

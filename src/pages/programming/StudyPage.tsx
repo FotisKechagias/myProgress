@@ -133,11 +133,12 @@ export default function StudyPage() {
         <BarChart title="Ώρες μελέτης ανά εβδομάδα" bars={weeklyBars(data.recent, todayKey)} />
       </div>
 
+      {days.length > 0 && <h2 className="section-title">Ιστορικό</h2>}
       {days.map((day) => {
         const list = data.recent.filter((s) => s.date === day)
         return (
           <Fragment key={day}>
-            <h2 className="section-title">
+            <h2 className="group-title">
               {relativeDayLabel(day)} · {formatHM(totalSeconds(list))}
             </h2>
             <section className="card list-card">

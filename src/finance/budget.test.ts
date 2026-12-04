@@ -15,7 +15,7 @@ import {
 } from './budget'
 import { budgetText, comparisonSentence } from './components'
 import { saveTransaction, summarize } from './data'
-import { formatMoneyShort, type ExpenseCategory, type Transaction } from './model'
+import { CATEGORY_ORDER, categoryInfo, formatMoneyShort, type ExpenseCategory, type Transaction } from './model'
 
 let seq = 0
 const spend = (date: string, amount: number, category: ExpenseCategory = 'coffee'): Promise<void> => {
@@ -42,7 +42,7 @@ describe('budget status', () => {
   })
 
   it('alerts only categories with a limit that are close or over, the fullest first', () => {
-    const byCategory = { fixed: 90000, entertainment: 4500, coffee: 3400, supermarket: 1000, other: 0 }
+    const byCategory = { fixed: 90000, entertainment: 4500, coffee: 3400, food: 0, supermarket: 1000, other: 0 }
     const alerts = budgetAlerts(byCategory, { coffee: 4000, entertainment: 4000, supermarket: 20000 })
     expect(alerts.map((a) => [a.category, a.level])).toEqual([
       ['entertainment', 'over'],
@@ -54,6 +54,21 @@ describe('budget status', () => {
 
   it('fixed expenses get no limit', () => {
     expect(BUDGET_CATEGORIES.map((c) => c.id)).not.toContain('fixed')
+  })
+
+  it('Φαγητό comes right after Καφές, in the form and for limits', () => {
+    expect(CATEGORY_ORDER).toEqual(['coffee', 'food', 'supermarket', 'entertainment', 'other', 'fixed'])
+    expect(BUDGET_CATEGORIES.map((c) => c.label)).toEqual(['Καφές', 'Φαγητό', 'Σούπερ μάρκετ', 'Ψυχαγωγία', 'Άλλα έξοδα'])
+    expect(categoryInfo('food')).toMatchObject({ label: 'Φαγητό', icon: 'utensils' })
+  })
+
+  it('food spending is counted on its own', async () => {
+    await spend('2026-12-02', 1250, 'food')
+    await spend('2026-12-02', 350, 'coffee')
+    const s = summarize(await db.transactions.toArray())
+    expect(s.byCategory.food).toBe(1250)
+    expect(s.byCategory.coffee).toBe(350)
+    expect(budgetAlerts(s.byCategory, { food: 1500 }).map((a) => [a.category, a.level])).toEqual([['food', 'near']])
   })
 
   it('short amounts drop ",00"', () => {

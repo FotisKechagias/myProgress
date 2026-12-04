@@ -118,7 +118,9 @@ export default function WeekPlan() {
 
       {prep.length > 0 && (
         <>
-          <h2 className="section-title">Meal prep: τι να μαγειρέψεις</h2>
+          <h2 className="section-title">
+            Meal prep <span className="section-meta">τι να μαγειρέψεις</span>
+          </h2>
           <section className="card list-card">
             {prep.map(({ meal, count }) => (
               <Link key={meal.id} to={`/diet/meals/${meal.id}`} className="list-row">
@@ -138,7 +140,10 @@ export default function WeekPlan() {
       {shopping.length > 0 && (
         <>
           <h2 className="section-title">
-            Λίστα αγορών · {shopping.filter((i) => checked.has(i.key)).length}/{shopping.length}
+            Λίστα αγορών{' '}
+            <span className="section-meta">
+              {shopping.filter((i) => checked.has(i.key)).length}/{shopping.length}
+            </span>
           </h2>
           <section className="card list-card">
             {shopping.map((item) => (

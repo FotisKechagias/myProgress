@@ -96,10 +96,10 @@ export default function Settings() {
       <TopBar back="/" backLabel="Αρχική" />
       <h1 className="large-title">Ρυθμίσεις</h1>
 
-      <h2 className="section-title">Ειδοποιήσεις</h2>
+      <h2 className="group-title">Ειδοποιήσεις</h2>
       <NotificationSettings />
 
-      <h2 className="section-title">Αντίγραφο ασφαλείας</h2>
+      <h2 className="group-title">Αντίγραφο ασφαλείας</h2>
       <section className="card">
         <p className="card-text">
           Τα δεδομένα σου υπάρχουν μόνο σε αυτή τη συσκευή. Κάνε εξαγωγή κάθε λίγες μέρες και κράτα το αρχείο στα
@@ -133,7 +133,7 @@ export default function Settings() {
         )}
       </section>
 
-      <h2 className="section-title">Αποθήκευση</h2>
+      <h2 className="group-title">Αποθήκευση</h2>
       <section className="card">
         <div className="row">
           <span className="row-label">Μόνιμη αποθήκευση</span>
@@ -163,7 +163,7 @@ export default function Settings() {
         )}
       </section>
 
-      <h2 className="section-title">Εφαρμογή</h2>
+      <h2 className="group-title">Εφαρμογή</h2>
       <section className="card">
         <div className="row">
           <span className="row-label">Έκδοση</span>

@@ -128,7 +128,7 @@ describe('summaries', () => {
       tx({ kind: 'expense', amount: 500, account: 'revolut', category: 'other' }),
     ])
     expect(s).toMatchObject({ income: 100000, expense: 3950, net: 96050 })
-    expect(s.byCategory).toEqual({ fixed: 0, entertainment: 0, coffee: 450, supermarket: 3000, other: 500 })
+    expect(s.byCategory).toEqual({ fixed: 0, entertainment: 0, coffee: 450, food: 0, supermarket: 3000, other: 500 })
     expect(summarize([tx({ kind: 'expense', amount: 700, account: 'cash', category: 'coffee' })]).net).toBe(-700)
   })
 

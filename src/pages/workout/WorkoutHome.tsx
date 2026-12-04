@@ -63,6 +63,9 @@ export default function WorkoutHome() {
         <>
           <h2 className="section-title">Στόχος για την επόμενη</h2>
           <section className="card goal-card">
+            <span className="goal-icon">
+              <Icon name="target" size={22} />
+            </span>
             <p>{goalText(last)}</p>
           </section>
         </>

@@ -80,7 +80,7 @@ export default function Water() {
 
       {today.length > 0 && (
         <>
-          <h2 className="section-title">Οι απαντήσεις σου σήμερα</h2>
+          <h2 className="section-title">Απαντήσεις σήμερα</h2>
           <section className="card list-card">
             {[...today].reverse().map((log) => (
               <div key={log.id} className="list-row">
@@ -104,7 +104,9 @@ export default function Water() {
         </>
       )}
 
-      <h2 className="section-title">Τελευταίες 7 μέρες («ναι»)</h2>
+      <h2 className="section-title">
+        Τελευταίες 7 μέρες <span className="section-meta">«ναι» ανά μέρα</span>
+      </h2>
       <section className="card week-bars">
         {days.map((d, i) => {
           const date = fromKey(d)!

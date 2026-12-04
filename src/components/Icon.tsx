@@ -73,6 +73,13 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" />
     </>
   ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1" />
+    </>
+  ),
   gauge: (
     <>
       <path d="M3.5 17a9 9 0 1 1 17 0" />
@@ -91,6 +98,12 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z" />
       <path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5c-.8.8.8 1.7 0 2.5M12 3.5c-.8.8.8 1.7 0 2.5" />
+    </>
+  ),
+  utensils: (
+    <>
+      <path d="M4 3v6a3 3 0 0 0 3 3v9M7 3v5M10 3v6a3 3 0 0 1-3 3" />
+      <path d="M19 15V3a4 4 0 0 0-4 4v6c0 1.1.9 2 2 2h2Zm0 0v6" />
     </>
   ),
   cart: (

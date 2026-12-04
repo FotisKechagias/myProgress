@@ -71,6 +71,7 @@ export default function ProgrammingHome() {
         )}
       </div>
 
+      <h2 className="section-title">Σημειώσεις</h2>
       <label className="search-field">
         <Icon name="search" size={18} />
         <input

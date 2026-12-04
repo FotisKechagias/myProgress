@@ -155,6 +155,7 @@ export function PeriodSummary({ list, linkDays = true, budgets, previous, select
         </section>
       )}
 
+      <h2 className="section-title">Κινήσεις</h2>
       {selected && onSelect && (
         <div className="filter-bar" style={tint(categoryInfo(selected).color)}>
           <span>

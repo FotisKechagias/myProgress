@@ -2,7 +2,7 @@ import type { IconName } from '../components/iconNames'
 
 export type AccountId = 'revolut' | 'piraeus' | 'cash'
 export type TxKind = 'expense' | 'income'
-export type ExpenseCategory = 'fixed' | 'entertainment' | 'coffee' | 'supermarket' | 'other'
+export type ExpenseCategory = 'fixed' | 'entertainment' | 'coffee' | 'food' | 'supermarket' | 'other'
 
 /** Amounts are stored in cents (integers) to avoid rounding errors. */
 export interface Transaction {
@@ -57,12 +57,13 @@ export const EXPENSE_CATEGORIES: CategoryInfo[] = [
   { id: 'fixed', label: 'Πάγια', icon: 'repeat', color: 'var(--cat-fixed)' },
   { id: 'entertainment', label: 'Ψυχαγωγία', icon: 'ticket', color: 'var(--cat-entertainment)' },
   { id: 'coffee', label: 'Καφές', icon: 'coffee', color: 'var(--cat-coffee)' },
+  { id: 'food', label: 'Φαγητό', icon: 'utensils', color: 'var(--cat-food)' },
   { id: 'supermarket', label: 'Σούπερ μάρκετ', icon: 'cart', color: 'var(--cat-supermarket)' },
   { id: 'other', label: 'Άλλα έξοδα', icon: 'dots', color: 'var(--cat-other)' },
 ]
 
 /** For choosing a category (new expense, limits): everyday ones first, fixed expenses last. */
-export const CATEGORY_ORDER: ExpenseCategory[] = ['coffee', 'supermarket', 'entertainment', 'other', 'fixed']
+export const CATEGORY_ORDER: ExpenseCategory[] = ['coffee', 'food', 'supermarket', 'entertainment', 'other', 'fixed']
 
 const INCOME_INFO = { label: 'Έσοδο', icon: 'banknote' as IconName, color: 'var(--pos)' }
 

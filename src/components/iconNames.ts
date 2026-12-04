@@ -23,6 +23,7 @@ export type IconName =
   | 'repeat'
   | 'ticket'
   | 'coffee'
+  | 'utensils'
   | 'cart'
   | 'dots'
   | 'banknote'
@@ -43,3 +44,4 @@ export type IconName =
   | 'home'
   | 'moon'
   | 'gauge'
+  | 'target'

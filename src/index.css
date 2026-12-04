@@ -29,6 +29,7 @@
   --wash: 16%;
   --fill: var(--primary);
   --ink: var(--link);
+  --font-text: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-rounded: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   --c-finance: #15a34a;
@@ -45,6 +46,7 @@
   --cat-fixed: #55698f;
   --cat-entertainment: #d6286f;
   --cat-coffee: #9a5b13;
+  --cat-food: #7b52d9;
   --cat-supermarket: #0c8f84;
   --cat-other: #6b7280;
 
@@ -91,6 +93,7 @@
     --cat-fixed: #9db0d6;
     --cat-entertainment: #f472b6;
     --cat-coffee: #d9a45f;
+    --cat-food: #a78bfa;
     --cat-supermarket: #2dd4bf;
     --cat-other: #a3a9b6;
   }
@@ -231,14 +234,40 @@ svg {
   margin: 0;
 }
 
+/* A section of the page: bold, like the headings in Apple's Fitness and Health apps. */
 .section-title {
+  font-family: var(--font-rounded);
+  font-size: calc(20px * var(--ts, 1));
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  margin: 30px 2px 10px;
+}
+
+.section-meta {
+  margin-left: 4px;
+  font-family: var(--font-text);
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-2);
+}
+
+/* A small label over a group of rows (meals per slot, study per day, settings groups). */
+.group-title {
   font-size: calc(14px * var(--ts, 1));
   font-weight: 600;
   color: var(--text-2);
-  margin: 26px 4px 8px;
+  margin: 24px 4px 8px;
 }
 
-.large-title + .section-title {
+.large-title + .section-title,
+.large-title + .group-title {
+  margin-top: 4px;
+}
+
+.section-title + .group-title {
   margin-top: 4px;
 }
 
@@ -752,8 +781,10 @@ svg {
 }
 
 .card-title {
-  font-size: calc(16px * var(--ts, 1));
-  font-weight: 650;
+  font-family: var(--font-rounded);
+  font-size: calc(17px * var(--ts, 1));
+  font-weight: 700;
+  letter-spacing: -0.01em;
   margin-bottom: 12px;
 }
 
@@ -1661,8 +1692,25 @@ button.list-row + button.list-row {
   margin: 0;
 }
 
+.goal-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
 .goal-card p {
   font-weight: 600;
+}
+
+.goal-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--ink);
 }
 
 .verdict-first {
@@ -2749,7 +2797,7 @@ button.hours-goal:active {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin: 26px 4px 8px;
+  margin: 30px 2px 10px;
 }
 
 .large-title + .section-head {
@@ -2841,6 +2889,24 @@ button.hours-goal:active {
   border-radius: 13px;
 }
 
+.module-btn {
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--tile, var(--accent)) 11%, transparent), transparent 62%),
+    var(--surface);
+}
+
+.module-btn:active {
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--tile, var(--accent)) 16%, transparent), transparent 62%),
+    var(--surface-2);
+}
+
+.module-title {
+  font-family: var(--font-rounded);
+  font-size: calc(18px * var(--ts, 1));
+  letter-spacing: -0.01em;
+}
+
 .module-list {
   gap: 10px;
 }
@@ -2892,7 +2958,8 @@ button.hours-goal:active {
 .timer-banner-time,
 .amount-input,
 .input-big,
-.total-value {
+.total-value,
+.note-title {
   font-family: var(--font-rounded);
 }
 

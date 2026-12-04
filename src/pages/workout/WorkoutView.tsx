@@ -89,7 +89,9 @@ export default function WorkoutView() {
         </div>
       </section>
 
-      <h2 className="section-title">Ασκήσεις{prev ? ' · σε σχέση με την προηγούμενη' : ''}</h2>
+      <h2 className="section-title">
+        Ασκήσεις {prev && <span className="section-meta">σε σχέση με την προηγούμενη</span>}
+      </h2>
       <section className="card list-card">
         {EXERCISES.map((ex) => (
           <div key={ex.id} className="list-row">

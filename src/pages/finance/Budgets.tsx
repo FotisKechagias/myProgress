@@ -71,7 +71,7 @@ function BudgetsForm({
           {BUDGET_CATEGORIES.map((c) => {
             const hint = [
               `Αυτόν τον μήνα ${formatMoneyShort(spent[c.id])}`,
-              averages ? `συνήθως ${formatMoneyShort(averages[c.id])}` : '',
+              averages?.[c.id] ? `συνήθως ${formatMoneyShort(averages[c.id])}` : '',
             ]
               .filter(Boolean)
               .join(' · ')

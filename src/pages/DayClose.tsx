@@ -53,7 +53,9 @@ export default function DayClose() {
       <p className="page-subtitle">{formatWeekdayDayMonth(fromKey(todayKey)!)}</p>
 
       <div style={accentStyle('finance')}>
-        <h2 className="section-title">Έξοδα σήμερα · {formatMoney(summarize(data.txs).expense)}</h2>
+        <h2 className="section-title">
+          Έξοδα σήμερα <span className="section-meta">{formatMoney(summarize(data.txs).expense)}</span>
+        </h2>
         <section className="card day-close-block">
           {data.alerts.length > 0 && (
             <ul className="budget-alerts">
