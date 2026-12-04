@@ -36,6 +36,7 @@ import WorkoutHome from './pages/workout/WorkoutHome'
 import WorkoutTimer from './pages/workout/WorkoutTimer'
 import WorkoutView from './pages/workout/WorkoutView'
 import BalancesPage from './pages/finance/Balances'
+import BudgetsPage from './pages/finance/Budgets'
 import FinanceOverview from './pages/finance/FinanceOverview'
 import FinancePeriod from './pages/finance/FinancePeriod'
 import FixedExpenseFormPage from './pages/finance/FixedExpenseForm'
@@ -183,6 +184,7 @@ export default function App() {
         <Route path="/finance/new" element={<TransactionFormPage />} />
         <Route path="/finance/tx/:id" element={<TransactionFormPage />} />
         <Route path="/finance/balances" element={<BalancesPage />} />
+        <Route path="/finance/budgets" element={<BudgetsPage />} />
         <Route path="/finance/fixed" element={<FixedExpenses />} />
         <Route path="/finance/fixed/new" element={<FixedExpenseFormPage />} />
         <Route path="/finance/fixed/:id" element={<FixedExpenseFormPage />} />

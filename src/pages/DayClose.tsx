@@ -5,10 +5,12 @@ import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
 import { db } from '../db'
 import { countYes, logWater, waterLogsFor } from '../diet/water'
-import { TxRow } from '../finance/components'
+import { monthAlerts } from '../finance/budget'
+import { TxRow, budgetText, tint } from '../finance/components'
 import { summarize, transactionsBetween } from '../finance/data'
-import { formatMoney } from '../finance/model'
+import { categoryInfo, formatMoney } from '../finance/model'
 import { formatWeekdayDayMonth, fromKey, toKey } from '../lib/date'
+import { daysLeftInMonth } from '../lib/goals'
 import { formatHM } from '../lib/duration'
 import { showToast } from '../lib/toast'
 import { accentStyle } from '../modules'
@@ -22,13 +24,14 @@ export default function DayClose() {
   const navigate = useNavigate()
   const todayKey = toKey(new Date())
   const data = useLiveQuery(async () => {
-    const [txs, service, water, prefs, study, workouts] = await Promise.all([
+    const [txs, service, water, prefs, study, workouts, alerts] = await Promise.all([
       transactionsBetween(todayKey, todayKey),
       db.service.get(todayKey),
       waterLogsFor(todayKey),
       getPrefs(),
       studyBetween(todayKey, todayKey),
       db.workouts.where('date').equals(todayKey).toArray(),
+      monthAlerts(fromKey(todayKey)!),
     ])
     return {
       txs,
@@ -38,6 +41,7 @@ export default function DayClose() {
       studySeconds: totalSeconds(study),
       reps: workouts.reduce((sum, w) => sum + totalReps(w.reps), 0),
       workouts: workouts.length,
+      alerts,
     }
   }, [todayKey])
   if (!data) return null
@@ -61,6 +65,30 @@ export default function DayClose() {
       <div style={accentStyle('finance')}>
         <h2 className="section-title">Έξοδα σήμερα · {formatMoney(summarize(data.txs).expense)}</h2>
         <section className="card day-close-block">
+          {data.alerts.length > 0 && (
+            <ul className="budget-alerts">
+              {data.alerts.map((a) => {
+                const c = categoryInfo(a.category)
+                const days = daysLeftInMonth(fromKey(todayKey)!)
+                return (
+                  <li key={a.category}>
+                    <Link to={`/finance?c=${a.category}`} className={`budget-alert is-${a.level}`} style={tint(c.color)}>
+                      <span className="module-icon module-icon--sm">
+                        <Icon name={c.icon} size={18} />
+                      </span>
+                      <span className="list-text">
+                        <span className="list-title">{a.level === 'over' ? `${c.label}: πέρασες το όριο` : `${c.label}: κοντά στο όριο`}</span>
+                        <span className="list-meta">
+                          {budgetText(a)}
+                          {a.level === 'near' && a.left > 0 && ` για ${days === 1 ? '1 μέρα' : `${days} μέρες`}`}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
           {data.txs.length > 0 ? (
             <ul className="tx-list">
               {data.txs.map((t) => (

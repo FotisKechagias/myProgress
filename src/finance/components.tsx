@@ -1,9 +1,20 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../components/Icon'
 import { relativeDayLabel } from '../lib/date'
+import { budgetStatus, type BudgetStatus, type Budgets, type Comparison } from './budget'
 import { groupByDay, summarize } from './data'
-import { EXPENSE_CATEGORIES, accountLabel, formatMoney, formatSigned, txInfo, type Transaction } from './model'
+import {
+  EXPENSE_CATEGORIES,
+  accountLabel,
+  categoryInfo,
+  formatMoney,
+  formatMoneyShort,
+  formatSigned,
+  txInfo,
+  type ExpenseCategory,
+  type Transaction,
+} from './model'
 
 /** Sets `--accent` so icon tiles, bars and chips take the given colour. */
 export const tint = (color: string) => ({ '--accent': color }) as CSSProperties
@@ -30,15 +41,50 @@ export function TxRow({ tx }: { tx: Transaction }) {
   )
 }
 
+/** "Μένουν 8 € από 40 €" / "5 € πάνω από το όριο των 40 €" */
+export function budgetText(s: BudgetStatus): string {
+  return s.level === 'over'
+    ? `${formatMoneyShort(s.over)} πάνω από το όριο των ${formatMoneyShort(s.limit)}`
+    : s.left === 0
+      ? `Έφτασες το όριο των ${formatMoneyShort(s.limit)}`
+      : `Μένουν ${formatMoneyShort(s.left)} από ${formatMoneyShort(s.limit)}`
+}
+
+/** "+12 € από τον Νοέμβριο" */
+function differenceText(diff: number, label: string): string {
+  return `${diff > 0 ? '+' : '−'}${formatMoneyShort(Math.abs(diff))} από ${label}`
+}
+
+/** "Μέχρι τις 4 του μήνα ξόδεψες 45 € περισσότερα από τον Νοέμβριο." */
+export function comparisonSentence(expense: number, previous: Comparison): string {
+  const diff = expense - previous.summary.expense
+  const upto = previous.uptoDay ? `Μέχρι τις ${previous.uptoDay} του μήνα ξ` : 'Ξ'
+  if (diff === 0) return `${upto}όδεψες όσα και ${previous.label}.`
+  return `${upto}όδεψες ${formatMoneyShort(Math.abs(diff))} ${diff > 0 ? 'περισσότερα' : 'λιγότερα'} από ${previous.label}.`
+}
+
 interface PeriodSummaryProps {
   list: Transaction[]
   /** Day headers link to that day's page. */
   linkDays?: boolean
+  /** Month view: monthly limits, shown as bars towards the limit. */
+  budgets?: Budgets
+  /** Month view: the previous month, for "+12 € από τον Νοέμβριο". */
+  previous?: Comparison | null
+  /** With onSelect, tapping a category shows only its expenses. */
+  selected?: ExpenseCategory | null
+  onSelect?: (category: ExpenseCategory | null) => void
 }
 
 /** Totals, spending per category and the transactions of a period (month, week or day). */
-export function PeriodSummary({ list, linkDays = true }: PeriodSummaryProps) {
+export function PeriodSummary({ list, linkDays = true, budgets, previous, selected = null, onSelect }: PeriodSummaryProps) {
   const s = summarize(list)
+  const rows = EXPENSE_CATEGORIES.map((c) => ({ c, spent: s.byCategory[c.id], limit: budgets?.[c.id] }))
+    .filter((r) => r.spent > 0 || r.limit)
+    .sort((a, b) => b.spent - a.spent)
+  // Without a limit, a bar compares the category with the biggest one, so small ones stay visible.
+  const biggest = Math.max(1, ...rows.map((r) => r.spent))
+  const shown = selected ? list.filter((t) => t.kind === 'expense' && (t.category ?? 'other') === selected) : list
 
   return (
     <>
@@ -55,42 +101,84 @@ export function PeriodSummary({ list, linkDays = true }: PeriodSummaryProps) {
           <span className="total-label">Σύνολο</span>
           <span className={`total-value ${signClass(s.net)}`}>{formatSigned(s.net)}</span>
         </div>
+        {previous && <p className="totals-compare">{comparisonSentence(s.expense, previous)}</p>}
       </section>
 
-      {s.expense > 0 && (
+      {rows.length > 0 && (
         <section className="card">
           <h2 className="card-title">Έξοδα ανά κατηγορία</h2>
           <ul className="cat-list">
-            {EXPENSE_CATEGORIES.filter((c) => s.byCategory[c.id] > 0).map((c) => (
-              <li key={c.id} className="cat-row" style={tint(c.color)}>
-                <span className="module-icon module-icon--sm">
-                  <Icon name={c.icon} size={18} />
-                </span>
-                <span className="cat-body">
-                  <span className="cat-line">
-                    <span>{c.label}</span>
-                    <span className="cat-amount">{formatMoney(s.byCategory[c.id])}</span>
+            {rows.map(({ c, spent, limit }) => {
+              const status = limit ? budgetStatus(spent, limit) : null
+              // Unchanged amounts (usually the fixed expenses) say nothing new: no line for them.
+              const diff = previous ? spent - previous.summary.byCategory[c.id] : 0
+              const body: ReactNode = (
+                <>
+                  <span className="module-icon module-icon--sm">
+                    <Icon name={c.icon} size={18} />
                   </span>
-                  <span className="cat-bar">
-                    <span style={{ width: `${(s.byCategory[c.id] / s.expense) * 100}%` }} />
+                  <span className="cat-body">
+                    <span className="cat-line">
+                      <span>{c.label}</span>
+                      <span className="cat-amount">{formatMoney(spent)}</span>
+                    </span>
+                    <span className={status ? `cat-bar is-${status.level}` : 'cat-bar'}>
+                      <span style={{ width: `${(status ? status.progress : spent / biggest) * 100}%` }} />
+                    </span>
+                    {(status || diff !== 0) && (
+                      <span className="cat-meta">
+                        {status && <span className={`budget-${status.level}`}>{budgetText(status)}</span>}
+                        {previous && diff !== 0 && <span>{differenceText(diff, previous.label)}</span>}
+                      </span>
+                    )}
                   </span>
-                </span>
-              </li>
-            ))}
+                </>
+              )
+              return (
+                <li key={c.id} style={tint(c.color)}>
+                  {onSelect ? (
+                    <button
+                      type="button"
+                      className={selected === c.id ? 'cat-row cat-row--btn is-selected' : 'cat-row cat-row--btn'}
+                      aria-pressed={selected === c.id}
+                      onClick={() => onSelect(selected === c.id ? null : c.id)}
+                    >
+                      {body}
+                    </button>
+                  ) : (
+                    <div className="cat-row">{body}</div>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </section>
       )}
 
-      {list.length === 0 ? (
+      {selected && onSelect && (
+        <div className="filter-bar" style={tint(categoryInfo(selected).color)}>
+          <span>
+            Μόνο <strong>{categoryInfo(selected).label}</strong>
+          </span>
+          <button type="button" className="filter-clear" onClick={() => onSelect(null)}>
+            Όλες
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+      )}
+
+      {shown.length === 0 ? (
         <section className="card empty">
           <span className="empty-icon">
             <Icon name="wallet" size={26} />
           </span>
           <p className="empty-title">Καμία κίνηση</p>
-          <p className="muted">Ό,τι έξοδο ή έσοδο περάσεις θα εμφανίζεται εδώ.</p>
+          <p className="muted">
+            {selected ? 'Δεν υπάρχουν έξοδα σε αυτή την κατηγορία.' : 'Ό,τι έξοδο ή έσοδο περάσεις θα εμφανίζεται εδώ.'}
+          </p>
         </section>
       ) : (
-        groupByDay(list).map((g) => (
+        groupByDay(shown).map((g) => (
           <section key={g.date} className="card tx-day">
             <header className="tx-day-head">
               {linkDays ? <Link to={`/finance/day/${g.date}`}>{relativeDayLabel(g.date)}</Link> : <span>{relativeDayLabel(g.date)}</span>}

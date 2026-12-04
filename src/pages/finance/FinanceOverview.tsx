@@ -3,9 +3,10 @@ import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
+import { getBudgets, previousMonth } from '../../finance/budget'
 import { PeriodSummary, signClass } from '../../finance/components'
 import { getBalances, transactionsBetween } from '../../finance/data'
-import { ACCOUNTS, formatMoney } from '../../finance/model'
+import { ACCOUNTS, EXPENSE_CATEGORIES, formatMoney, type ExpenseCategory } from '../../finance/model'
 import { addMonths, endOfMonth, formatMonthYear, fromMonthKey, startOfMonth, toKey, toMonthKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
 
@@ -18,9 +19,22 @@ export default function FinanceOverview() {
   const list = useLiveQuery(() => transactionsBetween(from, to), [from, to])
   const balances = useLiveQuery(getBalances, [])
   const fixedCount = useLiveQuery(() => db.fixedExpenses.count(), [])
+  const budgets = useLiveQuery(getBudgets, [])
+  const previous = useLiveQuery(() => previousMonth(month, today), [from])
   const isCurrentMonth = toMonthKey(month) === toMonthKey(today)
+  const budgetCount = Object.keys(budgets ?? {}).length
+  const selected = EXPENSE_CATEGORIES.find((c) => c.id === params.get('c'))?.id ?? null
 
   const showMonth = (delta: number) => setParams({ m: toMonthKey(addMonths(month, delta)) }, { replace: true })
+  const select = (category: ExpenseCategory | null) =>
+    setParams(
+      (p) => {
+        if (category) p.set('c', category)
+        else p.delete('c')
+        return p
+      },
+      { replace: true },
+    )
 
   return (
     <main className="page" style={accentStyle('finance')}>
@@ -80,11 +94,16 @@ export default function FinanceOverview() {
         </Link>
       </div>
 
-      <div className="link-tiles">
+      <div className="link-tiles link-tiles--3">
         <Link to="/finance/fixed" className="link-tile">
           <Icon name="repeat" size={20} />
           <span>Πάγια</span>
           {fixedCount ? <small>{fixedCount}</small> : null}
+        </Link>
+        <Link to="/finance/budgets" className="link-tile">
+          <Icon name="gauge" size={20} />
+          <span>Όρια</span>
+          {budgetCount ? <small>{budgetCount}</small> : null}
         </Link>
         <Link to="/finance/history" className="link-tile">
           <Icon name="archive" size={20} />
@@ -102,7 +121,9 @@ export default function FinanceOverview() {
         </button>
       </div>
 
-      {list && <PeriodSummary list={list} />}
+      {list && (
+        <PeriodSummary list={list} budgets={budgets} previous={previous} selected={selected} onSelect={select} />
+      )}
     </main>
   )
 }

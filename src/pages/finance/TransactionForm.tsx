@@ -7,25 +7,57 @@ import Segmented from '../../components/Segmented'
 import TopBar, { SaveButton } from '../../components/TopBar'
 import { showToast } from '../../lib/toast'
 import { db } from '../../db'
+import { budgetStatus, getBudgets } from '../../finance/budget'
 import { tint } from '../../finance/components'
-import { newId, saveTransaction } from '../../finance/data'
+import { newId, saveTransaction, summarize, transactionsBetween } from '../../finance/data'
 import { deleteWithUndo } from '../../lib/undo'
 import {
   ACCOUNTS,
-  EXPENSE_CATEGORIES,
+  CATEGORY_ORDER,
+  categoryInfo,
   centsToInput,
+  formatMoneyShort,
   parseMoney,
   type AccountId,
   type ExpenseCategory,
   type Transaction,
   type TxKind,
 } from '../../finance/model'
-import { fromKey, nowTime, toKey } from '../../lib/date'
+import { endOfMonth, fromKey, nowTime, startOfMonth, toKey } from '../../lib/date'
+import { MONTHS_ACCUSATIVE } from '../../programming/study'
 import { readValue, writeValue } from '../../lib/storage'
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
 
 const LAST_ACCOUNT_KEY = 'lastAccount'
+
+const FORM_CATEGORIES = CATEGORY_ORDER.map((id) => categoryInfo(id))
+
+/** "Καφές αυτόν τον μήνα: 35,50 € από 40 € · μένουν 4,50 €", counting the amount being typed. */
+function BudgetNote({ date, category, cents, skipId }: { date: string; category: ExpenseCategory; cents: number; skipId?: string }) {
+  const month = date.slice(0, 7)
+  const info = useLiveQuery(async () => {
+    const d = fromKey(`${month}-01`)
+    if (!d) return null
+    const [budgets, list] = await Promise.all([getBudgets(), transactionsBetween(toKey(startOfMonth(d)), toKey(endOfMonth(d)))])
+    return { budgets, byCategory: summarize(list.filter((t) => t.id !== skipId)).byCategory, month: d }
+  }, [month, skipId])
+  const limit = info?.budgets[category]
+  if (!info || !limit) return null
+  const s = budgetStatus(info.byCategory[category] + cents, limit)
+  const when = month === toKey(new Date()).slice(0, 7) ? 'αυτόν τον μήνα' : `τον ${MONTHS_ACCUSATIVE[info.month.getMonth()]}`
+  const tail =
+    s.level === 'over'
+      ? `${formatMoneyShort(s.over)} πάνω από το όριο`
+      : s.left === 0
+        ? 'έφτασες το όριο'
+        : `μένουν ${formatMoneyShort(s.left)}`
+  return (
+    <p className={`form-note budget-note budget-${s.level}`} role="status">
+      {categoryInfo(category).label} {when}: {formatMoneyShort(s.spent)} από {formatMoneyShort(limit)} · {tail}
+    </p>
+  )
+}
 
 function lastUsedAccount(): AccountId {
   const saved = readValue(LAST_ACCOUNT_KEY)
@@ -126,7 +158,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
           <div className="field">
             <span className="field-label">Κατηγορία</span>
             <div className="cat-grid">
-              {EXPENSE_CATEGORIES.map((c) => (
+              {FORM_CATEGORIES.map((c) => (
                 <button
                   key={c.id}
                   type="button"
@@ -140,6 +172,9 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
                 </button>
               ))}
             </div>
+            {category && category !== 'fixed' && (
+              <BudgetNote date={date} category={category} cents={Math.max(0, parseMoney(amount) ?? 0)} skipId={existing?.id} />
+            )}
           </div>
         )}
 

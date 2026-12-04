@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, setMeta } from '../db'
 import { logWater } from '../diet/water'
+import { setBudgets } from '../finance/budget'
 import { saveTransaction } from '../finance/data'
 import type { Transaction } from '../finance/model'
 import { notificationFor } from './notification'
@@ -63,6 +64,16 @@ describe('notificationFor', () => {
     const shown = await notificationFor(message('day-close'), now)
     expect(shown.body.replace(/\s/g, ' ')).toBe(
       'Σήμερα: έξοδα 4,50 € · έργο 1ώ 30′ · νερό 1 «ναι». Λείπει κάτι; Πάτα για να κλείσεις τη μέρα.',
+    )
+  })
+
+  it('day close: warns about a category close to its monthly limit', async () => {
+    await setBudgets({ coffee: 4000, entertainment: 4000 })
+    await saveTransaction(tx({ kind: 'expense', amount: 3500, category: 'coffee', date: '2026-12-02' }))
+    await saveTransaction(tx({ kind: 'expense', amount: 1000, category: 'entertainment', date: '2026-12-03' }))
+    const shown = await notificationFor(message('day-close'), now)
+    expect(shown.body.replace(/\s/g, ' ')).toBe(
+      'Σήμερα: έξοδα 0,00 € · έργο 0′ · νερό 0 «ναι». ⚠️ Καφές: 35 € από 40 €. Λείπει κάτι; Πάτα για να κλείσεις τη μέρα.',
     )
   })
 

@@ -1,6 +1,7 @@
 // Runs in the service worker when a push arrives. Money stays on the phone:
 // the server only says "time for the weekly summary", and the numbers are read here.
 import { countYes, waterLogsFor } from '../diet/water'
+import { alertText, monthAlerts } from '../finance/budget'
 import { summarize, transactionsBetween } from '../finance/data'
 import { formatMoney } from '../finance/model'
 import { serviceBetween } from '../jw/service'
@@ -24,17 +25,21 @@ export async function notificationFor(message: PushMessage, now = new Date()): P
   try {
     if (message.kind === 'day-close') {
       const today = toKey(now)
-      const [list, [service], logs] = await Promise.all([
+      const [list, [service], logs, alerts] = await Promise.all([
         transactionsBetween(today, today),
         serviceBetween(today, today),
         waterLogsFor(today),
+        monthAlerts(now),
       ])
       const parts = [
         `έξοδα ${formatMoney(summarize(list).expense)}`,
         `έργο ${formatHM((service?.minutes ?? 0) * 60)}`,
         `νερό ${countYes(logs)} «ναι»`,
       ]
-      return { ...shown, body: `Σήμερα: ${parts.join(' · ')}. Λείπει κάτι; Πάτα για να κλείσεις τη μέρα.` }
+      const limit = alerts.length
+        ? ` ⚠️ ${alertText(alerts[0])}${alerts.length > 1 ? ` (και ${alerts.length - 1} ακόμα)` : ''}.`
+        : ''
+      return { ...shown, body: `Σήμερα: ${parts.join(' · ')}.${limit} Λείπει κάτι; Πάτα για να κλείσεις τη μέρα.` }
     }
     if (message.kind === 'finance-evening') {
       const today = toKey(now)
