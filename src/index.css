@@ -4034,3 +4034,305 @@ a.tx-row:active::after {
   opacity: 1;
   transition: none;
 }
+
+/* ---------- More like iOS: things that slide and spring, hairlines, quiet fields ---------- */
+
+:root {
+  /* Apple's separators: a hairline, darker than the card borders were. */
+  --hairline: color-mix(in srgb, var(--text) 15%, transparent);
+  --spring: cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+
+/* 1. Tab bar: the light behind the selected tab slides to the new one. */
+.tab {
+  position: relative;
+}
+
+.tab.is-on {
+  background: transparent;
+}
+
+.tab-pill {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  width: calc((100% - 12px - 3 * 4px) / 4);
+  border-radius: 999px;
+  background: var(--pressed);
+  transform: translateX(calc(var(--tab-i) * (100% + 4px)));
+  transition: transform 0.45s var(--spring);
+  pointer-events: none;
+}
+
+/* 2. Segmented control: the white thumb slides from one option to the other. */
+.segmented.has-thumb {
+  position: relative;
+  isolation: isolate;
+}
+
+.segmented.has-thumb::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px - (var(--seg-n) - 1) * 2px) / var(--seg-n));
+  border-radius: 999px;
+  background: var(--seg-on);
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.12),
+    0 1px 1px rgba(0, 0, 0, 0.04);
+  transform: translateX(calc(var(--seg-i) * (100% + 2px)));
+  transition: transform 0.4s var(--spring);
+}
+
+.segmented.has-thumb .segment.is-on {
+  background: transparent;
+  box-shadow: none;
+}
+
+.segment {
+  transition: color 0.2s ease;
+}
+
+/* 3. Forms rise from the bottom like iPhone sheets; closing one settles the screen under it. */
+html[data-nav='MODAL'] .page {
+  animation: page-from-bottom 0.4s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+html[data-nav='DISMISS'] .page {
+  animation: page-settle 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes page-from-bottom {
+  from {
+    opacity: 0;
+    transform: translateY(90px);
+  }
+}
+
+@keyframes page-settle {
+  from {
+    opacity: 0.4;
+    transform: scale(0.95);
+  }
+}
+
+/* 4. The big title fades as it goes under the top bar (where the small one then shows). */
+@supports (animation-timeline: view()) {
+  .page > .large-title,
+  .page > .title-row,
+  .page > .day-title {
+    animation: title-under linear both;
+    animation-timeline: view(block 52px 0px);
+    animation-range: exit 0% exit 100%;
+  }
+}
+
+@keyframes title-under {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* 5. The ⋯ menu springs open from its button. */
+.menu {
+  animation: menu-pop 0.38s var(--spring);
+}
+
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+/* 6. Home numbers roll in when they change. */
+.roll {
+  display: inline-block;
+}
+
+.roll.is-rolling {
+  animation: num-roll 0.45s var(--spring);
+}
+
+@keyframes num-roll {
+  from {
+    opacity: 0;
+    transform: translateY(0.55em);
+    filter: blur(3px);
+  }
+}
+
+/* 7. Widgets and section buttons give a little when pressed, and spring back. */
+.widget,
+.module-btn,
+.book-tile {
+  transition:
+    transform 0.45s var(--spring),
+    background-color 0.15s ease;
+}
+
+a.widget:active,
+.widget:has(.widget-main:active, .widget-agenda:active),
+.module-btn:active,
+.book-tile:active {
+  transform: scale(0.965);
+  transition-duration: 0.12s;
+  transition-timing-function: ease-out;
+}
+
+/* 8. Hairline separators; between transactions they start at the text, as in iPhone lists. */
+.tx-row {
+  border-top: 0;
+}
+
+a.tx-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 42px;
+  right: -16px;
+  border-top: 0.5px solid var(--hairline);
+  pointer-events: none;
+}
+
+.day-close-block .tx-list li:first-child .tx-row::before {
+  display: none;
+}
+
+.list-row + .list-row,
+.menu-item + .menu-item {
+  border-top: 0.5px solid var(--hairline);
+}
+
+/* 9. Quiet fields: no outline, a soft ring in the section's colour when typing, the caret in that colour too. */
+.input,
+.amount-field,
+.switch-row {
+  border-color: transparent;
+}
+
+.card .input,
+.sheet .input {
+  background: var(--fill-quiet);
+}
+
+.input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--fill) 50%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--fill) 16%, transparent);
+}
+
+.page,
+.sheet {
+  accent-color: var(--fill);
+  caret-color: var(--fill);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--fill) 28%, transparent);
+}
+
+.switch {
+  background: rgba(120, 120, 128, 0.2);
+}
+
+@media (prefers-color-scheme: dark) {
+  .switch {
+    background: rgba(120, 120, 128, 0.36);
+  }
+}
+
+/* 10. Empty lists like iOS: a big quiet symbol and a bold title. */
+.empty {
+  gap: 6px;
+  padding: 34px 20px 30px;
+}
+
+.empty-icon {
+  width: auto;
+  height: auto;
+  margin-bottom: 8px;
+  background: none;
+  color: var(--text-3);
+}
+
+.empty-icon svg {
+  width: 46px;
+  height: 46px;
+  stroke-width: 1.5;
+}
+
+.empty-title {
+  font-size: calc(20px * var(--ts, 1));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Swipe a transaction to the left: "Διαγραφή" (red, as on the iPhone). */
+.swipe-row {
+  position: relative;
+  overflow: hidden;
+  margin: 0 -16px;
+  padding: 0 16px;
+}
+
+.swipe-delete {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--danger);
+  color: #fff;
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.swipe-row.is-dragging a::after {
+  opacity: 0 !important;
+}
+
+/* "Σήμερα / Χθες" under the date of a transaction. */
+.quick-dates {
+  display: flex;
+  gap: 8px;
+  margin-top: -8px;
+}
+
+.date-chip {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--fill-quiet);
+  color: var(--text-2);
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 600;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.date-chip.is-on {
+  background: color-mix(in srgb, var(--fill) 16%, transparent);
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-pill,
+  .segmented.has-thumb::before {
+    transition: none;
+  }
+}

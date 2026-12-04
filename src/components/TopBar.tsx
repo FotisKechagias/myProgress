@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react'
 import { useLocation } from 'react-router'
+import { okToLeave } from '../lib/unsaved'
 import { useGoBack } from '../lib/useGoBack'
 import { Icon } from './Icon'
 
@@ -55,7 +56,11 @@ function BackButton({ back, label }: { back: string; label: string }) {
   const goBack = useGoBack(back)
   const cancel = label === 'Άκυρο'
   return (
-    <button type="button" className={cancel ? 'back-link back-link--close' : 'back-link'} onClick={goBack}>
+    <button
+      type="button"
+      className={cancel ? 'back-link back-link--close' : 'back-link'}
+      onClick={() => okToLeave() && goBack()}
+    >
       <Icon name={cancel ? 'close' : 'chevronLeft'} size={cancel ? 20 : 24} />
       <span className="sr-only">{label}</span>
     </button>

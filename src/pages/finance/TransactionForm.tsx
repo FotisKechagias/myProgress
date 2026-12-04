@@ -23,7 +23,7 @@ import {
   type Transaction,
   type TxKind,
 } from '../../finance/model'
-import { endOfMonth, fromKey, nowTime, startOfMonth, toKey } from '../../lib/date'
+import { addDays, endOfMonth, fromKey, nowTime, startOfMonth, toKey } from '../../lib/date'
 import { MONTHS_ACCUSATIVE } from '../../programming/study'
 import { readValue, writeValue } from '../../lib/storage'
 import { useGoBack } from '../../lib/useGoBack'
@@ -56,6 +56,31 @@ function BudgetNote({ date, category, cents, skipId }: { date: string; category:
     <p className={`form-note budget-note budget-${s.level}`} role="status">
       {categoryInfo(category).label} {when}: {formatMoneyShort(s.spent)} από {formatMoneyShort(limit)} · {tail}
     </p>
+  )
+}
+
+/** "Σήμερα" and "Χθες" with one tap: most expenses are written the same day or the next. */
+function QuickDates({ date, onPick }: { date: string; onPick: (date: string) => void }) {
+  const today = new Date()
+  return (
+    <div className="quick-dates" role="group" aria-label="Γρήγορη ημερομηνία">
+      {(
+        [
+          ['Σήμερα', toKey(today)],
+          ['Χθες', toKey(addDays(today, -1))],
+        ] as const
+      ).map(([label, key]) => (
+        <button
+          key={label}
+          type="button"
+          className={date === key ? 'date-chip is-on' : 'date-chip'}
+          aria-pressed={date === key}
+          onClick={() => onPick(key)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -198,6 +223,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
             <input type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} />
           </label>
         </div>
+        <QuickDates date={date} onPick={setDate} />
 
         <label className="field">
           <span className="field-label">Σημείωση (προαιρετικά)</span>

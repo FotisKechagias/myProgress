@@ -1,6 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../components/Icon'
+import SwipeToDelete from '../components/SwipeToDelete'
+import { db } from '../db'
+import { deleteWithUndo } from '../lib/undo'
 import { relativeDayLabel } from '../lib/date'
 import { budgetStatus, type BudgetStatus, type Budgets, type Comparison } from './budget'
 import { groupByDay, summarize } from './data'
@@ -25,19 +28,21 @@ export function TxRow({ tx }: { tx: Transaction }) {
   const info = txInfo(tx)
   const meta = [tx.note ? info.label : null, tx.time, accountLabel(tx.account)].filter(Boolean).join(' · ')
   return (
-    <Link to={`/finance/tx/${tx.id}`} className="tx-row">
-      <span className="module-icon module-icon--sm" style={tint(info.color)}>
-        <Icon name={info.icon} size={18} />
-      </span>
-      <span className="tx-text">
-        <span className="tx-title">{tx.note || info.label}</span>
-        <span className="tx-meta">{meta}</span>
-      </span>
-      <span className={tx.kind === 'income' ? 'tx-amount is-pos' : 'tx-amount'}>
-        {tx.kind === 'income' ? '+' : '−'}
-        {formatMoney(tx.amount)}
-      </span>
-    </Link>
+    <SwipeToDelete onDelete={() => void deleteWithUndo(db.transactions, tx.id, 'Η κίνηση διαγράφηκε')}>
+      <Link to={`/finance/tx/${tx.id}`} className="tx-row">
+        <span className="module-icon module-icon--sm" style={tint(info.color)}>
+          <Icon name={info.icon} size={18} />
+        </span>
+        <span className="tx-text">
+          <span className="tx-title">{tx.note || info.label}</span>
+          <span className="tx-meta">{meta}</span>
+        </span>
+        <span className={tx.kind === 'income' ? 'tx-amount is-pos' : 'tx-amount'}>
+          {tx.kind === 'income' ? '+' : '−'}
+          {formatMoney(tx.amount)}
+        </span>
+      </Link>
+    </SwipeToDelete>
   )
 }
 

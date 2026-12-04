@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 interface SegmentedProps<T extends string> {
   label: string
   options: { value: T; label: string }[]
@@ -7,8 +9,11 @@ interface SegmentedProps<T extends string> {
 
 /** iOS-style segmented control: one choice out of a few. */
 export default function Segmented<T extends string>({ label, options, value, onChange }: SegmentedProps<T>) {
+  // The white thumb under the chosen option slides from one to the other (see .segmented.has-thumb).
+  const i = options.findIndex((o) => o.value === value)
+  const thumb = i >= 0 ? ({ '--seg-i': i, '--seg-n': options.length } as CSSProperties) : undefined
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
+    <div className={thumb ? 'segmented has-thumb' : 'segmented'} role="radiogroup" aria-label={label} style={thumb}>
       {options.map((o) => (
         <button
           key={o.value}

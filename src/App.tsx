@@ -48,6 +48,7 @@ import FixedExpenseFormPage from './pages/finance/FixedExpenseForm'
 import FixedExpenses from './pages/finance/FixedExpenses'
 import History from './pages/finance/History'
 import TransactionFormPage from './pages/finance/TransactionForm'
+import { watchTyping } from './lib/unsaved'
 import { syncNotifications } from './push/client'
 import { PREFS_KEY, migratePrefs } from './push/rules'
 
@@ -64,14 +65,19 @@ function ScrollMemory() {
   const location = useLocation()
   const type = useNavigationType()
   const firstScreen = useRef(true)
+  const onForm = useRef(false)
 
   // Before the new screen is painted: forward screens slide in from the right, back from the left (see index.css).
+  // Forms (✕ instead of ‹) rise from the bottom like iPhone sheets, and closing one settles the screen under it.
   useLayoutEffect(() => {
+    const form = !!document.querySelector('.back-link--close')
+    const leftForm = onForm.current
+    onForm.current = form
     if (firstScreen.current) {
       firstScreen.current = false
       return
     }
-    document.documentElement.dataset.nav = type
+    document.documentElement.dataset.nav = type === 'PUSH' && form ? 'MODAL' : type === 'POP' && leftForm ? 'DISMISS' : type
   }, [location.key, type])
 
   useEffect(() => {
@@ -120,6 +126,11 @@ const clearBadge = () => {
 }
 
 /** Sends the schedule to the notification server whenever events or notification settings change. */
+/** Forms remember that something was typed in them (see lib/unsaved.ts). */
+function useTypingWatch() {
+  useEffect(() => watchTyping(), [])
+}
+
 function useNotificationSync() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -169,6 +180,7 @@ export default function App() {
   useOnOpen(clearBadge)
   useEffect(() => void migratePrefs().catch(() => {}), [])
   useNotificationSync()
+  useTypingWatch()
   useOpenFromNotification()
 
   return (

@@ -29,6 +29,17 @@ function Head({ icon, label }: { icon: IconName; label: string }) {
   )
 }
 
+/** A number that rolls in when it changes (not when the page opens), like the iPhone's counters. */
+function Roll({ value, children }: { value: string | number; children: ReactNode }) {
+  // A new value is a new element (key), so its animation plays once; the value the page opened with does not roll.
+  const [first] = useState(value)
+  return (
+    <span key={value} className={value === first ? 'roll' : 'roll is-rolling'}>
+      {children}
+    </span>
+  )
+}
+
 /** The home page: what there is to do today, from every section, on one screen. */
 export default function TodayWidgets() {
   const todayKey = toKey(new Date())
@@ -48,7 +59,7 @@ export default function TodayWidgets() {
         icon="clock"
         label="Έργο"
         to="/jw/service?ask=1"
-        value={data.serviceMinutes ? formatHM(data.serviceMinutes * 60) : '—'}
+        value={<Roll value={data.serviceMinutes}>{data.serviceMinutes ? formatHM(data.serviceMinutes * 60) : '—'}</Roll>}
         done={data.serviceMinutes > 0}
       />
       <Tile
@@ -163,7 +174,7 @@ function Water({ data }: { data: Today }) {
       <Link to="/diet/water" state={FROM_HOME} className="widget-main">
         <Head icon="drop" label="Νερό" />
         <span className="widget-value">
-          {data.waterYes}
+          <Roll value={data.waterYes}>{data.waterYes}</Roll>
           {data.waterGoal > 0 && <small>από {data.waterGoal}</small>}
           {reached && <Icon name="check" size={18} />}
         </span>
@@ -185,7 +196,9 @@ function Money({ data, todayKey }: { data: Today; todayKey: string }) {
     <section className="widget widget--half" style={accentStyle('finance')}>
       <Link to="/finance" state={FROM_HOME} className="widget-main">
         <Head icon="wallet" label="Έξοδα σήμερα" />
-        <span className="widget-value">{formatMoney(data.spent)}</span>
+        <span className="widget-value">
+          <Roll value={data.spent}>{formatMoney(data.spent)}</Roll>
+        </span>
       </Link>
       <div className="widget-actions">
         <Link
@@ -242,7 +255,11 @@ function Tile({ module, icon, label, to, value, done, live }: TileProps) {
 
 /** All the money in whole euros ("1.235 €"), so it fits a small tile. */
 function MoneyValue({ cents }: { cents: number }) {
-  return <span className={cents < 0 ? 'widget-money is-neg' : 'widget-money'}>{formatMoneyWhole(cents)}</span>
+  return (
+    <span className={cents < 0 ? 'widget-money is-neg' : 'widget-money'}>
+      <Roll value={cents}>{formatMoneyWhole(cents)}</Roll>
+    </span>
+  )
 }
 
 const AGENDA_ROWS = 3

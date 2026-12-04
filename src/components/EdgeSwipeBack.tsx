@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { EDGE, isStandalone } from '../lib/edgeSwipe'
+import { askBeforeLeaving } from '../lib/unsaved'
 
 /** Let go further than this part of the screen, or with a flick, and the page goes back. */
 const FAR_ENOUGH = 0.33
@@ -55,7 +56,8 @@ export default function EdgeSwipeBack() {
       const last = recent[recent.length - 1]
       const dx = last.x - from.x
       const speed = (last.x - first.x) / Math.max(1, last.t - first.t)
-      const back = dx > window.innerWidth * FAR_ENOUGH || (speed > FLICK && dx > 30)
+      // Unsaved typing: ask now, while the page is still in view; "no" puts it back.
+      const back = (dx > window.innerWidth * FAR_ENOUGH || (speed > FLICK && dx > 30)) && askBeforeLeaving()
       el.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)'
       if (!back) {
         el.style.transform = ''

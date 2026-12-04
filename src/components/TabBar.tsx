@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, type CSSProperties } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Icon } from './Icon'
 import type { IconName } from './iconNames'
@@ -52,6 +52,8 @@ export default function TabBar() {
   const active = activeTab(pathname)
   return (
     <nav className="tabbar" aria-label="Κύριες οθόνες">
+      {/* The light behind the selected tab: it slides to the new one, like iOS 26's glass. */}
+      <span className="tab-pill" aria-hidden="true" style={{ '--tab-i': TABS.findIndex((t) => t.to === active) } as CSSProperties} />
       {TABS.map((t) => (
         <Link
           key={t.to}
