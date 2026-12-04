@@ -40,8 +40,8 @@ export default function FinanceOverview() {
   return (
     <main className="page" style={accentStyle('finance')}>
       <TopBar
-        back="/"
-        backLabel="Αρχική"
+        back="/apps"
+        backLabel="Εφαρμογές"
         right={
           <>
             {!isCurrentMonth && (

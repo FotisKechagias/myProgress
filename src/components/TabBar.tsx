@@ -5,6 +5,7 @@ import type { IconName } from './iconNames'
 
 const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Αρχική', icon: 'home' },
+  { to: '/apps', label: 'Εφαρμογές', icon: 'apps' },
   { to: '/calendar', label: 'Ημερολόγιο', icon: 'calendar' },
   { to: '/settings', label: 'Ρυθμίσεις', icon: 'settings' },
 ]
@@ -12,6 +13,7 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
 // Main screens only: forms, the note editor and timers keep the whole screen (and room for the keyboard).
 const SHOWN = new Set([
   '/',
+  '/apps',
   '/calendar',
   '/settings',
   '/finance',
@@ -28,7 +30,15 @@ const SHOWN = new Set([
   '/jw/starts',
   '/jw/study',
   '/jw/talks',
+  '/jw/reading',
+  '/notebook',
 ])
+
+/** Home, the calendar and settings are tabs of their own; every section belongs to "Εφαρμογές". */
+function activeTab(pathname: string) {
+  if (pathname === '/') return '/'
+  return TABS.find((t) => t.to !== '/' && pathname.startsWith(t.to))?.to ?? '/apps'
+}
 
 export default function TabBar() {
   const { pathname } = useLocation()
@@ -39,7 +49,7 @@ export default function TabBar() {
   }, [visible])
 
   if (!visible) return null
-  const active = TABS.find((t) => t.to !== '/' && pathname.startsWith(t.to))?.to ?? '/'
+  const active = activeTab(pathname)
   return (
     <nav className="tabbar" aria-label="Κύριες οθόνες">
       {TABS.map((t) => (

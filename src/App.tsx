@@ -12,6 +12,7 @@ import CalendarDay from './pages/CalendarDay'
 import CalendarMonth from './pages/CalendarMonth'
 import DayClose from './pages/DayClose'
 import SummaryPage from './pages/SummaryPage'
+import AppsPage from './pages/AppsPage'
 import Home from './pages/Home'
 import ModulePlaceholder from './pages/ModulePlaceholder'
 import Settings from './pages/Settings'
@@ -174,6 +175,7 @@ export default function App() {
       <ScrollMemory />
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/apps" element={<AppsPage />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/day-close" element={<DayClose />} />
         <Route path="/summary/:period" element={<SummaryPage />} />
@@ -231,7 +233,7 @@ export default function App() {
         <Route path="/jw/:section" element={<JwNotes />} />
         <Route path="/jw/:section/folder/:id" element={<JwFolder />} />
 
-        <Route path="/notebook" element={<AreaNotes area="notebook" back="/" backLabel="Αρχική" />} />
+        <Route path="/notebook" element={<AreaNotes area="notebook" back="/apps" backLabel="Εφαρμογές" />} />
         <Route path="/notebook/folder/:id" element={<FolderPage area="notebook" />} />
 
         {MODULES.filter((m) => !BUILT.includes(m.id)).map((m) => (

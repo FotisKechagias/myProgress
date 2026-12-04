@@ -14,28 +14,33 @@ interface Props {
   onSaved?: () => void
 }
 
+/** Saves a frequent expense again, with "Αναίρεση" in the message. */
+export async function saveFrequent(f: FrequentExpense, date: string, time = nowTime()): Promise<void> {
+  const id = newId()
+  await saveTransaction({
+    id,
+    kind: 'expense',
+    amount: f.amount,
+    category: f.category,
+    account: f.account,
+    date,
+    time,
+    note: f.note,
+    createdAt: Date.now(),
+  })
+  showToast(`${f.note ?? categoryInfo(f.category).label} ${formatMoney(f.amount)} ✓`, {
+    label: 'Αναίρεση',
+    run: () => void deleteTransaction(id),
+  })
+}
+
 /** The expenses you enter most often, saved with one tap (and undone from the message). */
 export default function FrequentExpenses({ date, time, onSaved }: Props) {
   const list = useLiveQuery(() => recentFrequentExpenses(), [])
   if (!list?.length) return null
 
   async function add(f: FrequentExpense) {
-    const id = newId()
-    await saveTransaction({
-      id,
-      kind: 'expense',
-      amount: f.amount,
-      category: f.category,
-      account: f.account,
-      date,
-      time: time ?? nowTime(),
-      note: f.note,
-      createdAt: Date.now(),
-    })
-    showToast(`${f.note ?? categoryInfo(f.category).label} ${formatMoney(f.amount)} ✓`, {
-      label: 'Αναίρεση',
-      run: () => void deleteTransaction(id),
-    })
+    await saveFrequent(f, date, time)
     onSaved?.()
   }
 

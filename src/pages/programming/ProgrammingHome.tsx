@@ -33,8 +33,8 @@ export default function ProgrammingHome() {
   return (
     <main className="page" style={accentStyle('programming')}>
       <TopBar
-        back="/"
-        backLabel="Αρχική"
+        back="/apps"
+        backLabel="Εφαρμογές"
         right={<MoreMenu items={[{ label: 'Νέος φάκελος', icon: 'folder', onClick: () => setNaming(true) }]} />}
       />
       {naming && <NewFolderSheet area={AREA} parentId={null} onClose={() => setNaming(false)} />}

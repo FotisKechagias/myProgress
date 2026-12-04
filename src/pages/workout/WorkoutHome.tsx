@@ -32,8 +32,8 @@ export default function WorkoutHome() {
   return (
     <main className="page" style={accentStyle('workout')}>
       <TopBar
-        back="/"
-        backLabel="Αρχική"
+        back="/apps"
+        backLabel="Εφαρμογές"
         right={
           <MoreMenu
             items={[!timer.state && { label: 'Καταχώρηση χωρίς χρονόμετρο', icon: 'pencil', to: '/workout/new' }]}

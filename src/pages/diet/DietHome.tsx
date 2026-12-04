@@ -25,8 +25,8 @@ export default function DietHome() {
   return (
     <main className="page" style={accentStyle('diet')}>
       <TopBar
-        back="/"
-        backLabel="Αρχική"
+        back="/apps"
+        backLabel="Εφαρμογές"
         right={
           <MoreMenu
             items={[

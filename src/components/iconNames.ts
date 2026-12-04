@@ -47,3 +47,5 @@ export type IconName =
   | 'gauge'
   | 'target'
   | 'check'
+  | 'apps'
+  | 'drop'

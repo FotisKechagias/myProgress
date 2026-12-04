@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import { useGoBack } from '../lib/useGoBack'
 import { Icon } from './Icon'
 
@@ -18,13 +19,18 @@ export function SaveButton({ form }: { form: string }) {
   )
 }
 
+/** Link state for screens opened from the home page, so their back button says "Αρχική". */
+export const FROM_HOME = { backLabel: 'Αρχική' }
+
 export default function TopBar({ back, backLabel, right }: TopBarProps) {
   const goBack = useGoBack(back)
+  // A screen opened with a back label in its link state (see FROM_HOME) goes back there.
+  const label = (useLocation().state as { backLabel?: string } | null)?.backLabel ?? backLabel
   return (
     <div className="topbar">
       <button type="button" className="back-link" onClick={goBack}>
         <Icon name="chevronLeft" size={22} />
-        <span>{backLabel}</span>
+        <span>{label}</span>
       </button>
       {right && <div className="topbar-actions">{right}</div>}
     </div>

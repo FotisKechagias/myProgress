@@ -37,7 +37,7 @@ export default function JwHome() {
 
   return (
     <main className="page" style={accentStyle('jw')}>
-      <TopBar back="/" backLabel="Αρχική" />
+      <TopBar back="/apps" backLabel="Εφαρμογές" />
       <h1 className="large-title">JW</h1>
 
       <Link to="/jw/service" className="card service-card">
