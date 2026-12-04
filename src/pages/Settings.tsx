@@ -93,7 +93,7 @@ export default function Settings() {
 
   return (
     <main className="page">
-      <TopBar back="/" backLabel="Αρχική" />
+      <TopBar />
       <h1 className="large-title">Ρυθμίσεις</h1>
 
       <h2 className="group-title">Ειδοποιήσεις</h2>

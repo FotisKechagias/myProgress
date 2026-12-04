@@ -46,8 +46,6 @@ export default function CalendarMonth() {
   return (
     <main className="page" style={accentStyle('calendar')}>
       <TopBar
-        back="/"
-        backLabel="Αρχική"
         right={
           !isCurrentMonth && (
             <button className="text-btn" onClick={() => setParams({}, { replace: true })}>

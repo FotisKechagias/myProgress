@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon'
 import type { IconName } from '../components/iconNames'
 import { FROM_HOME } from '../components/TopBar'
 import { answerWater } from '../components/WaterCard'
-import { categoryInfo, formatMoney } from '../finance/model'
+import { categoryInfo, formatMoney, formatMoneyWhole } from '../finance/model'
 import { formatChapters, formatCount, planStatus, setRead, statusText, statusTone } from '../jw/bible'
 import { toKey } from '../lib/date'
 import { formatClock, formatHM } from '../lib/duration'
@@ -240,16 +240,9 @@ function Tile({ module, icon, label, to, value, done, live }: TileProps) {
   )
 }
 
-/** "1.234,50 €" with the cents smaller, so it fits a small tile. */
+/** All the money in whole euros ("1.235 €"), so it fits a small tile. */
 function MoneyValue({ cents }: { cents: number }) {
-  const text = formatMoney(cents)
-  const comma = text.lastIndexOf(',')
-  return (
-    <span className={cents < 0 ? 'widget-money is-neg' : 'widget-money'}>
-      {text.slice(0, comma)}
-      <small>{text.slice(comma)}</small>
-    </span>
-  )
+  return <span className={cents < 0 ? 'widget-money is-neg' : 'widget-money'}>{formatMoneyWhole(cents)}</span>
 }
 
 const AGENDA_ROWS = 3

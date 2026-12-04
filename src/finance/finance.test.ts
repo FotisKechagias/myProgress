@@ -13,7 +13,18 @@ import {
   transactionsBetween,
 } from './data'
 import { addDueFixedExpenses, dueDate } from './fixed'
-import type { FixedExpense, Transaction } from './model'
+import { formatMoneyWhole, type FixedExpense, type Transaction } from './model'
+
+describe('formatMoneyWhole', () => {
+  it('rounds to whole euros, without cents', () => {
+    const plain = (cents: number) => formatMoneyWhole(cents).replace(/\s/g, ' ')
+    expect(plain(360930)).toBe('3.609 €')
+    expect(plain(174450)).toBe('1.745 €')
+    expect(plain(0)).toBe('0 €')
+    expect(plain(-40)).toBe('0 €')
+    expect(plain(-125060)).toBe('-1.251 €')
+  })
+})
 
 let seq = 0
 function tx(t: Partial<Transaction> & Pick<Transaction, 'kind' | 'amount' | 'account'>): Transaction {

@@ -5,7 +5,7 @@ import GoalCard from '../../components/GoalCard'
 import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
 import { formatDayMonthNumeric } from '../../lib/date'
-import TopBar from '../../components/TopBar'
+import TopBar, { DoneButton } from '../../components/TopBar'
 import { db } from '../../db'
 import { addDays, endOfMonth, fromKey, relativeDayLabel, startOfMonth, startOfWeek, toKey, nowTime } from '../../lib/date'
 import { formatClock, formatHM, parseClock } from '../../lib/duration'
@@ -55,9 +55,7 @@ export default function StudyPage() {
         backLabel="Προγραμματισμός"
         right={
           editing && days.length > 0 ? (
-            <button className="text-btn text-btn--strong" onClick={() => setEditing(false)}>
-              Τέλος
-            </button>
+            <DoneButton onClick={() => setEditing(false)} />
           ) : (
             <MoreMenu
               items={[days.length > 0 && { label: 'Επεξεργασία λίστας', icon: 'pencil', onClick: () => setEditing(true) }]}

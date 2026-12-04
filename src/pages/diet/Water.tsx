@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { weekdayIndex } from '../../calendar/events'
 import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
-import TopBar from '../../components/TopBar'
+import TopBar, { DoneButton } from '../../components/TopBar'
 import WaterCard, { answerWater } from '../../components/WaterCard'
 import { db } from '../../db'
 import { remindersPerDay, waterLogsFor } from '../../diet/water'
@@ -61,9 +61,7 @@ export default function Water() {
         backLabel="Διατροφή"
         right={
           editing && today.length > 0 ? (
-            <button className="text-btn text-btn--strong" onClick={() => setEditing(false)}>
-              Τέλος
-            </button>
+            <DoneButton onClick={() => setEditing(false)} />
           ) : (
             <MoreMenu
               items={[

@@ -7,7 +7,7 @@ import { MODULES, accentStyle } from '../modules'
 export default function AppsPage() {
   return (
     <main className="page">
-      <TopBar back="/" backLabel="Αρχική" />
+      <TopBar />
       <h1 className="large-title">Εφαρμογές</h1>
       <nav className="module-list" aria-label="Κατηγορίες">
         {MODULES.filter((m) => m.id !== 'calendar').map((m) => (

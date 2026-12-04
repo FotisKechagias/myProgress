@@ -83,6 +83,9 @@ export const formatMoney = (cents: number) => eur.format(cents / 100)
 
 const eurWhole = new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
 
+/** Rounded to whole euros, for small spaces: 360930 → "3.609 €". */
+export const formatMoneyWhole = (cents: number) => eurWhole.format(Math.round(cents / 100) || 0)
+
 /** For limits and differences: 4000 → "40 €", 350 → "3,50 €". */
 export const formatMoneyShort = (cents: number) => (cents % 100 === 0 ? eurWhole.format(cents / 100) : formatMoney(cents))
 
