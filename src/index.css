@@ -3997,3 +3997,40 @@ html {
   opacity: 1;
   transform: none;
 }
+
+/* ---------- Feels like an iPhone app: swipe back, rows that light up when pressed ---------- */
+
+/* The page following the finger while swiping back from the left edge. */
+.page.is-swiping {
+  background: var(--bg);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.14);
+  will-change: transform;
+}
+
+/* A pressed row turns grey across the whole card, instead of fading. */
+a.list-row,
+a.tx-row {
+  position: relative;
+}
+
+a.list-row::after,
+a.tx-row::after {
+  content: '';
+  position: absolute;
+  inset: 0 -16px;
+  background: var(--pressed);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+a.list-row:active,
+a.tx-row:active {
+  opacity: 1;
+}
+
+a.list-row:active::after,
+a.tx-row:active::after {
+  opacity: 1;
+  transition: none;
+}

@@ -4,10 +4,10 @@ import { Icon } from './Icon'
 import type { IconName } from './iconNames'
 
 const TABS: { to: string; label: string; icon: IconName }[] = [
-  { to: '/', label: 'Αρχική', icon: 'home' },
-  { to: '/apps', label: 'Εφαρμογές', icon: 'apps' },
-  { to: '/calendar', label: 'Ημερολόγιο', icon: 'calendar' },
-  { to: '/settings', label: 'Ρυθμίσεις', icon: 'settings' },
+  { to: '/', label: 'Αρχική', icon: 'homeFill' },
+  { to: '/apps', label: 'Εφαρμογές', icon: 'appsFill' },
+  { to: '/calendar', label: 'Ημερολόγιο', icon: 'calendarFill' },
+  { to: '/settings', label: 'Ρυθμίσεις', icon: 'gearFill' },
 ]
 
 // Main screens only: forms, the note editor and timers keep the whole screen (and room for the keyboard).
@@ -53,8 +53,20 @@ export default function TabBar() {
   return (
     <nav className="tabbar" aria-label="Κύριες οθόνες">
       {TABS.map((t) => (
-        <Link key={t.to} to={t.to} className={active === t.to ? 'tab is-on' : 'tab'} aria-current={active === t.to ? 'page' : undefined}>
-          <Icon name={t.icon} size={22} />
+        <Link
+          key={t.to}
+          to={t.to}
+          className={active === t.to ? 'tab is-on' : 'tab'}
+          aria-current={active === t.to ? 'page' : undefined}
+          onClick={(e) => {
+            // Already on this tab's page: back to the top, as on the iPhone.
+            if (pathname === t.to) {
+              e.preventDefault()
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }
+          }}
+        >
+          <Icon name={t.icon} size={23} />
           <span>{t.label}</span>
         </Link>
       ))}

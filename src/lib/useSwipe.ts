@@ -1,4 +1,5 @@
 import { useRef, type TouchEvent } from 'react'
+import { isEdgeSwipe } from './edgeSwipe'
 
 /** Detects a horizontal swipe. Spread the result on the element: <div {...swipe}>. */
 export function useSwipe(onSwipeLeft: () => void, onSwipeRight: () => void) {
@@ -16,6 +17,7 @@ export function useSwipe(onSwipeLeft: () => void, onSwipeRight: () => void) {
       const t = e.changedTouches[0]
       const dx = t.clientX - s.x
       const dy = t.clientY - s.y
+      if (isEdgeSwipe(s.x, dx)) return
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
         if (dx < 0) onSwipeLeft()
         else onSwipeRight()

@@ -1,6 +1,7 @@
 import { liveQuery } from 'dexie'
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router'
+import EdgeSwipeBack from './components/EdgeSwipeBack'
 import TabBar from './components/TabBar'
 import Toaster from './components/Toaster'
 import UpdatePrompt from './components/UpdatePrompt'
@@ -242,6 +243,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <TabBar />
+      <EdgeSwipeBack />
       <UpdatePrompt />
       <Toaster />
     </>

@@ -190,6 +190,31 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   home: <path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h4.5v-6h4v6h4.5V9.5" />,
+  // Solid versions for the tab bar, like SF Symbols' ".fill".
+  homeFill: (
+    <path
+      fill="currentColor"
+      stroke="none"
+      d="M11.36 3.53a1 1 0 0 1 1.28 0l8 6.67A1 1 0 0 1 21 11v8.5a1.5 1.5 0 0 1-1.5 1.5H15v-5.5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1V21H4.5A1.5 1.5 0 0 1 3 19.5V11a1 1 0 0 1 .36-.8l8-6.67Z"
+    />
+  ),
+  appsFill: (
+    <g fill="currentColor" stroke="none">
+      <rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.2" />
+      <rect x="13" y="3.5" width="7.5" height="7.5" rx="2.2" />
+      <rect x="3.5" y="13" width="7.5" height="7.5" rx="2.2" />
+      <rect x="13" y="13" width="7.5" height="7.5" rx="2.2" />
+    </g>
+  ),
+  calendarFill: (
+    <path
+      fill="currentColor"
+      stroke="none"
+      fillRule="evenodd"
+      d="M6 3.5h12a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6.5a3 3 0 0 1 3-3ZM3 8.5h18V10H3ZM6.5 12.5h2.2v2.2H6.5ZM10.9 12.5h2.2v2.2h-2.2ZM15.3 12.5h2.2v2.2h-2.2ZM6.5 16.5h2.2v2.2H6.5ZM10.9 16.5h2.2v2.2h-2.2Z"
+    />
+  ),
+  gearFill: <path fill="currentColor" stroke="none" fillRule="evenodd" d="M9.93 4.27L10.39 1.83A10.3 10.3 0 0 1 13.61 1.83L14.07 4.27A8.0 8.0 0 0 1 16.00 5.07L18.05 3.67A10.3 10.3 0 0 1 20.33 5.95L18.93 8.00A8.0 8.0 0 0 1 19.73 9.93L22.17 10.39A10.3 10.3 0 0 1 22.17 13.61L19.73 14.07A8.0 8.0 0 0 1 18.93 16.00L20.33 18.05A10.3 10.3 0 0 1 18.05 20.33L16.00 18.93A8.0 8.0 0 0 1 14.07 19.73L13.61 22.17A10.3 10.3 0 0 1 10.39 22.17L9.93 19.73A8.0 8.0 0 0 1 8.00 18.93L5.95 20.33A10.3 10.3 0 0 1 3.67 18.05L5.07 16.00A8.0 8.0 0 0 1 4.27 14.07L1.83 13.61A10.3 10.3 0 0 1 1.83 10.39L4.27 9.93A8.0 8.0 0 0 1 5.07 8.00L3.67 5.95A10.3 10.3 0 0 1 5.95 3.67L8.00 5.07A8.0 8.0 0 0 1 9.93 4.27ZM8.70 12a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0 -6.6 0Z" />,
   moon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />,
   mic: (
     <>
