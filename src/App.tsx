@@ -4,7 +4,6 @@ import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } 
 import TabBar from './components/TabBar'
 import Toaster from './components/Toaster'
 import UpdatePrompt from './components/UpdatePrompt'
-import { updateBadge } from './diet/badge'
 import { PUSH_DEVICE_KEY, db, getMeta } from './db'
 import { addDueFixedExpenses } from './finance/fixed'
 import { toKey } from './lib/date'
@@ -44,7 +43,7 @@ import FixedExpenses from './pages/finance/FixedExpenses'
 import History from './pages/finance/History'
 import TransactionFormPage from './pages/finance/TransactionForm'
 import { syncNotifications } from './push/client'
-import { PREFS_KEY } from './push/rules'
+import { PREFS_KEY, migratePrefs } from './push/rules'
 
 /** Modules that have their own screens; the rest show what is coming. */
 const BUILT: ModuleId[] = ['finance', 'calendar', 'diet', 'workout', 'programming', 'jw']
@@ -108,7 +107,11 @@ function useOnOpen(task: () => void) {
 }
 
 const addFixed = () => void addDueFixedExpenses()
-const refreshBadge = () => void updateBadge()
+/** Earlier versions put the number of unanswered water reminders on the icon; clear what is left of it. */
+const clearBadge = () => {
+  const nav = navigator as Navigator & { clearAppBadge?: () => Promise<void> }
+  void nav.clearAppBadge?.().catch(() => {})
+}
 
 /** Sends the schedule to the notification server whenever events or notification settings change. */
 function useNotificationSync() {
@@ -157,7 +160,8 @@ function useOpenFromNotification() {
 
 export default function App() {
   useOnOpen(addFixed)
-  useOnOpen(refreshBadge)
+  useOnOpen(clearBadge)
+  useEffect(() => void migratePrefs().catch(() => {}), [])
   useNotificationSync()
   useOpenFromNotification()
 

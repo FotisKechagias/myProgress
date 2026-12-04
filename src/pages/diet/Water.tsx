@@ -1,23 +1,48 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { weekdayIndex } from '../../calendar/events'
 import { Icon } from '../../components/Icon'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
-import { answerWater, updateBadge } from '../../diet/badge'
-import { deleteWithUndo } from '../../lib/undo'
-import { countYes, goalReached, remindersPerDay, remindersSoFar, waterLogsFor } from '../../diet/water'
+import { countYes, goalReached, logWater, nextReminder, remindersPerDay, waterLogsFor } from '../../diet/water'
 import { WEEKDAYS_SHORT, addDays, fromKey, toKey } from '../../lib/date'
+import { showToast } from '../../lib/toast'
+import { deleteWithUndo } from '../../lib/undo'
 import { accentStyle } from '../../modules'
 import { getPrefs } from '../../push/rules'
 
-export default function Water() {
+/**
+ * Tapping the water notification opens `?drank=1`: that tap is the «yes», with "Αναίρεση" in case it was not.
+ * Recorded once per arrival: the link is then replaced, so going back or reloading does not record it again.
+ * (Compared by location object, not key: arrivals by a plain hash change all share the key "default".)
+ */
+function useYesFromNotification(onYes: (drank: boolean | null) => void) {
   const [params] = useSearchParams()
-  const fromNotification = params.get('ask') === '1'
+  const location = useLocation()
+  const navigate = useNavigate()
+  const handled = useRef<object | null>(null)
+  const tapped = params.get('drank') === '1'
+
+  useEffect(() => {
+    if (!tapped || handled.current === location) return
+    handled.current = location
+    void navigate('/diet/water', { replace: true })
+    void logWater(true).then((id) => {
+      onYes(true)
+      showToast('💧 Γράφτηκε «ναι»', {
+        label: 'Αναίρεση',
+        run: () => void db.waterLogs.delete(id).then(() => onYes(null)),
+      })
+    })
+  }, [tapped, location, navigate, onYes])
+}
+
+export default function Water() {
   const now = new Date()
   const todayKey = toKey(now)
   const [answer, setAnswer] = useState<boolean | null>(null)
+  useYesFromNotification(setAnswer)
 
   const data = useLiveQuery(async () => {
     const weekAgo = toKey(addDays(fromKey(todayKey)!, -6))
@@ -32,16 +57,16 @@ export default function Water() {
 
   const { today, recent, water } = data
   const yes = countYes(today)
-  const perDay = remindersPerDay(water)
   const reached = goalReached(water, yes)
+  const next = nextReminder(water, today, now)
   /** What a full bar means: the goal, or else every reminder answered «yes». */
-  const target = water.goal || perDay
+  const target = water.goal || remindersPerDay(water)
   const days = Array.from({ length: 7 }, (_, i) => toKey(addDays(fromKey(todayKey)!, i - 6)))
   const yesByDay = days.map((d) => recent.filter((l) => l.date === d && l.drank).length)
   const scale = Math.max(target, ...yesByDay, 1)
 
   async function respond(drank: boolean) {
-    await answerWater(drank)
+    await logWater(drank)
     setAnswer(drank)
   }
 
@@ -50,7 +75,7 @@ export default function Water() {
       <TopBar back="/diet" backLabel="Διατροφή" />
       <h1 className="large-title">Νερό</h1>
 
-      <section className={fromNotification && answer === null ? 'card water-ask is-asking' : 'card water-ask'}>
+      <section className="card water-ask">
         <p className="water-question">
           {answer === null ? 'Ήπιες νερό;' : answer ? 'Μπράβο! 💧' : 'Πιες ένα ποτήρι τώρα.'}
         </p>
@@ -74,12 +99,10 @@ export default function Water() {
           <span className="row-label">«Όχι»</span>
           <span className="row-value">{today.length - yes}</span>
         </div>
-        {water.on && (
+        {water.on && !reached && (
           <div className="row">
-            <span className="row-label">Υπενθυμίσεις μέχρι τώρα</span>
-            <span className="row-value">
-              {remindersSoFar(water, now)} από {perDay}
-            </span>
+            <span className="row-label">Επόμενη υπενθύμιση</span>
+            <span className="row-value">{next ?? 'Καμία άλλη σήμερα'}</span>
           </div>
         )}
         {target > 0 && (
@@ -108,7 +131,7 @@ export default function Water() {
                   type="button"
                   className="icon-btn icon-btn--sm"
                   aria-label="Διαγραφή απάντησης"
-                  onClick={() => void deleteWithUndo(db.waterLogs, log.id, 'Η απάντηση διαγράφηκε', () => void updateBadge())}
+                  onClick={() => void deleteWithUndo(db.waterLogs, log.id, 'Η απάντηση διαγράφηκε')}
                 >
                   <Icon name="close" size={16} />
                 </button>
@@ -138,7 +161,7 @@ export default function Water() {
 
       <p className="form-note section-gap">
         {water.on
-          ? `Η υπενθύμιση έρχεται κάθε ${water.every}′ από ${water.from} έως ${water.to}.`
+          ? `Η υπενθύμιση έρχεται κάθε ${water.every}′ από ${water.from} έως ${water.to}. Πάτα την αφού πιεις και γράφεται «ναι».`
           : 'Η υπενθύμιση για νερό είναι κλειστή.'}{' '}
         <Link to="/settings">Αλλαγή στις Ρυθμίσεις</Link>
       </p>

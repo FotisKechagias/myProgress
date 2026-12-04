@@ -8,7 +8,7 @@ import { addMonths, toKey, toMonthKey } from '../lib/date'
 import { formatHM, formatHoursLong } from '../lib/duration'
 import { monthRange, monthText, totalsBetween, weekRange, weekText } from '../lib/summary'
 import type { PushMessage } from './protocol'
-import { getPrefs } from './rules'
+import { WATER_BODY, WATER_URL, getPrefs } from './rules'
 
 export interface ShownNotification {
   title: string
@@ -53,13 +53,11 @@ export async function notificationFor(message: PushMessage, now = new Date()): P
       const [logs, prefs] = await Promise.all([waterLogsFor(toKey(now)), getPrefs()])
       const yes = countYes(logs)
       const goal = prefs.water.goal
+      // Also set here, so notifications still scheduled with the old link record the tap too.
       return {
         ...shown,
-        body: goal
-          ? `Ήπιες νερό; Σήμερα ${yes} από ${goal} «ναι».`
-          : yes
-            ? `Ήπιες νερό; Σήμερα έχεις πει «ναι» ${plural(yes, 'φορά', 'φορές')}.`
-            : shown.body,
+        url: WATER_URL,
+        body: goal ? `Ώρα για ένα ποτήρι · σήμερα ${yes} από ${goal}. Πάτα αφού πιεις.` : WATER_BODY,
       }
     }
     if (message.kind === 'jw-ask') {

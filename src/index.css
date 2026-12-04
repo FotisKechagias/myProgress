@@ -1574,11 +1574,6 @@ button.list-row + button.list-row {
   text-align: center;
 }
 
-.water-ask.is-asking {
-  border-color: var(--water);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--water) 25%, transparent);
-}
-
 .water-question {
   font-size: calc(24px * var(--ts, 1));
   font-weight: 700;

@@ -5,8 +5,7 @@ import TopBar from '../../components/TopBar'
 import { db } from '../../db'
 import { CHEAT_LABEL, SLOTS, formatKcal } from '../../diet/model'
 import { caloriesOf } from '../../diet/plan'
-import { answerWater } from '../../diet/badge'
-import { countYes, remindersSoFar, waterLogsFor } from '../../diet/water'
+import { countYes, logWater, waterLogsFor } from '../../diet/water'
 import { startOfWeek, toKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
 import { getPrefs } from '../../push/rules'
@@ -82,13 +81,13 @@ export default function DietHome() {
       <section className="card water-card">
         <p className="water-count">
           <strong>{yes}</strong> {yes === 1 ? 'φορά' : 'φορές'} «ναι»
-          {water.on && <span className="muted"> · {remindersSoFar(water, new Date())} υπενθυμίσεις μέχρι τώρα</span>}
+          {water.goal > 0 && <span className="muted"> · στόχος {water.goal}</span>}
         </p>
         <div className="action-row">
-          <button className="btn btn-water" onClick={() => void answerWater(true)}>
+          <button className="btn btn-water" onClick={() => void logWater(true)}>
             💧 Ήπια
           </button>
-          <button className="btn" onClick={() => void answerWater(false)}>
+          <button className="btn" onClick={() => void logWater(false)}>
             Όχι ακόμα
           </button>
         </div>

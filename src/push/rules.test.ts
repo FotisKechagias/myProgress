@@ -1,12 +1,17 @@
+import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import type { CalendarEvent } from '../calendar/events'
+import { db, getMeta, setMeta } from '../db'
+import type { WaterLog } from '../diet/model'
 import {
   DEFAULT_PREFS,
+  PREFS_KEY,
   dayCloseRules,
   eventRules,
   financeRules,
   jwRules,
   mergePrefs,
+  migratePrefs,
   reminderText,
   summaryRules,
   waterRules,
@@ -71,18 +76,38 @@ describe('reminderText', () => {
   })
 })
 
+const drink = (h: number, m: number, drank = true): WaterLog => ({
+  id: `w${h}${m}`,
+  date: '2026-12-02',
+  time: `${h}:${m}`,
+  drank,
+  createdAt: new Date(2026, 11, 2, h, m).getTime(),
+})
+
 describe('waterRules', () => {
-  it('asks every 45 minutes from 08:00 to 20:00 by default, each one replacing the last', () => {
+  it('reminds every 90 minutes from 08:00 to 20:00 by default; a tap records the «yes»', () => {
     expect(waterRules(DEFAULT_PREFS)).toEqual([
-      expect.objectContaining({
+      {
         id: 'water',
         type: 'interval',
         from: '08:00',
         to: '20:00',
-        every: 45,
-        push: expect.objectContaining({ kind: 'water', url: '#/diet/water?ask=1', ttl: 45 * 60 }),
-      }),
+        every: 90,
+        push: expect.objectContaining({ kind: 'water', url: '#/diet/water?drank=1', ttl: 90 * 60 }),
+      },
     ])
+  })
+
+  it('after a «yes», skips the next reminder for half the interval', () => {
+    const at = new Date(2026, 11, 2, 10, 40)
+    // Drank at 10:20: quiet until 11:05, so the 11:00 reminder is skipped and the next is 12:30.
+    expect(waterRules(DEFAULT_PREFS, [drink(10, 20)], at)[0].pausedUntil).toBe(local(2, 11, 5))
+    // A «no» does not count, and a «yes» from long ago no longer holds anything back.
+    expect(waterRules(DEFAULT_PREFS, [drink(10, 20, false)], at)[0].pausedUntil).toBeUndefined()
+    expect(waterRules(DEFAULT_PREFS, [drink(9, 0)], at)[0].pausedUntil).toBeUndefined()
+    // Never shorter than 30 minutes.
+    const often = { ...DEFAULT_PREFS, water: { ...DEFAULT_PREFS.water, every: 30 } }
+    expect(waterRules(often, [drink(10, 20)], at)[0].pausedUntil).toBe(local(2, 10, 50))
   })
 
   it('is left out when switched off', () => {
@@ -91,13 +116,40 @@ describe('waterRules', () => {
 
   it('goes quiet until midnight once today’s goal is met', () => {
     const afternoon = new Date(2026, 11, 2, 15, 10)
-    expect(waterRules(DEFAULT_PREFS, 7, afternoon)[0].pausedUntil).toBeUndefined()
-    expect(waterRules(DEFAULT_PREFS, 8, afternoon)[0].pausedUntil).toBe(new Date(2026, 11, 3).getTime())
+    const morning = Array.from({ length: 8 }, (_, i) => drink(8, i))
+    expect(waterRules(DEFAULT_PREFS, morning.slice(0, 7), afternoon)[0].pausedUntil).toBeUndefined()
+    expect(waterRules(DEFAULT_PREFS, morning, afternoon)[0].pausedUntil).toBe(new Date(2026, 11, 3).getTime())
   })
 
   it('never pauses without a goal', () => {
     const noGoal = { ...DEFAULT_PREFS, water: { ...DEFAULT_PREFS.water, goal: 0 } }
-    expect(waterRules(noGoal, 20)[0].pausedUntil).toBeUndefined()
+    const many = Array.from({ length: 20 }, (_, i) => drink(8, i))
+    expect(waterRules(noGoal, many, new Date(2026, 11, 2, 15, 0))[0].pausedUntil).toBeUndefined()
+  })
+})
+
+describe('migratePrefs', () => {
+  it('turns a saved 45-minute water interval into 90 once, and leaves other choices alone', async () => {
+    await db.delete()
+    await db.open()
+    await setMeta(PREFS_KEY, { water: { ...DEFAULT_PREFS.water, every: 45 }, jwAsk: { on: false, time: '21:00' } })
+    await migratePrefs()
+    expect(await getMeta(PREFS_KEY)).toEqual({
+      water: { ...DEFAULT_PREFS.water, every: 90 },
+      jwAsk: { on: false, time: '21:00' },
+    })
+    // Picked 45 again afterwards: stays.
+    await setMeta(PREFS_KEY, { water: { ...DEFAULT_PREFS.water, every: 45 } })
+    await migratePrefs()
+    expect((await getMeta<{ water: { every: number } }>(PREFS_KEY))?.water.every).toBe(45)
+  })
+
+  it('leaves a chosen 60 minutes as it is', async () => {
+    await db.delete()
+    await db.open()
+    await setMeta(PREFS_KEY, { water: { ...DEFAULT_PREFS.water, every: 60 } })
+    await migratePrefs()
+    expect((await getMeta<{ water: { every: number } }>(PREFS_KEY))?.water.every).toBe(60)
   })
 })
 

@@ -15,8 +15,8 @@ import {
   weekDays,
   weekEntries,
 } from './plan'
-import { waterBadgeCount } from './badge'
-import { countYes, logWater, remindersPerDay, remindersSoFar, waterLogsFor } from './water'
+import { countYes, logWater, nextReminder, remindersPerDay, waterLogsFor, waterPausedUntil } from './water'
+import type { WaterLog } from './model'
 
 /** Repeatable "random" numbers, so a failing case can be reproduced. */
 function seeded(seed: number) {
@@ -149,31 +149,35 @@ describe('meal prep and shopping', () => {
 })
 
 describe('water reminders', () => {
-  const pref = { on: true, from: '08:00', to: '20:00', every: 45, goal: 8 }
+  const pref = { on: true, from: '08:00', to: '20:00', every: 90, goal: 8 }
   const at = (h: number, m: number) => new Date(2026, 11, 1, h, m)
+  const log = (h: number, m: number, drank = true): WaterLog => ({
+    id: `${h}:${m}`,
+    date: '2026-12-01',
+    time: `${h}:${m}`,
+    drank,
+    createdAt: at(h, m).getTime(),
+  })
 
-  it('are 17 a day from 08:00 to 20:00 every 45 minutes', () => {
-    expect(remindersPerDay(pref)).toBe(17)
+  it('are 9 a day from 08:00 to 20:00 every 90 minutes (17 every 45)', () => {
+    expect(remindersPerDay(pref)).toBe(9)
+    expect(remindersPerDay({ ...pref, every: 45 })).toBe(17)
     expect(remindersPerDay({ ...pref, on: false })).toBe(0)
   })
 
-  it('counts the ones already due', () => {
-    expect(remindersSoFar(pref, at(7, 59))).toBe(0)
-    expect(remindersSoFar(pref, at(8, 0))).toBe(1)
-    expect(remindersSoFar(pref, at(8, 44))).toBe(1)
-    expect(remindersSoFar(pref, at(8, 45))).toBe(2)
-    expect(remindersSoFar(pref, at(23, 0))).toBe(17)
+  it('the next one is the next slot, skipping one that comes too soon after a «yes»', () => {
+    expect(nextReminder(pref, [], at(7, 0))).toBe('08:00')
+    expect(nextReminder(pref, [], at(10, 40))).toBe('11:00')
+    expect(nextReminder(pref, [log(10, 20)], at(10, 40))).toBe('12:30')
+    expect(nextReminder(pref, [log(10, 0)], at(10, 40))).toBe('11:00')
+    expect(nextReminder(pref, [], at(20, 1))).toBeNull()
+    expect(nextReminder({ ...pref, on: false }, [], at(9, 0))).toBeNull()
   })
-})
 
-describe('water badge', () => {
-  it('counts unanswered reminders, and clears once the goal of 8 «yes» is met', async () => {
-    const afternoon = new Date(2026, 11, 2, 15, 0) // 10 reminders so far
-    await logWater(true, new Date(2026, 11, 2, 9, 0))
-    await logWater(false, new Date(2026, 11, 2, 10, 0))
-    expect(await waterBadgeCount(afternoon)).toBe(8)
-    for (let i = 0; i < 7; i++) await logWater(true, new Date(2026, 11, 2, 11, i))
-    expect(await waterBadgeCount(afternoon)).toBe(0)
+  it('none for the rest of the day once the goal is met', () => {
+    const eight = Array.from({ length: 8 }, (_, i) => log(8, i))
+    expect(waterPausedUntil(pref, eight, at(9, 0))).toBe(new Date(2026, 11, 2).getTime())
+    expect(nextReminder(pref, eight, at(9, 0))).toBeNull()
   })
 })
 
@@ -200,18 +204,9 @@ describe('stored plans and water', () => {
     expect(await db.meals.get('chicken')).toBeUndefined()
   })
 
-  it('the icon number counts today’s unanswered water reminders', async () => {
-    const { waterBadgeCount } = await import('./badge')
-    const tenOClock = new Date(2026, 11, 1, 10, 0) // reminders at 08:00, 08:45, 09:30
-    expect(await waterBadgeCount(tenOClock)).toBe(3)
-    await logWater(true, new Date(2026, 11, 1, 8, 1))
-    await logWater(false, new Date(2026, 11, 1, 8, 50))
-    expect(await waterBadgeCount(tenOClock)).toBe(1)
-    expect(await waterBadgeCount(new Date(2026, 11, 1, 7, 0))).toBe(0)
-  })
-
   it('keeps the water answers of each day', async () => {
-    await logWater(true, new Date(2026, 11, 1, 9, 0))
+    const id = await logWater(true, new Date(2026, 11, 1, 9, 0))
+    expect((await db.waterLogs.get(id))?.drank).toBe(true)
     await logWater(false, new Date(2026, 11, 1, 9, 45))
     await logWater(true, new Date(2026, 11, 2, 9, 0))
     const logs = await waterLogsFor('2026-12-01')

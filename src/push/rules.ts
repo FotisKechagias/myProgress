@@ -1,6 +1,7 @@
 import { occurrencesBetween, startOn, type CalendarEvent } from '../calendar/events'
-import { db, getMeta } from '../db'
-import { countYes, goalReached, waterLogsFor, type WaterPref } from '../diet/water'
+import { db, getMeta, setMeta } from '../db'
+import type { WaterLog } from '../diet/model'
+import { waterLogsFor, waterPausedUntil, type WaterPref } from '../diet/water'
 import { addDays, toKey } from '../lib/date'
 import type { Rule } from './protocol'
 
@@ -29,7 +30,7 @@ export const PREFS_KEY = 'notificationPrefs'
 export const DEFAULT_PREFS: NotificationPrefs = {
   dayClose: { on: true, time: '22:00' },
   financeEvening: { on: true, time: '22:00' },
-  water: { on: true, from: '08:00', to: '20:00', every: 45, goal: 8 },
+  water: { on: true, from: '08:00', to: '20:00', every: 90, goal: 8 },
   jwAsk: { on: true, time: '21:30' },
   weekSummary: { on: true, time: '21:00' },
   monthSummary: { on: true, time: '09:00' },
@@ -48,8 +49,25 @@ export async function getPrefs(): Promise<NotificationPrefs> {
   return mergePrefs(await getMeta<Partial<NotificationPrefs>>(PREFS_KEY))
 }
 
+const WATER_90_KEY = 'migrated:water-90'
+
+/**
+ * Water reminders every 45' were too many. Once, a saved 45' (the old default) becomes 90';
+ * any other interval the user picked stays as it is.
+ */
+export async function migratePrefs(): Promise<void> {
+  if (await getMeta(WATER_90_KEY)) return
+  const saved = await getMeta<Partial<NotificationPrefs>>(PREFS_KEY)
+  if (saved?.water?.every === 45) await setMeta(PREFS_KEY, { ...saved, water: { ...saved.water, every: 90 } })
+  await setMeta(WATER_90_KEY, true)
+}
+
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
+
+/** Tapping the water notification opens this and records a «yes». */
+export const WATER_URL = '#/diet/water?drank=1'
+export const WATER_BODY = 'Ώρα για ένα ποτήρι. Πάτα αφού πιεις.'
 /** Event reminders are sent to the server this many days ahead; the app refreshes them whenever it opens. */
 export const HORIZON_DAYS = 60
 const MAX_EVENT_RULES = 400
@@ -130,13 +148,15 @@ export function summaryRules(prefs: NotificationPrefs): Rule[] {
 }
 
 /**
- * "Did you drink water?" every few minutes during the day. Each one replaces the previous one.
- * Once today's goal of «yes» answers is met, the rest of the day stays quiet.
+ * "Time for a glass of water" every so often during the day. Each one replaces the previous one,
+ * and tapping it records a «yes».
+ * After a «yes» the next one is skipped if it is close, and once today's goal is met
+ * the rest of the day stays quiet (see waterPausedUntil).
  */
-export function waterRules(prefs: NotificationPrefs, yesToday = 0, now = new Date()): Rule[] {
+export function waterRules(prefs: NotificationPrefs, today: WaterLog[] = [], now = new Date()): Rule[] {
   const { on, from, to, every } = prefs.water
   if (!on) return []
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
+  const pausedUntil = waterPausedUntil(prefs.water, today, now)
   return [
     {
       id: 'water',
@@ -144,12 +164,12 @@ export function waterRules(prefs: NotificationPrefs, yesToday = 0, now = new Dat
       from,
       to,
       every,
-      ...(goalReached(prefs.water, yesToday) ? { pausedUntil: tomorrow } : {}),
+      ...(pausedUntil ? { pausedUntil } : {}),
       push: {
         kind: 'water',
         title: 'Νερό 💧',
-        body: 'Ήπιες νερό; Πάτα για να απαντήσεις.',
-        url: '#/diet/water?ask=1',
+        body: WATER_BODY,
+        url: WATER_URL,
         ttl: every * 60,
       },
     },
@@ -216,7 +236,7 @@ export async function buildRules(now = new Date()): Promise<Rule[]> {
   return [
     ...dayCloseRules(prefs),
     ...financeRules(prefs),
-    ...waterRules(prefs, countYes(water), now),
+    ...waterRules(prefs, water, now),
     ...jwRules(prefs),
     ...summaryRules(prefs),
     ...eventRules(events, now),

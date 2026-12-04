@@ -48,7 +48,7 @@ function PrefRow({ label, pref, onChange }: { label: string; pref: TimedPref; on
   )
 }
 
-const WATER_INTERVALS = [30, 45, 60, 90, 120]
+const WATER_INTERVALS = [30, 45, 60, 90, 120, 180]
 
 function WaterRow({ pref, onChange }: { pref: WaterPref; onChange: (pref: WaterPref) => void }) {
   const invalid = pref.to <= pref.from
@@ -112,7 +112,10 @@ function WaterRow({ pref, onChange }: { pref: WaterPref; onChange: (pref: WaterP
             </select>
           </label>
           {invalid && <p className="form-note">Το «Έως» πρέπει να είναι μετά το «Από».</p>}
-          {pref.goal > 0 && <p className="form-note">Μόλις φτάσεις τον στόχο, σταματούν για εκείνη τη μέρα.</p>}
+          <p className="form-note">
+            Πάτα την ειδοποίηση αφού πιεις και γράφεται «ναι». Αν μόλις ήπιες, η επόμενη παραλείπεται.
+            {pref.goal > 0 && ' Μόλις φτάσεις τον στόχο, σταματούν για εκείνη τη μέρα.'}
+          </p>
         </>
       )}
     </div>

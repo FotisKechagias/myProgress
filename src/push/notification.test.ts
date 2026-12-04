@@ -39,21 +39,20 @@ describe('notificationFor', () => {
     expect(shown.body.replace(/\s/g, ' ')).toBe('Σήμερα πέρασες 2 κινήσεις, έξοδα 7,90 €. Λείπει κάτι;')
   })
 
-  it('water: shows today’s yes answers against the goal', async () => {
+  it('water: shows today’s yes answers against the goal; a tap records a «yes»', async () => {
     await logWater(true, new Date(2026, 11, 6, 9, 0))
     await logWater(false, new Date(2026, 11, 6, 9, 45))
     await logWater(true, new Date(2026, 11, 6, 10, 30))
     await logWater(true, new Date(2026, 11, 5, 10, 30)) // yesterday
     const shown = await notificationFor(message('water'), now)
-    expect(shown.body).toBe('Ήπιες νερό; Σήμερα 2 από 8 «ναι».')
+    expect(shown.body).toBe('Ώρα για ένα ποτήρι · σήμερα 2 από 8. Πάτα αφού πιεις.')
+    expect(shown.url).toBe('#/diet/water?drank=1')
   })
 
-  it('water without a goal: counts the yes answers, or keeps the server’s text before the first', async () => {
+  it('water without a goal: just the reminder', async () => {
     await setMeta(PREFS_KEY, { water: { goal: 0 } })
-    expect((await notificationFor(message('water'), now)).body).toBe('Κείμενο server')
     await logWater(true, new Date(2026, 11, 6, 9, 0))
-    await logWater(true, new Date(2026, 11, 6, 10, 0))
-    expect((await notificationFor(message('water'), now)).body).toBe('Ήπιες νερό; Σήμερα έχεις πει «ναι» 2 φορές.')
+    expect((await notificationFor(message('water'), now)).body).toBe('Ώρα για ένα ποτήρι. Πάτα αφού πιεις.')
   })
 
   it('day close: today’s expenses, field service and water in one line', async () => {

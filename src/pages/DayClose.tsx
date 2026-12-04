@@ -4,8 +4,7 @@ import FrequentExpenses from '../components/FrequentExpenses'
 import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
 import { db } from '../db'
-import { answerWater } from '../diet/badge'
-import { countYes, waterLogsFor } from '../diet/water'
+import { countYes, logWater, waterLogsFor } from '../diet/water'
 import { TxRow } from '../finance/components'
 import { summarize, transactionsBetween } from '../finance/data'
 import { formatMoney } from '../finance/model'
@@ -44,7 +43,7 @@ export default function DayClose() {
   if (!data) return null
 
   async function water(drank: boolean) {
-    await answerWater(drank)
+    await logWater(drank)
     showToast(drank ? '💧 Καταγράφηκε' : 'Καταγράφηκε')
   }
 

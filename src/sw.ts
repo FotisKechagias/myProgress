@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
-import { answerWater, updateBadge } from './diet/badge'
+import { logWater } from './diet/water'
 import { syncFromWorker } from './push/sync'
 import { notificationFor } from './push/notification'
 import type { PushMessage } from './push/protocol'
@@ -49,15 +49,14 @@ self.addEventListener('push', (event) => {
         badge: 'pwa-64x64.png',
         data: { url: shown.url, kind: message.kind },
       }
-      // Where the system shows notification buttons, water can be answered without opening the app.
+      // Where the system shows notification buttons (not on iPhone), water can be answered without opening the app.
       if (message.kind === 'water') {
         options.actions = [
-          { action: 'yes', title: 'Ναι' },
-          { action: 'no', title: 'Όχι' },
+          { action: 'yes', title: 'Ήπια' },
+          { action: 'no', title: 'Όχι ακόμα' },
         ]
       }
       await self.registration.showNotification(shown.title, options)
-      if (message.kind === 'water') await updateBadge()
     })(),
   )
 })
@@ -65,9 +64,9 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   if (event.notification.data?.kind === 'water' && (event.action === 'yes' || event.action === 'no')) {
-    // Syncing right away lets the server stop the reminders as soon as today's goal is met.
+    // Syncing right away lets the server skip the next reminder, or stop for the day once the goal is met.
     event.waitUntil(
-      answerWater(event.action === 'yes')
+      logWater(event.action === 'yes')
         .then(() => syncFromWorker(self.registration))
         .catch(() => {}),
     )
