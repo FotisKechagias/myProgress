@@ -80,6 +80,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="1" />
     </>
   ),
+  notebook: (
+    <>
+      <rect x="5" y="3" width="15" height="18" rx="2.5" />
+      <path d="M9.5 8.5h6M9.5 12.5h6M9.5 16.5h3.5M3 7.5h4M3 12h4M3 16.5h4" />
+    </>
+  ),
   gauge: (
     <>
       <path d="M3.5 17a9 9 0 1 1 17 0" />

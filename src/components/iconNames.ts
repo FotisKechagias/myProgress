@@ -30,6 +30,7 @@ export type IconName =
   | 'bell'
   | 'folder'
   | 'note'
+  | 'notebook'
   | 'play'
   | 'pause'
   | 'search'

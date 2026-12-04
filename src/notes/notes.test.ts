@@ -89,3 +89,14 @@ describe('notes', () => {
     expect(searchNotes(notes, '   ')).toEqual([])
   })
 })
+
+describe('the notebook', () => {
+  it('is its own notes area, reached from the home page', async () => {
+    const { areaInfo, notePlace } = await import('./areas')
+    const { moduleById } = await import('../modules')
+    expect(areaInfo('notebook')).toMatchObject({ label: 'Σημειωματάριο', path: '/notebook', module: 'notes' })
+    expect(notePlace('notebook', null)).toBe('/notebook')
+    expect(notePlace('notebook', 'f1')).toBe('/notebook/folder/f1')
+    expect(moduleById('notes').path).toBe('/notebook')
+  })
+})

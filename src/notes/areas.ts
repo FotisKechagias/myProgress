@@ -28,6 +28,13 @@ export const AREAS: Record<NoteArea, AreaInfo> = {
     module: 'programming',
     icon: 'code',
   },
+  notebook: {
+    label: 'Σημειωματάριο',
+    path: '/notebook',
+    folderPath: (id) => `/notebook/folder/${id}`,
+    module: 'notes',
+    icon: 'notebook',
+  },
   'jw-starts': jwArea('starts', 'Ξεκινήματα', 'note'),
   'jw-study': jwArea('study', 'Προσωπική μελέτη', 'book'),
   'jw-talks': jwArea('talks', 'Δημόσιες ομιλίες', 'mic'),

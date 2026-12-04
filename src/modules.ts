@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { IconName } from './components/Icon'
 
-export type ModuleId = 'finance' | 'diet' | 'workout' | 'programming' | 'jw' | 'calendar'
+export type ModuleId = 'finance' | 'diet' | 'workout' | 'programming' | 'jw' | 'notes' | 'calendar'
 
 export interface AppModule {
   id: ModuleId
@@ -84,6 +84,15 @@ export const MODULES: AppModule[] = [
       'Εβδομαδιαία αναφορά και τις ώρες του προηγούμενου μήνα κάθε 1η',
       'Ξεκινήματα, προσωπική μελέτη και δημόσιες ομιλίες με σημειώσεις και εικόνες',
     ],
+  },
+  {
+    id: 'notes',
+    title: 'Σημειωματάριο',
+    subtitle: 'Σημειώσεις για ό,τι θέλεις',
+    path: '/notebook',
+    icon: 'notebook',
+    phase: 7,
+    planned: ['Σημειώσεις με μορφοποίηση, λίστες και εικόνες', 'Φάκελοι και αναζήτηση'],
   },
   {
     id: 'calendar',

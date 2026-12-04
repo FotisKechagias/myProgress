@@ -37,6 +37,7 @@
   --c-workout: #e0244f;
   --c-programming: #7c3aed;
   --c-jw: #0b84c6;
+  --c-notes: #c48a00;
   --c-calendar: #d48806;
 
   --pos: #13803f;
@@ -84,6 +85,7 @@
     --c-workout: #ff5c7f;
     --c-programming: #a688ff;
     --c-jw: #45b5f5;
+    --c-notes: #e9b949;
     --c-calendar: #f5b83d;
 
     --pos: #4ade80;
@@ -2963,8 +2965,8 @@ button.hours-goal:active {
   font-family: var(--font-rounded);
 }
 
-.home-greeting {
-  margin-top: 2px;
+.home-header .home-date {
+  margin: 2px 0 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

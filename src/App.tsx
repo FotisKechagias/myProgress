@@ -26,6 +26,7 @@ import Water from './pages/diet/Water'
 import WeekPlan from './pages/diet/WeekPlan'
 import JwHome from './pages/jw/JwHome'
 import JwNotes, { JwFolder } from './pages/jw/JwNotes'
+import AreaNotes from './pages/notes/AreaNotes'
 import ServicePage from './pages/jw/ServicePage'
 import FolderPage from './pages/notes/FolderPage'
 import MoveNote from './pages/notes/MoveNote'
@@ -47,7 +48,7 @@ import { syncNotifications } from './push/client'
 import { PREFS_KEY, migratePrefs } from './push/rules'
 
 /** Modules that have their own screens; the rest show what is coming. */
-const BUILT: ModuleId[] = ['finance', 'calendar', 'diet', 'workout', 'programming', 'jw']
+const BUILT: ModuleId[] = ['finance', 'calendar', 'diet', 'workout', 'programming', 'jw', 'notes']
 
 // The note editor is the biggest screen: load it only when a note is opened (it is still kept offline).
 const NotePage = lazy(() => import('./pages/notes/NotePage'))
@@ -225,6 +226,9 @@ export default function App() {
         <Route path="/jw/service" element={<ServicePage />} />
         <Route path="/jw/:section" element={<JwNotes />} />
         <Route path="/jw/:section/folder/:id" element={<JwFolder />} />
+
+        <Route path="/notebook" element={<AreaNotes area="notebook" back="/" backLabel="Αρχική" />} />
+        <Route path="/notebook/folder/:id" element={<FolderPage area="notebook" />} />
 
         {MODULES.filter((m) => !BUILT.includes(m.id)).map((m) => (
           <Route key={m.id} path={m.path} element={<ModulePlaceholder module={m} />} />

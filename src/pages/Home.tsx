@@ -3,16 +3,13 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../components/Icon'
 import { LAST_BACKUP_KEY, getMeta, hasUserData } from '../db'
-import { formatWeekdayDayMonth } from '../lib/date'
+import { formatDayMonth, formatWeekday } from '../lib/date'
 import { isStandalone, readFlag, writeFlag } from '../lib/storage'
 import { MODULES, accentStyle } from '../modules'
 
 const INSTALL_HINT_FLAG = 'installHintDismissed'
 const BACKUP_REMINDER_DAYS = 14
 const DAY_MS = 24 * 60 * 60 * 1000
-
-/** "Καλημέρα" until noon, "Καλησπέρα" after. */
-export const greeting = (hour: number) => (hour >= 4 && hour < 12 ? 'Καλημέρα' : 'Καλησπέρα')
 
 /** Shown when there is data and no backup in the last two weeks. */
 function BackupReminder() {
@@ -72,8 +69,8 @@ export default function Home() {
     <main className="page">
       <header className="home-header">
         <div>
-          <p className="home-date">{formatWeekdayDayMonth(now)}</p>
-          <h1 className="large-title home-greeting">{greeting(now.getHours())}</h1>
+          <h1 className="large-title">{formatWeekday(now)}</h1>
+          <p className="home-date">{formatDayMonth(now)}</p>
         </div>
       </header>
 
