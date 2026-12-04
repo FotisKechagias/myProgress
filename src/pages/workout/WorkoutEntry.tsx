@@ -2,13 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import TopBar, { SaveButton } from '../../components/TopBar'
-import { db } from '../../db'
 import { fromKey, toKey } from '../../lib/date'
 import { formatClock, parseClock } from '../../lib/duration'
 import { clearStopwatch, elapsedSeconds, getStopwatch, type StopwatchState } from '../../lib/stopwatch'
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
-import { saveWorkout } from '../../workout/data'
+import { allWorkouts, previousOf, saveWorkout } from '../../workout/data'
 import { EXERCISES, totalReps, type Exercise, type Reps, type WorkoutSession } from '../../workout/model'
 import { WORKOUT_TIMER } from './WorkoutHome'
 
@@ -18,18 +17,43 @@ export default function WorkoutEntryPage() {
   const [params] = useSearchParams()
   const fromTimer = params.get('from') === 'timer'
   const data = useLiveQuery(
-    async () => ({
-      existing: id ? ((await db.workouts.get(id)) ?? null) : null,
-      timer: fromTimer ? ((await getStopwatch(WORKOUT_TIMER)) ?? null) : null,
-    }),
+    async () => {
+      const [list, timer] = await Promise.all([allWorkouts(), fromTimer ? getStopwatch(WORKOUT_TIMER) : undefined])
+      const existing = id ? (list.find((w) => w.id === id) ?? null) : null
+      // The workout to compare with: the one before this (when editing), or the latest one.
+      const previous = (existing ? previousOf(list, existing) : list[0]) ?? null
+      return { existing, timer: timer ?? null, previous }
+    },
     [id, fromTimer],
   )
   if (!data) return null
   if (id && !data.existing) return <Navigate to="/workout" replace />
-  return <WorkoutEntry key={id ?? 'new'} existing={data.existing ?? undefined} timer={data.timer} />
+  return (
+    <WorkoutEntry key={id ?? 'new'} existing={data.existing ?? undefined} timer={data.timer} previous={data.previous} />
+  )
 }
 
-function WorkoutEntry({ existing, timer }: { existing?: WorkoutSession; timer: StopwatchState | null }) {
+/** "Την προηγούμενη φορά: 16", or "+2 από την προηγούμενη (16)" once a number is typed. */
+function versusPrevious(text: string, before: number): { text: string; tone: string } {
+  const n = Number(text)
+  if (text.trim() === '' || !Number.isInteger(n) || n < 0) return { text: `Την προηγούμενη φορά: ${before}`, tone: '' }
+  const diff = n - before
+  if (diff === 0) return { text: `Όσες και την προηγούμενη (${before})`, tone: '' }
+  return {
+    text: `${diff > 0 ? '+' : '−'}${Math.abs(diff)} από την προηγούμενη (${before})`,
+    tone: diff > 0 ? 'is-pos' : 'is-neg',
+  }
+}
+
+function WorkoutEntry({
+  existing,
+  timer,
+  previous,
+}: {
+  existing?: WorkoutSession
+  timer: StopwatchState | null
+  previous: WorkoutSession | null
+}) {
   const navigate = useNavigate()
   const goBack = useGoBack('/workout')
   const startedAt = existing?.startedAt ?? timer?.startedAt ?? Date.now()
@@ -109,6 +133,11 @@ function WorkoutEntry({ existing, timer }: { existing?: WorkoutSession; timer: S
                 value={reps[ex.id]}
                 onChange={(e) => setReps((r) => ({ ...r, [ex.id]: e.target.value }))}
               />
+              {previous && (
+                <span className={`field-hint ${versusPrevious(reps[ex.id], previous.reps[ex.id]).tone}`}>
+                  {versusPrevious(reps[ex.id], previous.reps[ex.id]).text}
+                </span>
+              )}
             </label>
           ))}
         </div>

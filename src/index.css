@@ -1556,35 +1556,16 @@ button.list-row + button.list-row {
   font-size: calc(15px * var(--ts, 1));
 }
 
-.water-count {
-  font-size: calc(15px * var(--ts, 1));
-}
-
-.water-count strong {
-  font-size: calc(22px * var(--ts, 1));
-}
-
-.water-card .action-row {
-  margin: 12px 0 8px;
-}
 
 .btn-water {
   background: color-mix(in srgb, var(--water) 16%, var(--surface));
   color: color-mix(in srgb, var(--water) 80%, var(--text));
 }
 
-.water-ask {
-  text-align: center;
-}
-
 .water-question {
   font-size: calc(24px * var(--ts, 1));
   font-weight: 700;
   margin: 6px 0 2px;
-}
-
-.water-ask .action-row {
-  margin-bottom: 0;
 }
 
 .water-bar > span {
@@ -2584,6 +2565,150 @@ button.hours-goal:active {
 
 .budget-alert.is-over .list-title {
   color: var(--neg);
+}
+
+/* ---------- Water card: a ring towards the day's goal ---------- */
+
+.water-card .action-row {
+  margin: 14px 0 0;
+}
+
+.water-card .text-link {
+  display: inline-block;
+  margin-top: 10px;
+}
+
+.water-card-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.water-ring {
+  flex: 0 0 auto;
+  width: 76px;
+  height: 76px;
+}
+
+.water-ring-track,
+.water-ring-fill {
+  fill: none;
+  stroke-width: 7;
+}
+
+.water-ring-track {
+  stroke: color-mix(in srgb, var(--water) 14%, var(--surface-2));
+}
+
+.water-ring-fill {
+  stroke: var(--water);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.5s ease;
+}
+
+.water-ring-count {
+  fill: var(--text);
+  font-family: var(--font-rounded);
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.water-ring-goal {
+  fill: var(--text-2);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.water-card-text {
+  min-width: 0;
+}
+
+.water-card-title {
+  font-size: calc(19px * var(--ts, 1));
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.water-card-meta {
+  margin-top: 3px;
+  font-size: calc(14px * var(--ts, 1));
+  color: var(--text-2);
+}
+
+.water-card.is-reached .water-ring-fill {
+  stroke: var(--pos);
+}
+
+.week-bar.is-today .week-bar-day {
+  color: var(--text);
+  font-weight: 650;
+}
+
+/* ---------- Week plan: today stands out, past days step back ---------- */
+
+.plan-day.is-today {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent),
+    var(--shadow);
+}
+
+.plan-day.is-today .plan-day-head {
+  color: var(--ink);
+}
+
+.plan-day.is-past {
+  opacity: 0.62;
+}
+
+/* ---------- Programming: start studying from the module page ---------- */
+
+.study-card-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.study-start {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fill), white 8%), var(--fill));
+  color: #fff;
+  box-shadow: 0 6px 14px -8px var(--fill);
+}
+
+.study-start svg {
+  margin-left: 2px;
+}
+
+.study-start:active {
+  transform: scale(0.94);
+}
+
+/* ---------- Small helpers ---------- */
+
+.field-hint {
+  font-size: calc(13px * var(--ts, 1));
+  color: var(--text-2);
+}
+
+.field-hint.is-pos {
+  color: var(--pos);
+  font-weight: 600;
+}
+
+.field-hint.is-neg {
+  color: var(--text-2);
+}
+
+.page-subtitle--gap {
+  margin-bottom: 16px;
 }
 
 /* ---------- Visual polish ---------- */

@@ -53,6 +53,9 @@ export default function ServicePage() {
     month: m,
     minutes: totalMinutes(data.all.filter((d) => d.date.startsWith(toMonthKey(m)))),
   }))
+  // Newest first: drop the months before the first record (the current month always stays).
+  const lastWithData = months.reduce((last, m, i) => (m.minutes > 0 ? i : last), 0)
+  const listed = months.slice(0, lastWithData + 1)
 
   return (
     <main className="page" style={accentStyle('jw')}>
@@ -129,18 +132,22 @@ export default function ServicePage() {
         />
       </div>
 
-      <h2 className="section-title">Ώρες ανά μήνα</h2>
-      <section className="card list-card">
-        {months.map(({ month, minutes }) => (
-          <div key={toMonthKey(month)} className="list-row">
-            <span className="list-text">
-              <span className="list-title">{formatMonthYear(month)}</span>
-              <span className="list-meta">{formatHM(minutes * 60)}</span>
-            </span>
-            <span className="list-value">{decimalHours(minutes)} ώρες</span>
-          </div>
-        ))}
-      </section>
+      {listed.length > 1 && (
+        <>
+          <h2 className="section-title">Ώρες ανά μήνα</h2>
+          <section className="card list-card">
+            {listed.map(({ month, minutes }) => (
+              <div key={toMonthKey(month)} className="list-row">
+                <span className="list-text">
+                  <span className="list-title">{formatMonthYear(month)}</span>
+                  <span className="list-meta">{formatHM(minutes * 60)}</span>
+                </span>
+                <span className="list-value">{decimalHours(minutes)} ώρες</span>
+              </div>
+            ))}
+          </section>
+        </>
+      )}
     </main>
   )
 }

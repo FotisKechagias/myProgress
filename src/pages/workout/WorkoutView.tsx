@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import TopBar from '../../components/TopBar'
-import { formatWeekdayDayMonth, fromKey } from '../../lib/date'
+import { relativeDayLabel } from '../../lib/date'
 import { formatClock } from '../../lib/duration'
 import { accentStyle } from '../../modules'
 import { db } from '../../db'
@@ -55,7 +55,8 @@ export default function WorkoutView() {
           </Link>
         }
       />
-      <h1 className="large-title">{formatWeekdayDayMonth(fromKey(w.date)!)}</h1>
+      <h1 className="large-title">Προπόνηση</h1>
+      <p className="page-subtitle page-subtitle--gap">{relativeDayLabel(w.date)}</p>
 
       <section className={`card verdict-card verdict-${c.verdict}`}>
         <p>{c.message}</p>

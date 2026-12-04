@@ -2,30 +2,23 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import TopBar from '../../components/TopBar'
+import WaterCard from '../../components/WaterCard'
 import { db } from '../../db'
 import { CHEAT_LABEL, SLOTS, formatKcal } from '../../diet/model'
 import { caloriesOf } from '../../diet/plan'
-import { countYes, logWater, waterLogsFor } from '../../diet/water'
 import { startOfWeek, toKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
-import { getPrefs } from '../../push/rules'
 
 export default function DietHome() {
   const todayKey = toKey(new Date())
   const data = useLiveQuery(async () => {
-    const [plan, meals, logs, prefs] = await Promise.all([
-      db.mealPlan.where('date').equals(todayKey).toArray(),
-      db.meals.toArray(),
-      waterLogsFor(todayKey),
-      getPrefs(),
-    ])
-    return { plan, meals: new Map(meals.map((m) => [m.id, m])), logs, water: prefs.water }
+    const [plan, meals] = await Promise.all([db.mealPlan.where('date').equals(todayKey).toArray(), db.meals.toArray()])
+    return { plan, meals: new Map(meals.map((m) => [m.id, m])) }
   }, [todayKey])
   if (!data) return null
 
-  const { plan, meals, logs, water } = data
+  const { plan, meals } = data
   const kcal = caloriesOf(plan, meals)
-  const yes = countYes(logs)
   const weekKey = toKey(startOfWeek(new Date()))
 
   return (
@@ -78,23 +71,7 @@ export default function DietHome() {
       </section>
 
       <h2 className="section-title">Νερό σήμερα</h2>
-      <section className="card water-card">
-        <p className="water-count">
-          <strong>{yes}</strong> {yes === 1 ? 'φορά' : 'φορές'} «ναι»
-          {water.goal > 0 && <span className="muted"> · στόχος {water.goal}</span>}
-        </p>
-        <div className="action-row">
-          <button className="btn btn-water" onClick={() => void logWater(true)}>
-            💧 Ήπια
-          </button>
-          <button className="btn" onClick={() => void logWater(false)}>
-            Όχι ακόμα
-          </button>
-        </div>
-        <Link to="/diet/water" className="text-link">
-          Λεπτομέρειες
-        </Link>
-      </section>
+      <WaterCard details />
 
       <div className="link-tiles section-gap">
         <Link to={`/diet/plan?w=${weekKey}`} className="link-tile">

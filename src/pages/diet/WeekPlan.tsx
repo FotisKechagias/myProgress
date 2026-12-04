@@ -11,6 +11,7 @@ import { accentStyle } from '../../modules'
 const shoppingKey = (weekKey: string) => `shopping:${weekKey}`
 
 export default function WeekPlan() {
+  const todayKey = toKey(new Date())
   const [params, setParams] = useSearchParams()
   const today = new Date()
   const weekStart = startOfWeek(fromKey(params.get('w') ?? undefined) ?? today)
@@ -84,7 +85,10 @@ export default function WeekPlan() {
         const dayEntries = entries.filter((e) => e.date === date)
         const kcal = caloriesOf(dayEntries, meals)
         return (
-          <section key={date} className="card plan-day">
+          <section
+            key={date}
+            className={date === todayKey ? 'card plan-day is-today' : date < todayKey ? 'card plan-day is-past' : 'card plan-day'}
+          >
             <header className="plan-day-head">
               <span>{relativeDayLabel(date)}</span>
               {kcal !== null && <span>{formatKcal(kcal)}</span>}

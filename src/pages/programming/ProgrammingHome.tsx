@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Icon } from '../../components/Icon'
 import TopBar from '../../components/TopBar'
 import { addDays, startOfWeek, toKey } from '../../lib/date'
 import { formatClock, formatHM } from '../../lib/duration'
+import { startStopwatch } from '../../lib/stopwatch'
 import { useStopwatch } from '../../lib/useStopwatch'
 import { accentStyle } from '../../modules'
 import { notesOf, searchNotes } from '../../notes/data'
@@ -16,6 +17,7 @@ const AREA = 'programming'
 
 export default function ProgrammingHome() {
   const timer = useStopwatch(STUDY_TIMER)
+  const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const todayKey = toKey(new Date())
   const stats = useLiveQuery(async () => {
@@ -31,24 +33,36 @@ export default function ProgrammingHome() {
       <TopBar back="/" backLabel="Αρχική" />
       <h1 className="large-title">Προγραμματισμός</h1>
 
-      <Link to="/programming/study" className={timer.state ? 'card study-card is-running' : 'card study-card'}>
-        <span className="module-icon">
-          <Icon name="clock" />
-        </span>
-        <span className="list-text">
-          <span className="list-title">
-            {timer.state ? (timer.paused ? 'Μελέτη σε παύση' : 'Μελέτη σε εξέλιξη') : 'Χρονόμετρο μελέτης'}
+      <div className={timer.state ? 'card study-card is-running' : 'card study-card'}>
+        <Link to="/programming/study" className="study-card-link">
+          <span className="module-icon">
+            <Icon name="clock" />
           </span>
-          <span className="list-meta">
-            {timer.state
-              ? formatClock(timer.seconds)
-              : stats
-                ? `Σήμερα ${formatHM(stats.today)} · Εβδομάδα ${formatHM(stats.week)}`
-                : ''}
+          <span className="list-text">
+            <span className="list-title">
+              {timer.state ? (timer.paused ? 'Μελέτη σε παύση' : 'Μελέτη σε εξέλιξη') : 'Χρονόμετρο μελέτης'}
+            </span>
+            <span className="list-meta">
+              {timer.state
+                ? formatClock(timer.seconds)
+                : stats
+                  ? `Σήμερα ${formatHM(stats.today)} · Εβδομάδα ${formatHM(stats.week)}`
+                  : ''}
+            </span>
           </span>
-        </span>
-        <Icon name="chevronRight" size={18} className="chevron" />
-      </Link>
+          <Icon name="chevronRight" size={18} className="chevron" />
+        </Link>
+        {!timer.state && !timer.loading && (
+          <button
+            type="button"
+            className="study-start"
+            aria-label="Έναρξη μελέτης"
+            onClick={() => void startStopwatch(STUDY_TIMER).then(() => navigate('/programming/study'))}
+          >
+            <Icon name="play" size={20} />
+          </button>
+        )}
+      </div>
 
       <label className="search-field">
         <Icon name="search" size={18} />

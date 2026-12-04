@@ -25,8 +25,11 @@ function barPath(x: number, y: number, w: number, h: number) {
  * One series over time, in the module's colour (--accent). Tap or hover a bar for its value;
  * the latest bar is always labelled. The lists under each chart give the same numbers as a table.
  */
-export default function BarChart({ title, bars }: { title: string; bars: BarDatum[] }) {
+export default function BarChart({ title, bars: all }: { title: string; bars: BarDatum[] }) {
   const [active, setActive] = useState<number | null>(null)
+  // Periods before the first one with data are left out (a new app would otherwise show mostly empty bars).
+  const first = all.findIndex((b) => b.value > 0)
+  const bars = first > 0 ? all.slice(first) : all
   if (bars.length < 2) return null
 
   const max = Math.max(...bars.map((b) => b.value), 1)
