@@ -3,9 +3,8 @@ import { occurrencesBetween, startOn, type Occurrence } from '../calendar/events
 import { db } from '../db'
 import { CHEAT_LABEL, SLOTS, type Meal, type MealSlot } from '../diet/model'
 import { countYes, waterLogsFor } from '../diet/water'
-import { recentFrequentExpenses, summarize, transactionsBetween, type FrequentExpense } from '../finance/data'
+import { getBalances, recentFrequentExpenses, summarize, transactionsBetween, type FrequentExpense } from '../finance/data'
 import { getPlan, readChapters, type ReadingPlan } from '../jw/bible'
-import { studyBetween, totalSeconds } from '../programming/study'
 import { getPrefs } from '../push/rules'
 import { totalReps } from '../workout/model'
 import { fromKey } from './date'
@@ -28,16 +27,18 @@ export interface Today {
   spent: number
   /** The expense entered most often lately, for a one-tap button. */
   frequent: FrequentExpense | null
+  /** All the money in every account; null until the balances are set up. */
+  balance: number | null
   serviceMinutes: number
   /** null when there was no workout today. */
   workoutReps: number | null
-  studySeconds: number
+  /** Today's events, all-day ones first, then by time. */
   events: Occurrence[]
 }
 
 export async function loadToday(todayKey: string): Promise<Today> {
   const day = fromKey(todayKey)!
-  const [plan, read, planned, logs, prefs, txs, frequent, service, workouts, study, events] = await Promise.all([
+  const [plan, read, planned, logs, prefs, txs, frequent, balances, service, workouts, events] = await Promise.all([
     getPlan(),
     readChapters(),
     db.mealPlan.where('date').equals(todayKey).toArray(),
@@ -45,9 +46,9 @@ export async function loadToday(todayKey: string): Promise<Today> {
     getPrefs(),
     transactionsBetween(todayKey, todayKey),
     recentFrequentExpenses(day, 1),
+    getBalances(),
     db.service.get(todayKey),
     db.workouts.where('date').equals(todayKey).toArray(),
-    studyBetween(todayKey, todayKey),
     db.events.toArray(),
   ])
   const found = await db.meals.bulkGet(planned.flatMap((e) => (e.mealId ? [e.mealId] : [])))
@@ -67,9 +68,9 @@ export async function loadToday(todayKey: string): Promise<Today> {
     waterGoal: prefs.water.goal,
     spent: summarize(txs).expense,
     frequent: frequent[0] ?? null,
+    balance: balances.isSetUp ? balances.total : null,
     serviceMinutes: service?.minutes ?? 0,
     workoutReps: workouts.length ? workouts.reduce((sum, w) => sum + totalReps(w.reps), 0) : null,
-    studySeconds: totalSeconds(study),
     events: occurrencesBetween(events, day, day),
   }
 }
@@ -80,3 +81,25 @@ export const mealNow = (hour: number): MealSlot => (hour < 11 ? 'breakfast' : ho
 /** Today's events that are still ahead (or started less than an hour ago); all-day ones stay all day. */
 export const eventsLeft = (list: Occurrence[], now: Date) =>
   list.filter((o) => o.event.allDay || startOn(o.event, o.date).getTime() > now.getTime() - 60 * 60_000)
+
+export interface AgendaRow extends Occurrence {
+  /** Started more than an hour ago. */
+  past: boolean
+  /** The first timed one still ahead. */
+  next: boolean
+}
+
+/**
+ * Today's events for the home page, at most `max` of them. When some must be left out,
+ * the ones already over go first. `more` = how many are not shown.
+ */
+export function agenda(list: Occurrence[], now: Date, max: number): { rows: AgendaRow[]; more: number } {
+  const left = new Set(eventsLeft(list, now))
+  const pool = list.length > max ? list.filter((o) => left.has(o)) : list
+  const shown = pool.slice(0, max)
+  const next = shown.find((o) => left.has(o) && !o.event.allDay)
+  return {
+    rows: shown.map((o) => ({ ...o, past: !left.has(o), next: o === next })),
+    more: list.length - shown.length,
+  }
+}

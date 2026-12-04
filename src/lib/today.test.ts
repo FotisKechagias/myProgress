@@ -5,7 +5,7 @@ import { db } from '../db'
 import { logWater } from '../diet/water'
 import { savePlan, setRead } from '../jw/bible'
 import { setServiceMinutes } from '../jw/service'
-import { eventsLeft, loadToday, mealNow } from './today'
+import { agenda, eventsLeft, loadToday, mealNow } from './today'
 
 beforeEach(async () => {
   await db.delete()
@@ -35,7 +35,7 @@ describe('the home page widgets', () => {
     expect(t.frequent).toBeNull()
     expect(t.serviceMinutes).toBe(0)
     expect(t.workoutReps).toBeNull()
-    expect(t.studySeconds).toBe(0)
+    expect(t.balance).toBeNull()
     expect(t.events).toEqual([])
   })
 
@@ -57,7 +57,11 @@ describe('the home page widgets', () => {
     ])
     await setServiceMinutes(DAY, 45)
     await db.workouts.put({ id: 'w', date: DAY, startedAt: 1, duration: 600, reps: { pullups: 10, pushups: 20, dips: 0, abs: 5 }, createdAt: 1 })
-    await db.studySessions.put({ id: 's', date: DAY, startedAt: 1, duration: 3600, note: '', createdAt: 1 })
+    await db.accounts.bulkPut([
+      { id: 'revolut', openingBalance: 100000 },
+      { id: 'piraeus', openingBalance: 50000 },
+      { id: 'cash', openingBalance: 2000 },
+    ])
     await savePlan({ start: DAY, days: 365, fromBook: 0 })
     await setRead([0], true, DAY)
     await db.events.put(event('Συνάθροιση', { time: '19:30' }))
@@ -73,7 +77,8 @@ describe('the home page widgets', () => {
     expect(t.frequent).toMatchObject({ category: 'coffee', amount: 250, note: 'Freddo', count: 3 })
     expect(t.serviceMinutes).toBe(45)
     expect(t.workoutReps).toBe(35)
-    expect(t.studySeconds).toBe(3600)
+    // Opening balances, minus the coffees (cash), plus the income (Revolut)
+    expect(t.balance).toBe(100000 + 50000 + 2000 - 3 * 250 + 10000)
     expect(t.plan?.days).toBe(365)
     expect(t.read.has(0)).toBe(true)
     expect(t.events.map((o) => o.event.title)).toEqual(['Συνάθροιση'])
@@ -102,5 +107,26 @@ describe('what is current', () => {
     expect(at(13)).toEqual(['Όλη μέρα', 'Μεσημέρι', 'Βράδυ'])
     expect(at(13, 31)).toEqual(['Όλη μέρα', 'Βράδυ'])
     expect(at(23)).toEqual(['Όλη μέρα'])
+  })
+
+  it('the agenda: at most three, dropping the ones already over first', () => {
+    const list = ['08:00', '09:00', '12:00', '18:00', '20:00'].map((time) => ({ event: event(time, { time }), date: DAY }))
+    const titles = (r: ReturnType<typeof agenda>) => r.rows.map((o) => `${o.event.title}${o.past ? ' past' : ''}${o.next ? ' next' : ''}`)
+
+    let a = agenda(list.slice(0, 3), new Date(2026, 11, 4, 11), 3)
+    expect(titles(a)).toEqual(['08:00 past', '09:00 past', '12:00 next'])
+    expect(a.more).toBe(0)
+
+    a = agenda(list, new Date(2026, 11, 4, 11), 3)
+    expect(titles(a)).toEqual(['12:00 next', '18:00', '20:00'])
+    expect(a.more).toBe(2)
+
+    a = agenda(list, new Date(2026, 11, 4, 7), 3)
+    expect(titles(a)).toEqual(['08:00 next', '09:00', '12:00'])
+    expect(a.more).toBe(2)
+
+    a = agenda(list.slice(0, 2), new Date(2026, 11, 4, 23), 3)
+    expect(titles(a)).toEqual(['08:00 past', '09:00 past'])
+    expect(agenda([], new Date(), 3)).toEqual({ rows: [], more: 0 })
   })
 })

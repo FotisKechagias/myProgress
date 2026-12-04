@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { saveFrequent } from '../components/FrequentExpenses'
 import { Icon } from '../components/Icon'
@@ -11,10 +11,9 @@ import { formatChapters, formatCount, planStatus, setRead, statusText, statusTon
 import { toKey } from '../lib/date'
 import { formatClock, formatHM } from '../lib/duration'
 import { showToast } from '../lib/toast'
-import { eventsLeft, loadToday, mealNow, type Today } from '../lib/today'
+import { agenda, loadToday, mealNow, type Today } from '../lib/today'
 import { useStopwatch } from '../lib/useStopwatch'
 import { accentStyle, type ModuleId } from '../modules'
-import { STUDY_TIMER } from './programming/ProgrammingHome'
 import { WORKOUT_TIMER } from './workout/WorkoutHome'
 
 const WATER_STYLE = { '--accent': 'var(--water)' } as CSSProperties
@@ -35,8 +34,7 @@ export default function TodayWidgets() {
   const todayKey = toKey(new Date())
   const data = useLiveQuery(() => loadToday(todayKey), [todayKey])
   const workout = useStopwatch(WORKOUT_TIMER)
-  const study = useStopwatch(STUDY_TIMER)
-  if (!data || workout.loading || study.loading) return <div className="today-grid" />
+  if (!data || workout.loading) return <div className="today-grid" />
   const now = new Date()
 
   return (
@@ -74,15 +72,13 @@ export default function TodayWidgets() {
         live={!!workout.state}
       />
       <Tile
-        module="programming"
-        icon="code"
-        label="Μελέτη"
-        to="/programming/study"
-        value={study.state ? formatClock(study.seconds) : data.studySeconds ? formatHM(data.studySeconds) : '—'}
-        done={data.studySeconds > 0}
-        live={!!study.state}
+        module="finance"
+        icon="wallet"
+        label="Χρήματα"
+        to={data.balance === null ? '/finance/balances' : '/finance'}
+        value={data.balance === null ? '—' : <MoneyValue cents={data.balance} />}
       />
-      <Events data={data} now={now} todayKey={todayKey} />
+      <Agenda data={data} now={now} todayKey={todayKey} />
     </div>
   )
 }
@@ -120,8 +116,10 @@ function Reading({ data, todayKey }: { data: Today; todayKey: string }) {
     <section className="widget widget--row" style={style}>
       <Link to="/jw/reading" state={FROM_HOME} className="widget-main">
         <Head icon="book" label="Ανάγνωση Γραφής" />
-        <span className="widget-title">{title}</span>
-        {s.day >= 0 && <span className={`widget-status is-${statusTone(s)}`}>{statusText(s)}</span>}
+        <span className="widget-title-row">
+          <span className="widget-title">{title}</span>
+          {s.day >= 0 && <span className={`widget-status is-${statusTone(s)}`}>{statusText(s)}</span>}
+        </span>
       </Link>
       {s.today.length > 0 &&
         (unread.length ? (
@@ -242,20 +240,84 @@ function Tile({ module, icon, label, to, value, done, live }: TileProps) {
   )
 }
 
-function Events({ data, now, todayKey }: { data: Today; now: Date; todayKey: string }) {
-  const left = eventsLeft(data.events, now)
-  if (!left.length) return null
-  const { event } = left[0]
+/** "1.234,50 €" with the cents smaller, so it fits a small tile. */
+function MoneyValue({ cents }: { cents: number }) {
+  const text = formatMoney(cents)
+  const comma = text.lastIndexOf(',')
   return (
-    <Link to={`/calendar/${todayKey}`} state={FROM_HOME} className="widget widget--row widget--event" style={accentStyle('calendar')}>
-      <span className="widget-icon">
-        <Icon name="calendar" size={14} />
-      </span>
-      <span className="widget-event">
-        <strong>{event.allDay ? 'Όλη μέρα' : event.time}</strong> {event.title}
-      </span>
-      {left.length > 1 && <span className="widget-more">+{left.length - 1}</span>}
-      <Icon name="chevronRight" size={18} className="chevron" />
-    </Link>
+    <span className={cents < 0 ? 'widget-money is-neg' : 'widget-money'}>
+      {text.slice(0, comma)}
+      <small>{text.slice(comma)}</small>
+    </span>
+  )
+}
+
+const AGENDA_ROWS = 3
+
+/**
+ * Today's events (work, errands…): up to three, with "+" to add one for today.
+ * Shows fewer when the home page would otherwise need scrolling (a smaller iPhone, bigger text).
+ */
+function Agenda({ data, now, todayKey }: { data: Today; now: Date; todayKey: string }) {
+  const [max, setMax] = useState(AGENDA_ROWS)
+  const [, setMeasure] = useState(0)
+  const [count, setCount] = useState(data.events.length)
+  if (count !== data.events.length) {
+    // Other events: measure again from three.
+    setCount(data.events.length)
+    setMax(AGENDA_ROWS)
+  }
+  // Before the screen is painted: one row fewer while the page is taller than the screen.
+  useLayoutEffect(() => {
+    if (max > 1 && document.documentElement.scrollHeight > window.innerHeight + 1) setMax(max - 1)
+  })
+  // A new screen size, or the iPhone's text size changed while the app was in the background (main.tsx):
+  // measure again from three.
+  useEffect(() => {
+    const again = () => {
+      setMax(AGENDA_ROWS)
+      setMeasure((n) => n + 1)
+    }
+    window.addEventListener('resize', again)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      window.removeEventListener('resize', again)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [])
+
+  const { rows, more } = agenda(data.events, now, max)
+  const day = `/calendar/${todayKey}`
+  return (
+    <section className="widget widget--agenda" style={accentStyle('calendar')}>
+      <div className="widget-agenda-head">
+        <Link to={day} state={FROM_HOME} className="widget-main">
+          <Head icon="calendar" label="Ημερολόγιο σήμερα" />
+        </Link>
+        {more > 0 && <span className="widget-more">+{more}</span>}
+        <Link
+          to={`/calendar/event/new?date=${todayKey}`}
+          state={FROM_HOME}
+          className="widget-add"
+          aria-label="Νέο γεγονός για σήμερα"
+        >
+          <Icon name="plus" size={18} />
+        </Link>
+      </div>
+      <Link to={day} state={FROM_HOME} className="widget-agenda">
+        {rows.length ? (
+          <ul className="widget-agenda-list">
+            {rows.map(({ event, past, next }) => (
+              <li key={event.id} className={past ? 'is-past' : next ? 'is-next' : undefined}>
+                <span className="agenda-time">{event.allDay ? 'Όλη μέρα' : event.time}</span>
+                <span className="agenda-title">{event.title}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span className="widget-text">Τίποτα στο ημερολόγιο σήμερα.</span>
+        )}
+      </Link>
+    </section>
   )
 }
