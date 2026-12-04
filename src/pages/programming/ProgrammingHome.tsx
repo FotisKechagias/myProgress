@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Icon } from '../../components/Icon'
+import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import { addDays, startOfWeek, toKey } from '../../lib/date'
 import { formatClock, formatHM } from '../../lib/duration'
@@ -9,7 +10,7 @@ import { startStopwatch } from '../../lib/stopwatch'
 import { useStopwatch } from '../../lib/useStopwatch'
 import { accentStyle } from '../../modules'
 import { notesOf, searchNotes } from '../../notes/data'
-import FolderView, { NoteRow } from '../../notes/FolderView'
+import FolderView, { NewFolderSheet, NoteRow } from '../../notes/FolderView'
 import { studyBetween, totalSeconds } from '../../programming/study'
 
 export const STUDY_TIMER = 'stopwatch:study'
@@ -19,6 +20,7 @@ export default function ProgrammingHome() {
   const timer = useStopwatch(STUDY_TIMER)
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
+  const [naming, setNaming] = useState(false)
   const todayKey = toKey(new Date())
   const stats = useLiveQuery(async () => {
     const monday = startOfWeek(new Date())
@@ -30,7 +32,12 @@ export default function ProgrammingHome() {
 
   return (
     <main className="page" style={accentStyle('programming')}>
-      <TopBar back="/" backLabel="Αρχική" />
+      <TopBar
+        back="/"
+        backLabel="Αρχική"
+        right={<MoreMenu items={[{ label: 'Νέος φάκελος', icon: 'folder', onClick: () => setNaming(true) }]} />}
+      />
+      {naming && <NewFolderSheet area={AREA} parentId={null} onClose={() => setNaming(false)} />}
       <h1 className="large-title">Προγραμματισμός</h1>
 
       <div className={timer.state ? 'card study-card is-running' : 'card study-card'}>
@@ -85,7 +92,7 @@ export default function ProgrammingHome() {
           )}
         </section>
       ) : (
-        <FolderView area={AREA} folderId={null} />
+        <FolderView area={AREA} folderId={null} onNewFolder={() => setNaming(true)} />
       )}
     </main>
   )

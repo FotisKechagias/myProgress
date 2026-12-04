@@ -1,5 +1,4 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Icon } from '../components/Icon'
 import NameSheet from '../components/NameSheet'
@@ -29,10 +28,27 @@ export function NoteRow({ note }: { note: Note }) {
   )
 }
 
-/** Subfolders and notes of one folder (or of the area's top level), with "new" buttons. */
-export default function FolderView({ area, folderId }: { area: NoteArea; folderId: string | null }) {
+/** Asks for a name and makes the folder (inside `parentId`, or at the top level). */
+export function NewFolderSheet({ area, parentId, onClose }: { area: NoteArea; parentId: string | null; onClose: () => void }) {
+  return (
+    <NameSheet
+      title="Νέος φάκελος"
+      onSave={(name) => void createFolder(area, parentId, name).then(onClose)}
+      onClose={onClose}
+    />
+  )
+}
+
+interface FolderViewProps {
+  area: NoteArea
+  folderId: string | null
+  /** Offered in an empty folder; otherwise new folders are made from the page's "⋯" menu. */
+  onNewFolder?: () => void
+}
+
+/** Subfolders and notes of one folder (or of the area's top level), with a "new note" button. */
+export default function FolderView({ area, folderId, onNewFolder }: FolderViewProps) {
   const navigate = useNavigate()
-  const [naming, setNaming] = useState(false)
   const data = useLiveQuery(async () => {
     const [folders, notes] = await Promise.all([foldersOf(area), notesOf(area)])
     return { folders, notes }
@@ -50,11 +66,6 @@ export default function FolderView({ area, folderId }: { area: NoteArea; folderI
       .join(' · ')
   }
 
-  async function addFolder(name: string) {
-    await createFolder(area, folderId, name)
-    setNaming(false)
-  }
-
   function addNote() {
     const params = new URLSearchParams({ new: '1', area })
     if (folderId) params.set('folder', folderId)
@@ -63,17 +74,10 @@ export default function FolderView({ area, folderId }: { area: NoteArea; folderI
 
   return (
     <>
-      {naming && <NameSheet title="Νέος φάκελος" onSave={(name) => void addFolder(name)} onClose={() => setNaming(false)} />}
-      <div className="action-row">
-        <button className="btn" onClick={() => setNaming(true)}>
-          <Icon name="folder" size={20} />
-          Φάκελος
-        </button>
-        <button className="btn btn-primary" onClick={addNote}>
-          <Icon name="pencil" size={20} />
-          Σημείωση
-        </button>
-      </div>
+      <button className="btn btn-primary note-new" onClick={addNote}>
+        <Icon name="pencil" size={20} />
+        Νέα σημείωση
+      </button>
 
       {subfolders.length === 0 && notes.length === 0 && (
         <section className="card empty">
@@ -88,6 +92,11 @@ export default function FolderView({ area, folderId }: { area: NoteArea; folderI
                 ? 'Φτιάξε έναν φάκελο για κάθε γλώσσα ή project, π.χ. «Python» ή «JavaScript».'
                 : 'Γράψε κατευθείαν μια σημείωση, ή φτιάξε φακέλους για να τις οργανώσεις.'}
           </p>
+          {onNewFolder && (
+            <button type="button" className="text-link" onClick={onNewFolder}>
+              Νέος φάκελος
+            </button>
+          )}
         </section>
       )}
 

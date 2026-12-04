@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
+import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import { db, getMeta, setMeta } from '../../db'
 import { CHEAT_LABEL, SLOTS, formatKcal } from '../../diet/model'
@@ -33,6 +34,7 @@ export default function WeekPlan() {
   const { entries, meals, checked } = data
   const prep = portions(entries, meals)
   const shopping = shoppingList(entries, meals)
+  const randomPath = `/diet/plan/random?w=${weekKey}`
   const toggle = (key: string) => {
     const next = new Set(checked)
     if (next.has(key)) next.delete(key)
@@ -46,11 +48,19 @@ export default function WeekPlan() {
         back="/diet"
         backLabel="Διατροφή"
         right={
-          !isThisWeek && (
-            <button className="text-btn" onClick={() => setParams({}, { replace: true })}>
-              Αυτή η εβδομάδα
-            </button>
-          )
+          <>
+            {!isThisWeek && (
+              <button className="text-btn" onClick={() => setParams({}, { replace: true })}>
+                Αυτή η εβδομάδα
+              </button>
+            )}
+            <MoreMenu
+              items={[
+                entries.length > 0 && { label: 'Νέο τυχαίο πρόγραμμα', icon: 'repeat', to: randomPath },
+                { label: 'Γεύματα', icon: 'bowl', to: '/diet/meals', meta: meals.size ? String(meals.size) : undefined },
+              ]}
+            />
+          </>
         }
       />
       <h1 className="large-title">Πρόγραμμα</h1>
@@ -65,19 +75,16 @@ export default function WeekPlan() {
         </button>
       </div>
 
-      <div className="btn-stack plan-actions">
-        <Link to={`/diet/plan/random?w=${weekKey}`} className="btn btn-primary">
-          🎲 Τυχαίο πρόγραμμα
-        </Link>
-      </div>
-
       {entries.length === 0 && (
         <section className="card empty section-gap">
           <span className="empty-icon">
             <Icon name="calendar" size={26} />
           </span>
           <p className="empty-title">Δεν υπάρχει πρόγραμμα για αυτή την εβδομάδα</p>
-          <p className="muted">Πάτα «Τυχαίο πρόγραμμα» ή διάλεξε γεύμα για κάθε μέρα με το χέρι.</p>
+          <p className="muted">Φτιάξ' το με ένα πάτημα, ή διάλεξε γεύμα για κάθε μέρα παρακάτω.</p>
+          <Link to={randomPath} className="btn btn-primary empty-action">
+            🎲 Τυχαίο πρόγραμμα
+          </Link>
         </section>
       )}
 

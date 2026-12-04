@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
+import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import WaterCard from '../../components/WaterCard'
 import { db } from '../../db'
@@ -23,7 +24,18 @@ export default function DietHome() {
 
   return (
     <main className="page" style={accentStyle('diet')}>
-      <TopBar back="/" backLabel="Αρχική" />
+      <TopBar
+        back="/"
+        backLabel="Αρχική"
+        right={
+          <MoreMenu
+            items={[
+              { label: 'Γεύματα', icon: 'bowl', to: '/diet/meals', meta: meals.size ? String(meals.size) : undefined },
+              { label: 'Τυχαίο πρόγραμμα', icon: 'repeat', to: `/diet/plan/random?w=${weekKey}` },
+            ]}
+          />
+        }
+      />
       <h1 className="large-title">Διατροφή</h1>
 
       {meals.size === 0 && (
@@ -44,7 +56,12 @@ export default function DietHome() {
         </section>
       )}
 
-      <h2 className="section-title">Σήμερα</h2>
+      <div className="section-head">
+        <h2 className="section-title">Σήμερα</h2>
+        <Link to={`/diet/plan?w=${weekKey}`} className="section-link">
+          Όλη η εβδομάδα
+        </Link>
+      </div>
       <section className="card list-card">
         {SLOTS.map(({ id, label }) => {
           const entry = plan.find((e) => e.slot === id)
@@ -72,18 +89,6 @@ export default function DietHome() {
 
       <h2 className="section-title">Νερό σήμερα</h2>
       <WaterCard details />
-
-      <div className="link-tiles section-gap">
-        <Link to={`/diet/plan?w=${weekKey}`} className="link-tile">
-          <Icon name="calendar" size={20} />
-          <span>Πρόγραμμα</span>
-        </Link>
-        <Link to="/diet/meals" className="link-tile">
-          <Icon name="bowl" size={20} />
-          <span>Γεύματα</span>
-          {meals.size ? <small>{meals.size}</small> : null}
-        </Link>
-      </div>
     </main>
   )
 }

@@ -2,12 +2,13 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Fragment, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Icon } from '../../components/Icon'
+import MoreMenu from '../../components/MoreMenu'
 import NameSheet from '../../components/NameSheet'
 import TopBar from '../../components/TopBar'
 import { accentStyle } from '../../modules'
 import { areaInfo } from '../../notes/areas'
 import { deleteFolder, folderContents, folderPath, foldersOf, renameFolder } from '../../notes/data'
-import FolderView from '../../notes/FolderView'
+import FolderView, { NewFolderSheet } from '../../notes/FolderView'
 import type { NoteArea } from '../../notes/model'
 
 /** One folder of an area, e.g. /programming/folder/:id */
@@ -15,6 +16,7 @@ export default function FolderPage({ area }: { area: NoteArea }) {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const [renaming, setRenaming] = useState(false)
+  const [naming, setNaming] = useState(false)
   const folders = useLiveQuery(() => foldersOf(area), [area])
   if (!folders) return null
 
@@ -44,7 +46,20 @@ export default function FolderPage({ area }: { area: NoteArea }) {
 
   return (
     <main className="page" style={accentStyle(info.module)}>
-      <TopBar back={parentPath} backLabel={parent?.name ?? info.label} />
+      <TopBar
+        back={parentPath}
+        backLabel={parent?.name ?? info.label}
+        right={
+          <MoreMenu
+            items={[
+              { label: 'Νέος φάκελος', icon: 'folder', onClick: () => setNaming(true) },
+              { label: 'Μετονομασία', icon: 'pencil', onClick: () => setRenaming(true) },
+              { label: 'Διαγραφή φακέλου', icon: 'trash', danger: true, onClick: () => void remove() },
+            ]}
+          />
+        }
+      />
+      {naming && <NewFolderSheet area={area} parentId={id} onClose={() => setNaming(false)} />}
       {renaming && (
         <NameSheet
           title="Μετονομασία φακέλου"
@@ -69,18 +84,7 @@ export default function FolderPage({ area }: { area: NoteArea }) {
         <h1 className="large-title">{folder.name}</h1>
       </div>
 
-      <FolderView area={area} folderId={id} />
-
-      <div className="btn-stack section-gap">
-        <button className="btn" onClick={() => setRenaming(true)}>
-          <Icon name="pencil" size={20} />
-          Μετονομασία φακέλου
-        </button>
-        <button className="btn btn-danger" onClick={() => void remove()}>
-          <Icon name="trash" size={20} />
-          Διαγραφή φακέλου
-        </button>
-      </div>
+      <FolderView area={area} folderId={id} onNewFolder={() => setNaming(true)} />
     </main>
   )
 }

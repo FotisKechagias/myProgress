@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
-import { Icon } from '../../components/Icon'
+import { Navigate, useNavigate, useParams } from 'react-router'
+import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import { relativeDayLabel } from '../../lib/date'
 import { formatClock } from '../../lib/duration'
@@ -50,9 +50,12 @@ export default function WorkoutView() {
         back="/workout"
         backLabel="Γυμναστική"
         right={
-          <Link to={`/workout/${w.id}/edit`} className="text-btn">
-            Επεξεργασία
-          </Link>
+          <MoreMenu
+            items={[
+              { label: 'Επεξεργασία', icon: 'pencil', to: `/workout/${w.id}/edit` },
+              { label: 'Διαγραφή', icon: 'trash', danger: true, onClick: () => void remove() },
+            ]}
+          />
         }
       />
       <h1 className="large-title">Προπόνηση</h1>
@@ -108,13 +111,6 @@ export default function WorkoutView() {
           <p className="recipe">{w.note}</p>
         </section>
       )}
-
-      <div className="btn-stack">
-        <button className="btn btn-danger" onClick={() => void remove()}>
-          <Icon name="trash" size={20} />
-          Διαγραφή
-        </button>
-      </div>
     </main>
   )
 }

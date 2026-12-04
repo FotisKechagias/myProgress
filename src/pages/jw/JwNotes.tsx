@@ -2,11 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Navigate, useParams } from 'react-router'
 import { Icon } from '../../components/Icon'
+import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import { accentStyle } from '../../modules'
 import { JW_SECTIONS, areaInfo } from '../../notes/areas'
 import { notesOf, searchNotes } from '../../notes/data'
-import FolderView, { NoteRow } from '../../notes/FolderView'
+import FolderView, { NewFolderSheet, NoteRow } from '../../notes/FolderView'
 import FolderPage from '../notes/FolderPage'
 
 const areaOf = (section: string | undefined) => JW_SECTIONS.find((s) => s.section === section)?.area
@@ -16,6 +17,7 @@ export default function JwNotes() {
   const { section } = useParams()
   const area = areaOf(section)
   const [query, setQuery] = useState('')
+  const [naming, setNaming] = useState(false)
   const notes = useLiveQuery(() => (area ? notesOf(area) : []), [area])
   if (!area) return <Navigate to="/jw" replace />
 
@@ -24,7 +26,12 @@ export default function JwNotes() {
 
   return (
     <main className="page" style={accentStyle('jw')}>
-      <TopBar back="/jw" backLabel="JW" />
+      <TopBar
+        back="/jw"
+        backLabel="JW"
+        right={<MoreMenu items={[{ label: 'Νέος φάκελος', icon: 'folder', onClick: () => setNaming(true) }]} />}
+      />
+      {naming && <NewFolderSheet area={area} parentId={null} onClose={() => setNaming(false)} />}
       <div className="title-row">
         <span className="module-icon module-icon--lg">
           <Icon name={info.icon} size={26} />
@@ -53,7 +60,7 @@ export default function JwNotes() {
           )}
         </section>
       ) : (
-        <FolderView area={area} folderId={null} />
+        <FolderView area={area} folderId={null} onNewFolder={() => setNaming(true)} />
       )}
     </main>
   )

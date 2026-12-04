@@ -1211,13 +1211,6 @@ a.list-row:active {
   color: var(--neg);
 }
 
-.balance-edit {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  color: var(--text-3);
-}
-
 .setup-card {
   margin-bottom: 0;
 }
@@ -1237,41 +1230,6 @@ a.list-row:active {
 .btn-income {
   background: color-mix(in srgb, var(--pos) 13%, var(--surface));
   color: var(--pos);
-}
-
-.link-tiles {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
-  margin-bottom: 18px;
-}
-
-.link-tile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 0 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: var(--shadow);
-  font-weight: 600;
-}
-
-.link-tile svg {
-  color: var(--accent);
-}
-
-.link-tile small {
-  margin-left: auto;
-  color: var(--text-3);
-  font-size: calc(14px * var(--ts, 1));
-  font-weight: 600;
-}
-
-.link-tile:active {
-  background: var(--surface-2);
 }
 
 .period-nav {
@@ -1456,10 +1414,6 @@ a.list-row:active {
   line-height: 1.55;
 }
 
-.plan-actions {
-  margin: 0 0 14px;
-}
-
 .plan-day {
   padding: 4px 16px 6px;
 }
@@ -1555,7 +1509,6 @@ button.list-row + button.list-row {
   font-weight: 600;
   font-size: calc(15px * var(--ts, 1));
 }
-
 
 .btn-water {
   background: color-mix(in srgb, var(--water) 16%, var(--surface));
@@ -2117,7 +2070,6 @@ body.has-tabbar .toast {
   bottom: calc(max(12px, calc(env(safe-area-inset-bottom) - 8px)) + 76px);
 }
 
-
 /* ---------- Screen transitions ---------- */
 
 body {
@@ -2204,13 +2156,6 @@ html[data-nav='POP'] .page {
   justify-content: center;
 }
 
-
-
-
-
-
-
-
 .card.is-asking {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
@@ -2226,13 +2171,6 @@ html[data-nav='POP'] .page {
   min-height: 44px;
   padding: 0 4px;
   font-size: calc(15px * var(--ts, 1));
-}
-
-.note-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 24px;
 }
 
 /* ---------- Toast ---------- */
@@ -2383,11 +2321,6 @@ button.hours-goal:active {
   border-radius: 4px;
 }
 
-.hours-goal-empty {
-  border-style: dashed;
-  box-shadow: none;
-}
-
 .verdict-card .record-line {
   margin-top: 6px;
   font-size: calc(15px * var(--ts, 1));
@@ -2415,15 +2348,6 @@ button.hours-goal:active {
 }
 
 /* ---------- Monthly limits and the comparison with the previous month ---------- */
-
-.link-tiles--3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.link-tiles--3 .link-tile {
-  gap: 8px;
-  padding: 0 12px;
-}
 
 .totals-compare {
   grid-column: 1 / -1;
@@ -2711,6 +2635,168 @@ button.hours-goal:active {
   margin-bottom: 16px;
 }
 
+/* ---------- The "⋯" menu: settings and rare actions, off the page ---------- */
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.topbar-actions > .text-btn:not(:last-child) {
+  margin-right: 0;
+}
+
+.more-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  color: var(--ink);
+}
+
+.more-btn:active,
+.more-btn[aria-expanded='true'] {
+  opacity: 0.55;
+}
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(0, 0, 0, 0.08);
+  animation: fade-in 0.15s ease-out;
+}
+
+.menu {
+  position: fixed;
+  width: max-content;
+  min-width: 220px;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 14px 40px -6px rgba(0, 0, 0, 0.28);
+  transform-origin: top right;
+  animation: menu-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px;
+  color: var(--text);
+  font-size: calc(17px * var(--ts, 1));
+  text-align: left;
+}
+
+.menu-item + .menu-item {
+  border-top: 1px solid var(--border);
+}
+
+.menu-item svg {
+  flex: none;
+  color: var(--text-2);
+}
+
+.menu-item:active {
+  background: var(--surface-2);
+}
+
+.menu-item.is-danger,
+.menu-item.is-danger svg {
+  color: var(--danger);
+}
+
+.menu-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.menu-label small {
+  color: var(--text-3);
+  font-size: calc(15px * var(--ts, 1));
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .menu-backdrop {
+    animation: none;
+  }
+}
+
+/* A section title with a quiet link on the right, e.g. "Σήμερα … Όλη η εβδομάδα" */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 26px 4px 8px;
+}
+
+.large-title + .section-head {
+  margin-top: 4px;
+}
+
+.section-head .section-title {
+  margin: 0;
+}
+
+.section-link {
+  color: var(--ink);
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 600;
+}
+
+.section-link:active,
+.goal-add:active {
+  opacity: 0.6;
+}
+
+.note-new {
+  width: 100%;
+  margin: 14px 0;
+}
+
+.empty .text-link,
+.empty-action {
+  margin-top: 8px;
+}
+
+.row-delete {
+  color: var(--danger);
+}
+
+/* No goal yet: a small link instead of a whole card */
+.goal-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 6px 4px;
+  color: var(--ink);
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 600;
+}
+
 /* ---------- Visual polish ---------- */
 
 /* A soft glow of the section's colour behind the title (faded in, so the status bar stays plain). */
@@ -2795,10 +2881,6 @@ button.hours-goal:active {
 
 .balance-account strong {
   color: #fff;
-}
-
-.balance-edit {
-  color: rgba(255, 255, 255, 0.85);
 }
 
 /* SF Rounded for titles and big numbers (on iPhone; elsewhere the normal font). */

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { decimalHours } from '../jw/service'
+import { Icon } from './Icon'
 import { formatHM } from '../lib/duration'
 import { goalStatus, parseGoalHours } from '../lib/goals'
 
@@ -85,9 +86,9 @@ export default function GoalCard({ title, goalHours, doneMinutes, daysLeft, onCh
 
   if (!goalHours) {
     return (
-      <button type="button" className="card hours-goal hours-goal-empty" onClick={edit}>
-        <span className="list-title">{title}</span>
-        <span className="list-meta">Βάλε στόχο ωρών για να βλέπεις πόσο σου μένει.</span>
+      <button type="button" className="goal-add" onClick={edit}>
+        <Icon name="plus" size={16} />
+        {title}
       </button>
     )
   }

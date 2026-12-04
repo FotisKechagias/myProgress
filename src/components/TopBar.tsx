@@ -26,7 +26,7 @@ export default function TopBar({ back, backLabel, right }: TopBarProps) {
         <Icon name="chevronLeft" size={22} />
         <span>{backLabel}</span>
       </button>
-      {right}
+      {right && <div className="topbar-actions">{right}</div>}
     </div>
   )
 }

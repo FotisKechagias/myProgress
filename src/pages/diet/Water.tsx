@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useRef } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { weekdayIndex } from '../../calendar/events'
 import { Icon } from '../../components/Icon'
+import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import WaterCard, { answerWater } from '../../components/WaterCard'
 import { db } from '../../db'
@@ -35,6 +36,7 @@ function useYesFromNotification() {
 export default function Water() {
   const todayKey = toKey(new Date())
   useYesFromNotification()
+  const [editing, setEditing] = useState(false)
 
   const data = useLiveQuery(async () => {
     const weekAgo = toKey(addDays(fromKey(todayKey)!, -6))
@@ -54,7 +56,24 @@ export default function Water() {
 
   return (
     <main className="page" style={accentStyle('diet')}>
-      <TopBar back="/diet" backLabel="Διατροφή" />
+      <TopBar
+        back="/diet"
+        backLabel="Διατροφή"
+        right={
+          editing && today.length > 0 ? (
+            <button className="text-btn text-btn--strong" onClick={() => setEditing(false)}>
+              Τέλος
+            </button>
+          ) : (
+            <MoreMenu
+              items={[
+                today.length > 0 && { label: 'Επεξεργασία απαντήσεων', icon: 'pencil', onClick: () => setEditing(true) },
+                { label: 'Ρυθμίσεις υπενθύμισης', icon: 'bell', to: '/settings' },
+              ]}
+            />
+          )
+        }
+      />
       <h1 className="large-title">Νερό</h1>
 
       <WaterCard />
@@ -69,14 +88,16 @@ export default function Water() {
                   <span className="list-title">{log.drank ? '💧 Ναι' : 'Όχι'}</span>
                   <span className="list-meta">{log.time}</span>
                 </span>
-                <button
-                  type="button"
-                  className="icon-btn icon-btn--sm"
-                  aria-label="Διαγραφή απάντησης"
-                  onClick={() => void deleteWithUndo(db.waterLogs, log.id, 'Η απάντηση διαγράφηκε')}
-                >
-                  <Icon name="close" size={16} />
-                </button>
+                {editing && (
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn--sm row-delete"
+                    aria-label="Διαγραφή απάντησης"
+                    onClick={() => void deleteWithUndo(db.waterLogs, log.id, 'Η απάντηση διαγράφηκε')}
+                  >
+                    <Icon name="trash" size={18} />
+                  </button>
+                )}
               </div>
             ))}
           </section>
@@ -104,8 +125,7 @@ export default function Water() {
       <p className="form-note section-gap">
         {water.on
           ? `Η υπενθύμιση έρχεται κάθε ${water.every}′ από ${water.from} έως ${water.to}. Πάτα την αφού πιεις και γράφεται «ναι».`
-          : 'Η υπενθύμιση για νερό είναι κλειστή.'}{' '}
-        <Link to="/settings">Αλλαγή στις Ρυθμίσεις</Link>
+          : 'Η υπενθύμιση για νερό είναι κλειστή.'}
       </p>
     </main>
   )

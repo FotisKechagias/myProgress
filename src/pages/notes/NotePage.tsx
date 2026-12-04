@@ -2,8 +2,9 @@ import Image from '@tiptap/extension-image'
 import { EditorContent, useEditor, useEditorState, type Content, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
+import MoreMenu from '../../components/MoreMenu'
 import type { IconName } from '../../components/iconNames'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
@@ -123,7 +124,17 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
       <TopBar
         back={back}
         backLabel="Πίσω"
-        right={<span className="save-status">{status === 'saving' ? 'Αποθήκευση…' : status === 'saved' ? 'Αποθηκεύτηκε' : ''}</span>}
+        right={
+          <>
+            <span className="save-status">{status === 'saving' ? 'Αποθήκευση…' : status === 'saved' ? 'Αποθηκεύτηκε' : ''}</span>
+            <MoreMenu
+              items={[
+                status === 'saved' && { label: 'Μετακίνηση', icon: 'folder', to: `/notes/${initial.id}/move` },
+                { label: 'Διαγραφή', icon: 'trash', danger: true, onClick: () => void remove() },
+              ]}
+            />
+          </>
+        }
       />
       <input
         className="note-title"
@@ -138,19 +149,6 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
       />
       {editor && <Toolbar editor={editor} />}
       <EditorContent editor={editor} className="note-editor" />
-
-      <div className="note-actions">
-        {status === 'saved' && (
-          <Link to={`/notes/${initial.id}/move`} className="btn">
-            <Icon name="folder" size={20} />
-            Μετακίνηση
-          </Link>
-        )}
-        <button className="btn btn-danger" onClick={() => void remove()}>
-          <Icon name="trash" size={20} />
-          Διαγραφή
-        </button>
-      </div>
     </main>
   )
 }

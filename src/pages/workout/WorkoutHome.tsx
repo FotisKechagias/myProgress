@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate } from 'react-router'
 import { Icon } from '../../components/Icon'
+import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import BarChart from '../../components/BarChart'
 import { formatDayMonthNumeric, fromKey, relativeDayLabel } from '../../lib/date'
@@ -30,7 +31,15 @@ export default function WorkoutHome() {
 
   return (
     <main className="page" style={accentStyle('workout')}>
-      <TopBar back="/" backLabel="Αρχική" />
+      <TopBar
+        back="/"
+        backLabel="Αρχική"
+        right={
+          <MoreMenu
+            items={[!timer.state && { label: 'Καταχώρηση χωρίς χρονόμετρο', icon: 'pencil', to: '/workout/new' }]}
+          />
+        }
+      />
       <h1 className="large-title">Γυμναστική</h1>
 
       {timer.state ? (
@@ -47,9 +56,6 @@ export default function WorkoutHome() {
             <Icon name="play" size={20} />
             Έναρξη προπόνησης
           </button>
-          <Link to="/workout/new" className="btn">
-            Καταχώρηση χωρίς χρονόμετρο
-          </Link>
         </div>
       )}
 

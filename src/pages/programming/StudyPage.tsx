@@ -3,6 +3,7 @@ import { Fragment, useState, type FormEvent } from 'react'
 import BarChart, { type BarDatum } from '../../components/BarChart'
 import GoalCard from '../../components/GoalCard'
 import { Icon } from '../../components/Icon'
+import MoreMenu from '../../components/MoreMenu'
 import { formatDayMonthNumeric } from '../../lib/date'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
@@ -19,6 +20,7 @@ import { STUDY_TIMER } from './ProgrammingHome'
 export default function StudyPage() {
   const timer = useStopwatch(STUDY_TIMER)
   const [finishing, setFinishing] = useState(false)
+  const [editing, setEditing] = useState(false)
   const todayKey = toKey(new Date())
   const data = useLiveQuery(async () => {
     const today = fromKey(todayKey)!
@@ -48,7 +50,21 @@ export default function StudyPage() {
 
   return (
     <main className="page" style={accentStyle('programming')}>
-      <TopBar back="/programming" backLabel="Προγραμματισμός" />
+      <TopBar
+        back="/programming"
+        backLabel="Προγραμματισμός"
+        right={
+          editing && days.length > 0 ? (
+            <button className="text-btn text-btn--strong" onClick={() => setEditing(false)}>
+              Τέλος
+            </button>
+          ) : (
+            <MoreMenu
+              items={[days.length > 0 && { label: 'Επεξεργασία λίστας', icon: 'pencil', onClick: () => setEditing(true) }]}
+            />
+          )
+        }
+      />
       <h1 className="large-title">Μελέτη</h1>
 
       <section className="card study-timer">
@@ -126,7 +142,7 @@ export default function StudyPage() {
             </h2>
             <section className="card list-card">
               {list.map((s) => (
-                <SessionRow key={s.id} session={s} />
+                <SessionRow key={s.id} session={s} editing={editing} />
               ))}
             </section>
           </Fragment>
@@ -148,7 +164,7 @@ function weeklyBars(recent: StudySession[], todayKey: string): BarDatum[] {
   })
 }
 
-function SessionRow({ session: s }: { session: StudySession }) {
+function SessionRow({ session: s, editing }: { session: StudySession; editing: boolean }) {
   async function remove() {
     await deleteWithUndo(db.studySessions, s.id, 'Η μελέτη διαγράφηκε')
   }
@@ -160,9 +176,11 @@ function SessionRow({ session: s }: { session: StudySession }) {
           {nowTime(new Date(s.startedAt))} · {formatHM(s.duration)}
         </span>
       </span>
-      <button type="button" className="icon-btn icon-btn--sm" aria-label="Διαγραφή" onClick={() => void remove()}>
-        <Icon name="close" size={16} />
-      </button>
+      {editing && (
+        <button type="button" className="icon-btn icon-btn--sm row-delete" aria-label="Διαγραφή" onClick={() => void remove()}>
+          <Icon name="trash" size={18} />
+        </button>
+      )}
     </div>
   )
 }

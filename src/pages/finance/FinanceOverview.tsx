@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
+import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
 import { getBudgets, previousMonth } from '../../finance/budget'
@@ -42,11 +43,21 @@ export default function FinanceOverview() {
         back="/"
         backLabel="Αρχική"
         right={
-          !isCurrentMonth && (
-            <button className="text-btn" onClick={() => setParams({}, { replace: true })}>
-              Τρέχων μήνας
-            </button>
-          )
+          <>
+            {!isCurrentMonth && (
+              <button className="text-btn" onClick={() => setParams({}, { replace: true })}>
+                Τρέχων μήνας
+              </button>
+            )}
+            <MoreMenu
+              items={[
+                { label: 'Πάγια', icon: 'repeat', to: '/finance/fixed', meta: fixedCount ? String(fixedCount) : undefined },
+                { label: 'Όρια μήνα', icon: 'gauge', to: '/finance/budgets', meta: budgetCount ? String(budgetCount) : undefined },
+                { label: 'Αρχείο', icon: 'archive', to: '/finance/history' },
+                balances?.isSetUp && { label: 'Υπόλοιπα λογαριασμών', icon: 'wallet', to: '/finance/balances' },
+              ]}
+            />
+          </>
         }
       />
       <h1 className="large-title">Οικονομικά</h1>
@@ -66,7 +77,6 @@ export default function FinanceOverview() {
                 </span>
               ))}
             </span>
-            <Icon name="pencil" size={18} className="balance-edit" />
           </Link>
         ) : (
           <section className="card hint-card setup-card">
@@ -91,23 +101,6 @@ export default function FinanceOverview() {
         <Link to="/finance/new?kind=income" className="btn btn-income">
           <Icon name="plus" size={20} />
           Έσοδο
-        </Link>
-      </div>
-
-      <div className="link-tiles link-tiles--3">
-        <Link to="/finance/fixed" className="link-tile">
-          <Icon name="repeat" size={20} />
-          <span>Πάγια</span>
-          {fixedCount ? <small>{fixedCount}</small> : null}
-        </Link>
-        <Link to="/finance/budgets" className="link-tile">
-          <Icon name="gauge" size={20} />
-          <span>Όρια</span>
-          {budgetCount ? <small>{budgetCount}</small> : null}
-        </Link>
-        <Link to="/finance/history" className="link-tile">
-          <Icon name="archive" size={20} />
-          <span>Αρχείο</span>
         </Link>
       </div>
 
