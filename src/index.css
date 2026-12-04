@@ -2847,6 +2847,259 @@ button.hours-goal:active {
   font-weight: 600;
 }
 
+/* ---------- Bible reading ---------- */
+
+.reading-card,
+.reading-today,
+.reading-behind {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reading-today {
+  gap: 10px;
+}
+
+.reading-today > .chapter-groups {
+  margin-top: 4px;
+}
+
+.reading-today > .btn,
+.reading-today > .message {
+  margin-top: 4px;
+}
+
+.reading-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+}
+
+.reading-link:active {
+  opacity: 0.7;
+}
+
+.reading-link .list-text {
+  gap: 4px;
+}
+
+.reading-portion {
+  margin: 0;
+  font-family: var(--font-rounded);
+  font-size: calc(24px * var(--ts, 1));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.reading-status {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 4px 11px 4px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pos) 13%, transparent);
+  color: var(--text);
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 600;
+}
+
+.reading-status::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pos);
+}
+
+.reading-status.is-behind {
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+}
+
+.reading-status.is-behind::before {
+  background: var(--warning);
+}
+
+.reading-progress {
+  margin-top: 14px;
+}
+
+.chapter-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chapter-book {
+  display: block;
+  margin: 0 2px 6px;
+  color: var(--text-2);
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 600;
+}
+
+.chapter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 8px;
+}
+
+.chapter-chip {
+  min-height: 46px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-rounded);
+  font-size: calc(16px * var(--ts, 1));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.1s ease;
+}
+
+.chapter-chip:active {
+  transform: scale(0.94);
+}
+
+.chapter-chip.is-today {
+  border-color: var(--accent);
+}
+
+.chapter-chip.is-read {
+  border-color: var(--fill);
+  background: var(--fill);
+  color: #fff;
+}
+
+.pace-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pace-chip {
+  min-height: 70px;
+  gap: 3px;
+}
+
+.pace-label {
+  color: var(--text);
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 700;
+}
+
+.pace-meta {
+  color: var(--text-2);
+  font-size: calc(12.5px * var(--ts, 1));
+  font-weight: 500;
+}
+
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.book-tile {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 10px 8px 11px 9px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  transition: transform 0.1s ease;
+}
+
+.book-tile:active {
+  transform: scale(0.97);
+}
+
+.book-tile.is-today {
+  border-color: var(--accent);
+}
+
+.book-tile.is-done {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+}
+
+.book-name {
+  flex: 1;
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 650;
+  line-height: 1.2;
+  hyphens: manual;
+  -webkit-hyphens: manual;
+  overflow-wrap: break-word;
+}
+
+/* Θεσσαλονικείς: fits its tile's width (cqi) rather than breaking. */
+.book-name.is-long {
+  font-size: min(calc(13px * var(--ts, 1)), 13.4cqi);
+}
+
+.book-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-2);
+  font-size: calc(12px * var(--ts, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.book-count svg {
+  color: var(--accent);
+}
+
+.book-bar {
+  height: 4px;
+  border-radius: 2px;
+}
+
+.book-hint {
+  margin: 10px 2px 0;
+}
+
+.book-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.book-nav .text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  font-size: calc(16px * var(--ts, 1));
+}
+
+.book-nav .book-next {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chapter-chip:active,
+  .book-tile:active {
+    transform: none;
+  }
+}
+
 /* ---------- Visual polish ---------- */
 
 /* A soft glow of the section's colour behind the title (faded in, so the status bar stays plain). */

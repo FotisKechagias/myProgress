@@ -46,3 +46,4 @@ export type IconName =
   | 'moon'
   | 'gauge'
   | 'target'
+  | 'check'

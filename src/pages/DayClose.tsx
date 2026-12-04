@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
 import WaterCard from '../components/WaterCard'
 import { db } from '../db'
+import { formatChapters, getPlan, planStatus, readChapters } from '../jw/bible'
 import { monthAlerts } from '../finance/budget'
 import { TxRow, budgetText, tint } from '../finance/components'
 import { summarize, transactionsBetween } from '../finance/data'
@@ -23,13 +24,16 @@ export default function DayClose() {
   const navigate = useNavigate()
   const todayKey = toKey(new Date())
   const data = useLiveQuery(async () => {
-    const [txs, service, study, workouts, alerts] = await Promise.all([
+    const [txs, service, study, workouts, alerts, plan, read] = await Promise.all([
       transactionsBetween(todayKey, todayKey),
       db.service.get(todayKey),
       studyBetween(todayKey, todayKey),
       db.workouts.where('date').equals(todayKey).toArray(),
       monthAlerts(fromKey(todayKey)!),
+      getPlan(),
+      readChapters(),
     ])
+    const reading = plan ? planStatus(plan, read, todayKey).today : []
     return {
       txs,
       serviceMinutes: service?.minutes ?? 0,
@@ -37,6 +41,8 @@ export default function DayClose() {
       reps: workouts.reduce((sum, w) => sum + totalReps(w.reps), 0),
       workouts: workouts.length,
       alerts,
+      reading,
+      readingDone: reading.filter((c) => read.has(c)).length,
     }
   }, [todayKey])
   if (!data) return null
@@ -132,6 +138,21 @@ export default function DayClose() {
           <span className="list-value">{data.workouts ? `${data.reps} επαν.` : '—'}</span>
           <Icon name="chevronRight" size={18} className="chevron" />
         </Link>
+        {data.reading.length > 0 && (
+          <Link to="/jw/reading" className="list-row">
+            <span className="module-icon module-icon--sm" style={accentStyle('jw')}>
+              <Icon name="book" size={18} />
+            </span>
+            <span className="list-text">
+              <span className="list-title">Ανάγνωση Γραφής</span>
+              <span className="list-meta">{formatChapters(data.reading)}</span>
+            </span>
+            <span className="list-value">
+              {data.readingDone === data.reading.length ? '✓' : `${data.readingDone}/${data.reading.length}`}
+            </span>
+            <Icon name="chevronRight" size={18} className="chevron" />
+          </Link>
+        )}
       </section>
 
       <div className="btn-stack">

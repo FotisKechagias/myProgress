@@ -3,11 +3,13 @@ import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
+import { getPlan, readChapters } from '../../jw/bible'
 import { decimalHours, serviceBetween, totalMinutes } from '../../jw/service'
 import { addDays, endOfMonth, fromKey, startOfMonth, startOfWeek, toKey } from '../../lib/date'
 import { formatHM } from '../../lib/duration'
 import { accentStyle } from '../../modules'
 import { JW_SECTIONS, areaInfo } from '../../notes/areas'
+import { ReadingCard } from './ReadingPage'
 
 export default function JwHome() {
   const todayKey = toKey(new Date())
@@ -15,16 +17,20 @@ export default function JwHome() {
     const today = fromKey(todayKey)!
     const month = startOfMonth(today)
     const monday = startOfWeek(today)
-    const [monthList, weekList, counts] = await Promise.all([
+    const [monthList, weekList, counts, plan, read] = await Promise.all([
       serviceBetween(toKey(month), toKey(endOfMonth(month))),
       serviceBetween(toKey(monday), toKey(addDays(monday, 6))),
       Promise.all(JW_SECTIONS.map((s) => db.notes.where('area').equals(s.area).count())),
+      getPlan(),
+      readChapters(),
     ])
     return {
       month: totalMinutes(monthList),
       week: totalMinutes(weekList),
       today: monthList.find((d) => d.date === todayKey)?.minutes ?? 0,
       counts,
+      plan: plan ?? null,
+      read,
     }
   }, [todayKey])
   if (!data) return null
@@ -47,6 +53,9 @@ export default function JwHome() {
           Γράψε τα σημερινά λεπτά
         </Link>
       </div>
+
+      <h2 className="section-title">Ανάγνωση Γραφής</h2>
+      <ReadingCard plan={data.plan} read={data.read} todayKey={todayKey} />
 
       <h2 className="section-title">Σημειώσεις</h2>
       <section className="card list-card">

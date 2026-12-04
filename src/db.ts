@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { CalendarEvent } from './calendar/events'
 import type { Meal, PlanEntry, WaterLog } from './diet/model'
 import type { AccountRow, FixedExpense, Transaction } from './finance/model'
+import type { BibleRead } from './jw/bible'
 import type { ServiceDay } from './jw/service'
 import type { Folder, Note } from './notes/model'
 import type { StudySession } from './programming/study'
@@ -34,6 +35,7 @@ export const db = new Dexie('myProgress') as Dexie & {
   folders: EntityTable<Folder, 'id'>
   notes: EntityTable<Note, 'id'>
   service: EntityTable<ServiceDay, 'date'>
+  bibleReads: EntityTable<BibleRead, 'chapter'>
 }
 
 db.version(1).stores({
@@ -70,6 +72,11 @@ db.version(5).stores({
 // Phase 6: JW field service (notes reuse the notes tables)
 db.version(6).stores({
   service: 'date',
+})
+
+// Bible reading plan: one row per chapter read (the plan itself is in meta)
+db.version(7).stores({
+  bibleReads: 'chapter, date',
 })
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {

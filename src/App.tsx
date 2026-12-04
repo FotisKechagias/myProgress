@@ -24,9 +24,11 @@ import RandomPlan from './pages/diet/RandomPlan'
 import SlotPicker from './pages/diet/SlotPicker'
 import Water from './pages/diet/Water'
 import WeekPlan from './pages/diet/WeekPlan'
+import BookPage from './pages/jw/BookPage'
 import JwHome from './pages/jw/JwHome'
 import JwNotes, { JwFolder } from './pages/jw/JwNotes'
 import AreaNotes from './pages/notes/AreaNotes'
+import ReadingPage from './pages/jw/ReadingPage'
 import ServicePage from './pages/jw/ServicePage'
 import FolderPage from './pages/notes/FolderPage'
 import MoveNote from './pages/notes/MoveNote'
@@ -224,6 +226,8 @@ export default function App() {
 
         <Route path="/jw" element={<JwHome />} />
         <Route path="/jw/service" element={<ServicePage />} />
+        <Route path="/jw/reading" element={<ReadingPage />} />
+        <Route path="/jw/reading/:book" element={<BookPage />} />
         <Route path="/jw/:section" element={<JwNotes />} />
         <Route path="/jw/:section/folder/:id" element={<JwFolder />} />
 
