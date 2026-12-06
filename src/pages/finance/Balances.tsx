@@ -1,31 +1,32 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import TopBar from '../../components/TopBar'
+import { accountsWithMoney, getAccounts } from '../../finance/accounts'
 import { getBalances, setBalances, type Balances } from '../../finance/data'
-import { ACCOUNTS, centsToInput, parseMoney, type AccountId } from '../../finance/model'
+import { centsToInput, parseMoney, type Account, type AccountId } from '../../finance/model'
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
 
 export default function BalancesPage() {
   const balances = useLiveQuery(getBalances, [])
-  if (!balances) return null
-  return <BalancesForm initial={balances} />
+  const accounts = useLiveQuery(getAccounts, [])
+  if (!balances || !accounts) return null
+  return <BalancesForm initial={balances} accounts={accountsWithMoney(accounts, balances.byAccount)} />
 }
 
-function BalancesForm({ initial }: { initial: Balances }) {
+function BalancesForm({ initial, accounts }: { initial: Balances; accounts: Account[] }) {
   const goBack = useGoBack('/finance')
-  const [values, setValues] = useState<Record<AccountId, string>>(() => ({
-    revolut: initial.isSetUp ? centsToInput(initial.byAccount.revolut) : '',
-    piraeus: initial.isSetUp ? centsToInput(initial.byAccount.piraeus) : '',
-    cash: initial.isSetUp ? centsToInput(initial.byAccount.cash) : '',
-  }))
+  const [values, setValues] = useState<Record<AccountId, string>>(() =>
+    Object.fromEntries(accounts.map((a) => [a.id, initial.isSetUp ? centsToInput(initial.byAccount[a.id] ?? 0) : ''])),
+  )
   const [error, setError] = useState<string | null>(null)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const targets = { revolut: 0, piraeus: 0, cash: 0 }
-    for (const a of ACCOUNTS) {
-      const text = values[a.id].trim()
+    const targets: Record<AccountId, number> = {}
+    for (const a of accounts) {
+      const text = (values[a.id] ?? '').trim()
       const cents = text === '' ? 0 : parseMoney(text, true)
       if (cents === null) return setError(`Το ποσό στο «${a.label}» δεν είναι σωστό.`)
       targets[a.id] = cents
@@ -44,22 +45,29 @@ function BalancesForm({ initial }: { initial: Balances }) {
       </p>
 
       <form className="form" onSubmit={handleSubmit} noValidate>
-        {ACCOUNTS.map((a) => (
+        {accounts.map((a) => (
           <label key={a.id} className="field">
-            <span className="field-label">{a.label}</span>
+            <span className="field-label">
+              {a.label}
+              {a.hidden && <span className="muted"> · κρυμμένος</span>}
+            </span>
             <span className="input-money">
               <input
                 className="input"
                 inputMode="decimal"
                 placeholder="0,00"
                 autoComplete="off"
-                value={values[a.id]}
+                value={values[a.id] ?? ''}
                 onChange={(e) => setValues((v) => ({ ...v, [a.id]: e.target.value }))}
               />
               <span>€</span>
             </span>
           </label>
         ))}
+
+        <p className="form-note">
+          Άλλη τράπεζα; <Link to="/finance/accounts">Άλλαξε τους λογαριασμούς σου</Link>
+        </p>
 
         {error && (
           <p className="message message--error" role="alert">

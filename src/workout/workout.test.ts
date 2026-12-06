@@ -3,8 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
 import { workoutDayProvider } from './calendar'
 import { allWorkouts, earlierThan, previousOf, saveWorkout } from './data'
+import { exerciseUsed, exercisesStore, renamed } from './exercises'
 import {
+  DEFAULT_EXERCISES,
   compareWorkouts,
+  exercisesOf,
+  formExercises,
   goalText,
   newRecords,
   personalRecords,
@@ -133,5 +137,44 @@ describe('records per exercise', () => {
 
   it('the very first workout is the starting point, not a record', () => {
     expect(newRecords(first, earlierThan(newestFirst, first))).toEqual([])
+  })
+})
+
+describe('your own exercises', () => {
+  const squats = { id: 'u-squats', label: 'Καθίσματα' }
+  const list = [...DEFAULT_EXERCISES, squats]
+
+  it('count in the totals and the records like the app\'s own', () => {
+    const older = session('a', 1200, reps(10, 20, 10, 10), 1)
+    const newer = session('b', 1200, { ...reps(10, 20, 10, 10), 'u-squats': 40 }, 2)
+    expect(totalReps(newer.reps)).toBe(90)
+    expect(newRecords(newer, [older])).toEqual(['u-squats'])
+    expect(personalRecords([newer, older], list).map((r) => r.exercise)).toEqual(['pullups', 'pushups', 'dips', 'abs', 'u-squats'])
+    // A hidden exercise has no record.
+    const hidden = list.map((e) => (e.id === 'abs' ? { ...e, hidden: true } : e))
+    expect(personalRecords([newer, older], hidden).map((r) => r.exercise)).not.toContain('abs')
+  })
+
+  it('show in a workout when it has them, and in the form when they are in the list', () => {
+    const old = reps(5, 5, 5, 0)
+    expect(exercisesOf(old, list).map((e) => e.id)).toEqual(['pullups', 'pushups', 'dips', 'abs'])
+    const hidden = list.map((e) => (e.id === 'abs' || e.id === 'dips' ? { ...e, hidden: true } : e))
+    // Hidden: only where the workout has reps of it.
+    expect(exercisesOf(old, hidden).map((e) => e.id)).toEqual(['pullups', 'pushups', 'dips'])
+    expect(formExercises(hidden).map((e) => e.id)).toEqual(['pullups', 'pushups', 'u-squats'])
+    expect(formExercises(hidden, old).map((e) => e.id)).toEqual(['pullups', 'pushups', 'dips', 'u-squats'])
+    // One no longer in the list at all keeps its reps under a plain name.
+    expect(exercisesOf({ x: 3 }, list)).toEqual([{ id: 'x', label: 'Άσκηση' }])
+  })
+
+  it('are the four until you change them, and a renamed one loses its English name', async () => {
+    await db.delete()
+    await db.open()
+    expect((await exercisesStore.get()).map((e) => e.label)).toEqual(['Έλξεις', 'Κάμψεις', 'Βυθίσεις', 'Κοιλιακοί'])
+    expect(renamed({ ...DEFAULT_EXERCISES[0], label: 'Pull-ups' })).toEqual({ id: 'pullups', label: 'Pull-ups' })
+    expect(await exerciseUsed('pullups')).toBe(false)
+    await saveWorkout(session('w', 600, reps(1, 0, 0, 0)))
+    expect(await exerciseUsed('pullups')).toBe(true)
+    expect(await exerciseUsed('u-squats')).toBe(false)
   })
 })

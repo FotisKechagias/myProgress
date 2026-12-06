@@ -14,6 +14,7 @@ import CalendarMonth from './pages/CalendarMonth'
 import DayClose from './pages/DayClose'
 import SummaryPage from './pages/SummaryPage'
 import AppsPage from './pages/AppsPage'
+import HideApps from './pages/HideApps'
 import Home from './pages/Home'
 import ModulePlaceholder from './pages/ModulePlaceholder'
 import Settings from './pages/Settings'
@@ -36,10 +37,12 @@ import FolderPage from './pages/notes/FolderPage'
 import MoveNote from './pages/notes/MoveNote'
 import ProgrammingHome from './pages/programming/ProgrammingHome'
 import StudyPage from './pages/programming/StudyPage'
+import ExercisesPage from './pages/workout/ExercisesPage'
 import WorkoutEntryPage from './pages/workout/WorkoutEntry'
 import WorkoutHome from './pages/workout/WorkoutHome'
 import WorkoutTimer from './pages/workout/WorkoutTimer'
 import WorkoutView from './pages/workout/WorkoutView'
+import AccountsPage from './pages/finance/AccountsPage'
 import BalancesPage from './pages/finance/Balances'
 import BudgetsPage from './pages/finance/Budgets'
 import FinanceOverview from './pages/finance/FinanceOverview'
@@ -49,6 +52,7 @@ import FixedExpenses from './pages/finance/FixedExpenses'
 import History from './pages/finance/History'
 import TransactionFormPage from './pages/finance/TransactionForm'
 import { watchTyping } from './lib/unsaved'
+import { AccountsProvider } from './finance/useAccounts'
 import { syncNotifications } from './push/client'
 import { PREFS_KEY, migratePrefs } from './push/rules'
 
@@ -184,11 +188,12 @@ export default function App() {
   useOpenFromNotification()
 
   return (
-    <>
+    <AccountsProvider>
       <ScrollMemory />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/apps" element={<AppsPage />} />
+        <Route path="/apps/hide" element={<HideApps />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/day-close" element={<DayClose />} />
         <Route path="/summary/:period" element={<SummaryPage />} />
@@ -202,6 +207,7 @@ export default function App() {
         <Route path="/finance/new" element={<TransactionFormPage />} />
         <Route path="/finance/tx/:id" element={<TransactionFormPage />} />
         <Route path="/finance/balances" element={<BalancesPage />} />
+        <Route path="/finance/accounts" element={<AccountsPage />} />
         <Route path="/finance/budgets" element={<BudgetsPage />} />
         <Route path="/finance/fixed" element={<FixedExpenses />} />
         <Route path="/finance/fixed/new" element={<FixedExpenseFormPage />} />
@@ -223,6 +229,7 @@ export default function App() {
         <Route path="/workout" element={<WorkoutHome />} />
         <Route path="/workout/timer" element={<WorkoutTimer />} />
         <Route path="/workout/new" element={<WorkoutEntryPage />} />
+        <Route path="/workout/exercises" element={<ExercisesPage />} />
         <Route path="/workout/:id" element={<WorkoutView />} />
         <Route path="/workout/:id/edit" element={<WorkoutEntryPage />} />
 
@@ -258,6 +265,6 @@ export default function App() {
       <EdgeSwipeBack />
       <UpdatePrompt />
       <Toaster />
-    </>
+    </AccountsProvider>
   )
 }

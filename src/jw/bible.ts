@@ -149,6 +149,11 @@ export interface ReadingPlan {
   days: number
   /** The plan starts at the first chapter of this book (0-based) and goes on to Αποκάλυψη. */
   fromBook: number
+  /**
+   * The plan's chapters in order, when it leaves out those read before it began
+   * (a plan that was already going on). Without it, the plan is every chapter from `fromBook`.
+   */
+  chapters?: number[]
 }
 
 const PLAN_KEY = 'biblePlan'
@@ -167,25 +172,72 @@ export async function restartReading(): Promise<void> {
 /** How many chapters a plan from this book covers. */
 export const chaptersFrom = (fromBook: number) => TOTAL_CHAPTERS - BOOK_START[fromBook]
 
-export type PaceId = '6m' | '1y' | '2y' | 'daily'
+/** The chapters a plan has to get through, in order. */
+export const planChapters = (plan: ReadingPlan) => plan.chapters ?? range(BOOK_START[plan.fromBook], TOTAL_CHAPTERS)
 
-export const PACES: { id: PaceId; label: string }[] = [
+/** Every chapter from Γένεση 1 up to and including this one (book 0-based, chapter 1-based). */
+export const chaptersUpTo = (book: number, chapter: number) => range(0, chapterIndex(book, chapter) + 1)
+
+/** The chapters not in `read`, in order. */
+export const unreadChapters = (read: Set<number>) => range(0, TOTAL_CHAPTERS).filter((c) => !read.has(c))
+
+export type PresetPace = '6m' | '1y' | '2y' | 'daily'
+/** A ready pace, or 'custom': as long as the user says. */
+export type PaceId = PresetPace | 'custom'
+
+export const PACES: { id: PresetPace; label: string }[] = [
   { id: '6m', label: '6 μήνες' },
   { id: '1y', label: '1 χρόνος' },
   { id: '2y', label: '2 χρόνια' },
   { id: 'daily', label: '1 κεφάλαιο τη μέρα' },
 ]
 
-const PACE_DAYS: Record<Exclude<PaceId, 'daily'>, number> = { '6m': 182, '1y': 365, '2y': 730 }
+const PACE_DAYS: Record<Exclude<PresetPace, 'daily'>, number> = { '6m': 182, '1y': 365, '2y': 730 }
 
 /** Days a pace takes for this many chapters: never fewer than one chapter a day. */
-export const paceDays = (pace: PaceId, chapters: number) =>
+export const paceDays = (pace: PresetPace, chapters: number) =>
   pace === 'daily' ? chapters : Math.min(PACE_DAYS[pace], chapters)
 
+/** The ready pace a plan was made with, or 'custom'. */
 export function paceOf(plan: ReadingPlan): PaceId {
-  const chapters = chaptersFrom(plan.fromBook)
+  const chapters = planChapters(plan).length
   if (plan.days === chapters) return 'daily'
-  return (Object.keys(PACE_DAYS) as (keyof typeof PACE_DAYS)[]).find((p) => PACE_DAYS[p] === plan.days) ?? '1y'
+  return (Object.keys(PACE_DAYS) as (keyof typeof PACE_DAYS)[]).find((p) => PACE_DAYS[p] === plan.days) ?? 'custom'
+}
+
+export type DurationUnit = 'days' | 'weeks' | 'months' | 'years' | 'perDay'
+
+/** "Σε [3] [μήνες]", or "[3] [κεφάλαια τη μέρα]". */
+export const DURATION_UNITS: { id: DurationUnit; one: string; many: string }[] = [
+  { id: 'days', one: 'μέρα', many: 'μέρες' },
+  { id: 'weeks', one: 'εβδομάδα', many: 'εβδομάδες' },
+  { id: 'months', one: 'μήνα', many: 'μήνες' },
+  { id: 'years', one: 'χρόνο', many: 'χρόνια' },
+  { id: 'perDay', one: 'κεφάλαιο τη μέρα', many: 'κεφάλαια τη μέρα' },
+]
+
+/** The same day `months` later; the 31st becomes the month's last day when it has fewer. */
+function monthsLater(day: Date, months: number): Date {
+  const y = day.getFullYear()
+  const m = day.getMonth() + months
+  return new Date(y, m, Math.min(day.getDate(), new Date(y, m + 1, 0).getDate()))
+}
+
+/**
+ * Days for "n units" from `start` ('YYYY-MM-DD'): months and years are calendar months, so 3 months
+ * from 6 March end on 5 June. Never fewer than one chapter a day, and at least one day.
+ */
+export function customDays(n: number, unit: DurationUnit, start: string, chapters: number): number {
+  const first = fromKey(start)!
+  const days =
+    unit === 'days'
+      ? n
+      : unit === 'weeks'
+        ? n * 7
+        : unit === 'perDay'
+          ? Math.ceil(chapters / n)
+          : daysBetween(start, toKey(monthsLater(first, unit === 'years' ? n * 12 : n)))
+  return Math.min(Math.max(Math.round(days), 1), Math.max(chapters, 1))
 }
 
 const chaptersWord = (n: number) => (n === 1 ? 'κεφάλαιο' : 'κεφάλαια')
@@ -199,6 +251,7 @@ export function perDayText(days: number, chapters: number): string {
 
 /** 1189 → "3 χρόνια και 3 μήνες" (to the nearest month) */
 export function aboutDuration(days: number): string {
+  if (days === 1) return '1 μέρα'
   if (days < 60) return `${days} μέρες`
   const months = Math.round(days / 30.44)
   if (months < 12) return `${months} μήνες`
@@ -214,16 +267,21 @@ export const daysBetween = (from: string, to: string) =>
 
 export const planEnd = (plan: ReadingPlan) => toKey(addDays(fromKey(plan.start)!, plan.days - 1))
 
-/** The first chapter of a day of the plan (day = plan.days gives the end). Days are split as evenly as possible. */
-function dayStart(plan: ReadingPlan, day: number): number {
-  const first = BOOK_START[plan.fromBook]
+/**
+ * Where a day of the plan starts in its list of chapters (day = plan.days gives the end).
+ * Days are split as evenly as possible.
+ */
+function dayStart(plan: ReadingPlan, count: number, day: number): number {
   const d = Math.min(Math.max(day, 0), plan.days)
-  return first + Math.floor((d * chaptersFrom(plan.fromBook)) / plan.days)
+  return Math.floor((d * count) / plan.days)
 }
 
 /** The chapters of a day of the plan (0 = the first day); none outside the plan. */
-export const dayChapters = (plan: ReadingPlan, day: number) =>
-  day < 0 || day >= plan.days ? [] : range(dayStart(plan, day), dayStart(plan, day + 1))
+export function dayChapters(plan: ReadingPlan, day: number): number[] {
+  if (day < 0 || day >= plan.days) return []
+  const list = planChapters(plan)
+  return list.slice(dayStart(plan, list.length, day), dayStart(plan, list.length, day + 1))
+}
 
 export interface PlanStatus {
   /** Today's day of the plan, 0-based: negative before it starts, ≥ days after it ends. */
@@ -241,11 +299,11 @@ export interface PlanStatus {
 
 export function planStatus(plan: ReadingPlan, read: Set<number>, todayKey: string): PlanStatus {
   const day = daysBetween(plan.start, todayKey)
-  const first = BOOK_START[plan.fromBook]
-  const behind = range(first, dayStart(plan, day)).filter((c) => !read.has(c))
-  const ahead = range(dayStart(plan, day + 1), TOTAL_CHAPTERS).filter((c) => read.has(c)).length
-  const total = chaptersFrom(plan.fromBook)
-  const done = range(first, TOTAL_CHAPTERS).filter((c) => read.has(c)).length
+  const list = planChapters(plan)
+  const behind = list.slice(0, dayStart(plan, list.length, day)).filter((c) => !read.has(c))
+  const ahead = list.slice(dayStart(plan, list.length, day + 1)).filter((c) => read.has(c)).length
+  const total = list.length
+  const done = list.filter((c) => read.has(c)).length
   return { day, today: dayChapters(plan, day), behind, ahead, read: done, total, done: done === total }
 }
 

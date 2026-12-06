@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { tint } from '../finance/components'
 import { deleteTransaction, newId, recentFrequentExpenses, saveTransaction, type FrequentExpense } from '../finance/data'
 import { accountLabel, categoryInfo, formatMoney } from '../finance/model'
+import { useAccounts } from '../finance/useAccounts'
 import { nowTime } from '../lib/date'
 import { showToast } from '../lib/toast'
 import { Icon } from './Icon'
@@ -37,6 +38,7 @@ export async function saveFrequent(f: FrequentExpense, date: string, time = nowT
 /** The expenses you enter most often, saved with one tap (and undone from the message). */
 export default function FrequentExpenses({ date, time, onSaved }: Props) {
   const list = useLiveQuery(() => recentFrequentExpenses(), [])
+  const accounts = useAccounts()
   if (!list?.length) return null
 
   async function add(f: FrequentExpense) {
@@ -62,7 +64,7 @@ export default function FrequentExpenses({ date, time, onSaved }: Props) {
               <span className="freq-text">
                 <span className="freq-title">{f.note ?? info.label}</span>
                 <span className="freq-meta">
-                  {formatMoney(f.amount)} · {accountLabel(f.account)}
+                  {formatMoney(f.amount)} · {accountLabel(f.account, accounts)}
                 </span>
               </span>
             </button>

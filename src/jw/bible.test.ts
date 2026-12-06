@@ -11,12 +11,15 @@ import {
   chapterIndex,
   chapterRef,
   chaptersFrom,
+  chaptersUpTo,
+  customDays,
   dayChapters,
   formatChapters,
   getPlan,
   paceDays,
   paceOf,
   perDayText,
+  planChapters,
   planEnd,
   planStatus,
   readChapters,
@@ -24,6 +27,7 @@ import {
   savePlan,
   setRead,
   statusText,
+  unreadChapters,
   type ReadingPlan,
 } from './bible'
 
@@ -158,5 +162,63 @@ describe('the plan', () => {
     expect(s.read).toBe(0)
     expect(s.total).toBe(260)
     expect(s.ahead).toBe(0)
+  })
+})
+
+describe('a plan that was already going on', () => {
+  // Read up to and including Ψαλμοί 50, so the plan has only what is left.
+  const read = new Set(chaptersUpTo(book('Ψαλμοί'), 50))
+  const left = unreadChapters(read)
+  const plan: ReadingPlan = { start: '2026-12-06', days: 365, fromBook: book('Ψαλμοί'), chapters: left }
+
+  it('has only the chapters not read yet', () => {
+    expect(read.size).toBe(BOOK_START[book('Ψαλμοί')] + 50)
+    expect(left).toHaveLength(TOTAL_CHAPTERS - read.size)
+    expect(formatChapters(left.slice(0, 2))).toBe('Ψαλμοί 51–52')
+    expect(planChapters(plan)).toBe(left)
+    // An old plan, without a list: every chapter from its first book.
+    expect(planChapters({ start: '2026-12-06', days: 10, fromBook: book('Ματθαίος') })).toHaveLength(chaptersFrom(book('Ματθαίος')))
+  })
+
+  it('spreads them over its days and follows what is read', () => {
+    const days = Array.from({ length: plan.days }, (_, d) => dayChapters(plan, d))
+    expect(days.flat()).toEqual(left)
+    expect(formatChapters(dayChapters(plan, 0))).toBe('Ψαλμοί 51') // 661 chapters in 365 days: 1 or 2 a day
+    expect(paceOf(plan)).toBe('1y')
+
+    const s = planStatus(plan, read, '2026-12-08')
+    expect(s.total).toBe(left.length)
+    expect(s.read).toBe(0)
+    expect(s.behind).toEqual([...dayChapters(plan, 0), ...dayChapters(plan, 1)])
+  })
+
+  it('a plan with chapters missing here and there, e.g. whole books read', () => {
+    const books = new Set([...bookChapters(book('Γένεση')), ...bookChapters(book('Ματθαίος'))])
+    const p: ReadingPlan = { start: '2026-12-06', days: 2, fromBook: 0, chapters: unreadChapters(books) }
+    expect(formatChapters(dayChapters(p, 0)).startsWith('Έξοδος 1')).toBe(true)
+    expect(dayChapters(p, 1)).not.toContain(BOOK_START[book('Ματθαίος')])
+    expect(dayChapters(p, 1).at(-1)).toBe(TOTAL_CHAPTERS - 1)
+  })
+})
+
+describe('as long as you want', () => {
+  it('in days, weeks, calendar months and years, or chapters a day', () => {
+    expect(customDays(10, 'days', '2026-12-06', 1189)).toBe(10)
+    expect(customDays(3, 'weeks', '2026-12-06', 1189)).toBe(21)
+    // 6 December to 6 March: 90 days, the last one 5 March.
+    expect(customDays(3, 'months', '2026-12-06', 1189)).toBe(90)
+    expect(planEnd({ start: '2026-12-06', days: 90, fromBook: 0 })).toBe('2027-03-05')
+    // 31 January + 1 month is the end of February, not 3 March.
+    expect(customDays(1, 'months', '2027-01-31', 1189)).toBe(28)
+    expect(customDays(2, 'years', '2025-01-01', 1189)).toBe(730)
+    expect(customDays(2, 'years', '2027-01-01', 1189)).toBe(731) // 2028 is a leap year
+    expect(customDays(4, 'perDay', '2026-12-06', 1189)).toBe(298)
+  })
+
+  it('never less than a chapter a day, and at least one day', () => {
+    expect(customDays(5, 'years', '2026-12-06', 1189)).toBe(1189)
+    expect(customDays(2000, 'perDay', '2026-12-06', 1189)).toBe(1)
+    expect(paceOf({ start: '2026-12-06', days: 300, fromBook: 0 })).toBe('custom')
+    expect(aboutDuration(1)).toBe('1 μέρα')
   })
 })

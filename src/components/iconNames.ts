@@ -54,3 +54,6 @@ export type IconName =
   | 'check'
   | 'apps'
   | 'drop'
+  | 'arrowUp'
+  | 'arrowDown'
+  | 'eyeSlash'

@@ -8,7 +8,8 @@ import { clearStopwatch, elapsedSeconds, getStopwatch, type StopwatchState } fro
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
 import { allWorkouts, previousOf, saveWorkout } from '../../workout/data'
-import { EXERCISES, totalReps, type Exercise, type Reps, type WorkoutSession } from '../../workout/model'
+import { getExercises } from '../../workout/exercises'
+import { formExercises, totalReps, type Exercise, type ExerciseInfo, type Reps, type WorkoutSession } from '../../workout/model'
 import { WORKOUT_TIMER } from './WorkoutHome'
 
 /** /workout/new (after the timer, or without one) and /workout/:id/edit */
@@ -18,18 +19,28 @@ export default function WorkoutEntryPage() {
   const fromTimer = params.get('from') === 'timer'
   const data = useLiveQuery(
     async () => {
-      const [list, timer] = await Promise.all([allWorkouts(), fromTimer ? getStopwatch(WORKOUT_TIMER) : undefined])
+      const [list, timer, exercises] = await Promise.all([
+        allWorkouts(),
+        fromTimer ? getStopwatch(WORKOUT_TIMER) : undefined,
+        getExercises(),
+      ])
       const existing = id ? (list.find((w) => w.id === id) ?? null) : null
       // The workout to compare with: the one before this (when editing), or the latest one.
       const previous = (existing ? previousOf(list, existing) : list[0]) ?? null
-      return { existing, timer: timer ?? null, previous }
+      return { existing, timer: timer ?? null, previous, exercises: formExercises(exercises, existing?.reps) }
     },
     [id, fromTimer],
   )
   if (!data) return null
   if (id && !data.existing) return <Navigate to="/workout" replace />
   return (
-    <WorkoutEntry key={id ?? 'new'} existing={data.existing ?? undefined} timer={data.timer} previous={data.previous} />
+    <WorkoutEntry
+      key={id ?? 'new'}
+      existing={data.existing ?? undefined}
+      timer={data.timer}
+      previous={data.previous}
+      exercises={data.exercises}
+    />
   )
 }
 
@@ -49,10 +60,12 @@ function WorkoutEntry({
   existing,
   timer,
   previous,
+  exercises,
 }: {
   existing?: WorkoutSession
   timer: StopwatchState | null
   previous: WorkoutSession | null
+  exercises: ExerciseInfo[]
 }) {
   const navigate = useNavigate()
   const goBack = useGoBack('/workout')
@@ -62,8 +75,8 @@ function WorkoutEntry({
   const [duration, setDuration] = useState(
     existing ? formatClock(existing.duration) : timer ? formatClock(elapsedSeconds(timer)) : '',
   )
-  const [reps, setReps] = useState<Record<Exercise, string>>(
-    () => Object.fromEntries(EXERCISES.map((e) => [e.id, existing ? String(existing.reps[e.id]) : ''])) as Record<Exercise, string>,
+  const [reps, setReps] = useState<Record<Exercise, string>>(() =>
+    Object.fromEntries(exercises.map((e) => [e.id, existing && e.id in existing.reps ? String(existing.reps[e.id]) : ''])),
   )
   const [note, setNote] = useState(existing?.note ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -74,9 +87,10 @@ function WorkoutEntry({
     if (!seconds) return setError('Γράψε τη διάρκεια, π.χ. 25:30')
     const day = fromKey(date)
     if (!day) return setError('Διάλεξε ημερομηνία')
-    const parsed = {} as Reps
-    for (const ex of EXERCISES) {
-      const text = reps[ex.id].trim()
+    // Exercises not in the form (taken out of the list, with no reps in this workout) keep what they had.
+    const parsed: Reps = { ...existing?.reps }
+    for (const ex of exercises) {
+      const text = (reps[ex.id] ?? '').trim()
       const n = text === '' ? 0 : Number(text)
       if (!Number.isInteger(n) || n < 0 || n > 10000) return setError(`Οι επαναλήψεις στο «${ex.label}» δεν είναι σωστές`)
       parsed[ex.id] = n
@@ -120,22 +134,22 @@ function WorkoutEntry({
 
       <form id="workout-form" className="form" onSubmit={handleSubmit} noValidate>
         <div className="reps-grid">
-          {EXERCISES.map((ex) => (
+          {exercises.map((ex) => (
             <label key={ex.id} className="field">
               <span className="field-label">
-                {ex.label} <span className="muted">· {ex.english}</span>
+                {ex.label} {ex.english && <span className="muted">· {ex.english}</span>}
               </span>
               <input
                 className="input input-big"
                 inputMode="numeric"
                 placeholder="0"
                 autoComplete="off"
-                value={reps[ex.id]}
+                value={reps[ex.id] ?? ''}
                 onChange={(e) => setReps((r) => ({ ...r, [ex.id]: e.target.value }))}
               />
-              {previous && (
-                <span className={`field-hint ${versusPrevious(reps[ex.id], previous.reps[ex.id]).tone}`}>
-                  {versusPrevious(reps[ex.id], previous.reps[ex.id]).text}
+              {previous && ex.id in previous.reps && (
+                <span className={`field-hint ${versusPrevious(reps[ex.id] ?? '', previous.reps[ex.id]).tone}`}>
+                  {versusPrevious(reps[ex.id] ?? '', previous.reps[ex.id]).text}
                 </span>
               )}
             </label>

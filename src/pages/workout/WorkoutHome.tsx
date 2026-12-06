@@ -10,7 +10,8 @@ import { startStopwatch } from '../../lib/stopwatch'
 import { useStopwatch } from '../../lib/useStopwatch'
 import { accentStyle } from '../../modules'
 import { allWorkouts, previousOf } from '../../workout/data'
-import { EXERCISES, compareWorkouts, goalText, personalRecords, repsPerMinute, totalReps } from '../../workout/model'
+import { getExercises } from '../../workout/exercises'
+import { compareWorkouts, exerciseLabel, goalText, personalRecords, repsPerMinute, totalReps } from '../../workout/model'
 
 export const WORKOUT_TIMER = 'stopwatch:workout'
 
@@ -20,8 +21,9 @@ export const formatPace = (w: Parameters<typeof repsPerMinute>[0]) =>
 export default function WorkoutHome() {
   const navigate = useNavigate()
   const list = useLiveQuery(allWorkouts, [])
+  const exercises = useLiveQuery(getExercises, [])
   const timer = useStopwatch(WORKOUT_TIMER)
-  if (!list || timer.loading) return null
+  if (!list || !exercises || timer.loading) return null
   const last = list[0]
 
   async function start() {
@@ -36,7 +38,10 @@ export default function WorkoutHome() {
         backLabel="Εφαρμογές"
         right={
           <MoreMenu
-            items={[!timer.state && { label: 'Καταχώρηση χωρίς χρονόμετρο', icon: 'pencil', to: '/workout/new' }]}
+            items={[
+              !timer.state && { label: 'Καταχώρηση χωρίς χρονόμετρο', icon: 'pencil', to: '/workout/new' },
+              { label: 'Ασκήσεις', icon: 'list', to: '/workout/exercises', meta: String(exercises.filter((e) => !e.hidden).length) },
+            ]}
           />
         }
       />
@@ -75,10 +80,10 @@ export default function WorkoutHome() {
         <>
           <h2 className="section-title">Ρεκόρ</h2>
           <section className="card list-card">
-            {personalRecords(list).map((r) => (
+            {personalRecords(list, exercises).map((r) => (
               <Link key={r.exercise} to={`/workout/${r.workoutId}`} className="list-row">
                 <span className="list-text">
-                  <span className="list-title">{EXERCISES.find((ex) => ex.id === r.exercise)?.label}</span>
+                  <span className="list-title">{exerciseLabel(r.exercise, exercises)}</span>
                   <span className="list-meta">{relativeDayLabel(r.date)}</span>
                 </span>
                 <span className="list-value">🏆 {r.reps}</span>

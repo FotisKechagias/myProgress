@@ -2,12 +2,14 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router'
 import { Icon } from '../../components/Icon'
-import Segmented from '../../components/Segmented'
 import TopBar, { SaveButton } from '../../components/TopBar'
 import { showToast } from '../../lib/toast'
 import { db } from '../../db'
+import { accountChoices, pickAccount } from '../../finance/accounts'
+import { AccountPicker } from '../../finance/components'
 import { createFixedExpense, deleteFixedExpense, updateFixedExpense } from '../../finance/fixed'
-import { ACCOUNTS, centsToInput, parseMoney, type AccountId, type FixedExpense } from '../../finance/model'
+import { centsToInput, parseMoney, type AccountId, type FixedExpense } from '../../finance/model'
+import { useAccounts } from '../../finance/useAccounts'
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
 
@@ -27,7 +29,8 @@ function FixedExpenseForm({ existing }: { existing?: FixedExpense }) {
   const [name, setName] = useState(existing?.name ?? '')
   const [amount, setAmount] = useState(existing ? centsToInput(existing.amount) : '')
   const [dayOfMonth, setDayOfMonth] = useState(existing?.dayOfMonth ?? new Date().getDate())
-  const [account, setAccount] = useState<AccountId>(existing?.account ?? 'piraeus')
+  const [picked, setAccount] = useState<AccountId>(existing?.account ?? 'piraeus')
+  const account = pickAccount(accountChoices(useAccounts(), existing?.account), picked)
   const [includeThisMonth, setIncludeThisMonth] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -93,12 +96,7 @@ function FixedExpenseForm({ existing }: { existing?: FixedExpense }) {
 
         <div className="field">
           <span className="field-label">Από πού πληρώνεται</span>
-          <Segmented
-            label="Λογαριασμός"
-            options={ACCOUNTS.map((a) => ({ value: a.id, label: a.label }))}
-            value={account}
-            onChange={setAccount}
-          />
+          <AccountPicker value={account} onChange={setAccount} current={existing?.account} />
         </div>
 
         {existing ? (

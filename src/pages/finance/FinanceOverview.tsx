@@ -4,10 +4,12 @@ import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
+import { accountsWithMoney } from '../../finance/accounts'
 import { getBudgets, previousMonth } from '../../finance/budget'
 import { PeriodSummary, signClass } from '../../finance/components'
 import { getBalances, transactionsBetween } from '../../finance/data'
-import { ACCOUNTS, EXPENSE_CATEGORIES, formatMoney, type ExpenseCategory } from '../../finance/model'
+import { EXPENSE_CATEGORIES, formatMoney, type ExpenseCategory } from '../../finance/model'
+import { useAccounts } from '../../finance/useAccounts'
 import { addMonths, endOfMonth, formatMonthYear, fromMonthKey, startOfMonth, toKey, toMonthKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
 
@@ -19,6 +21,7 @@ export default function FinanceOverview() {
   const to = toKey(endOfMonth(month))
   const list = useLiveQuery(() => transactionsBetween(from, to), [from, to])
   const balances = useLiveQuery(getBalances, [])
+  const accounts = useAccounts()
   const fixedCount = useLiveQuery(() => db.fixedExpenses.count(), [])
   const budgets = useLiveQuery(getBudgets, [])
   const previous = useLiveQuery(() => previousMonth(month, today), [from])
@@ -54,6 +57,7 @@ export default function FinanceOverview() {
                 { label: 'Πάγια', icon: 'repeat', to: '/finance/fixed', meta: fixedCount ? String(fixedCount) : undefined },
                 { label: 'Όρια μήνα', icon: 'gauge', to: '/finance/budgets', meta: budgetCount ? String(budgetCount) : undefined },
                 { label: 'Αρχείο', icon: 'archive', to: '/finance/history' },
+                { label: 'Λογαριασμοί', icon: 'banknote', to: '/finance/accounts' },
                 balances?.isSetUp && { label: 'Υπόλοιπα λογαριασμών', icon: 'wallet', to: '/finance/balances' },
               ]}
             />
@@ -68,11 +72,11 @@ export default function FinanceOverview() {
             <span className="balance-label">Συνολικά χρήματα</span>
             <span className={`balance-total ${balances.total < 0 ? 'is-neg' : ''}`}>{formatMoney(balances.total)}</span>
             <span className="balance-accounts">
-              {ACCOUNTS.map((a) => (
+              {accountsWithMoney(accounts, balances.byAccount).map((a) => (
                 <span key={a.id} className="balance-account">
                   <span>{a.label}</span>
-                  <strong className={signClass(Math.min(0, balances.byAccount[a.id]))}>
-                    {formatMoney(balances.byAccount[a.id])}
+                  <strong className={signClass(Math.min(0, balances.byAccount[a.id] ?? 0))}>
+                    {formatMoney(balances.byAccount[a.id] ?? 0)}
                   </strong>
                 </span>
               ))}

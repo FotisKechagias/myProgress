@@ -5,14 +5,15 @@ import FrequentExpenses from '../../components/FrequentExpenses'
 import { Icon } from '../../components/Icon'
 import Segmented from '../../components/Segmented'
 import TopBar, { SaveButton } from '../../components/TopBar'
+import { accountChoices, pickAccount } from '../../finance/accounts'
+import { useAccounts } from '../../finance/useAccounts'
 import { showToast } from '../../lib/toast'
 import { db } from '../../db'
 import { budgetStatus, getBudgets } from '../../finance/budget'
-import { tint } from '../../finance/components'
+import { AccountPicker, tint } from '../../finance/components'
 import { newId, saveTransaction, summarize, transactionsBetween } from '../../finance/data'
 import { deleteWithUndo } from '../../lib/undo'
 import {
-  ACCOUNTS,
   CATEGORY_ORDER,
   categoryInfo,
   centsToInput,
@@ -84,10 +85,8 @@ function QuickDates({ date, onPick }: { date: string; onPick: (date: string) => 
   )
 }
 
-function lastUsedAccount(): AccountId {
-  const saved = readValue(LAST_ACCOUNT_KEY)
-  return ACCOUNTS.some((a) => a.id === saved) ? (saved as AccountId) : 'revolut'
-}
+/** The account of the last transaction entered (pickAccount checks it is still in the list). */
+const lastUsedAccount = (): AccountId => readValue(LAST_ACCOUNT_KEY) ?? 'revolut'
 
 /** /finance/new (new transaction) and /finance/tx/:id (edit). */
 export default function TransactionFormPage() {
@@ -106,7 +105,8 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
   const [kind, setKind] = useState<TxKind>(existing?.kind ?? (params.get('kind') === 'income' ? 'income' : 'expense'))
   const [amount, setAmount] = useState(existing ? centsToInput(existing.amount) : '')
   const [category, setCategory] = useState<ExpenseCategory | null>(existing?.category ?? null)
-  const [account, setAccount] = useState<AccountId>(existing?.account ?? lastUsedAccount())
+  const [picked, setAccount] = useState<AccountId>(existing?.account ?? lastUsedAccount())
+  const account = pickAccount(accountChoices(useAccounts(), existing?.account), picked)
   const [date, setDate] = useState(existing?.date ?? (dateParam && fromKey(dateParam) ? dateParam : toKey(new Date())))
   const [time, setTime] = useState(existing?.time ?? nowTime())
   const [note, setNote] = useState(existing?.note ?? '')
@@ -205,12 +205,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
 
         <div className="field">
           <span className="field-label">{kind === 'expense' ? 'Πώς πληρώθηκε' : 'Πού μπήκαν τα χρήματα'}</span>
-          <Segmented
-            label="Λογαριασμός"
-            options={ACCOUNTS.map((a) => ({ value: a.id, label: a.label }))}
-            value={account}
-            onChange={setAccount}
-          />
+          <AccountPicker value={account} onChange={setAccount} current={existing?.account} />
         </div>
 
         <div className="field-row">

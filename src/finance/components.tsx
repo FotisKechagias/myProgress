@@ -1,11 +1,14 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../components/Icon'
+import Segmented from '../components/Segmented'
 import SwipeToDelete from '../components/SwipeToDelete'
 import { db } from '../db'
 import { deleteWithUndo } from '../lib/undo'
 import { relativeDayLabel } from '../lib/date'
 import { budgetStatus, type BudgetStatus, type Budgets, type Comparison } from './budget'
+import { accountChoices } from './accounts'
+import { useAccounts } from './useAccounts'
 import { groupByDay, summarize } from './data'
 import {
   EXPENSE_CATEGORIES,
@@ -15,6 +18,7 @@ import {
   formatMoneyShort,
   formatSigned,
   txInfo,
+  type AccountId,
   type ExpenseCategory,
   type Transaction,
 } from './model'
@@ -26,7 +30,8 @@ export const signClass = (cents: number) => (cents > 0 ? 'is-pos' : cents < 0 ? 
 
 export function TxRow({ tx }: { tx: Transaction }) {
   const info = txInfo(tx)
-  const meta = [tx.note ? info.label : null, tx.time, accountLabel(tx.account)].filter(Boolean).join(' · ')
+  const accounts = useAccounts()
+  const meta = [tx.note ? info.label : null, tx.time, accountLabel(tx.account, accounts)].filter(Boolean).join(' · ')
   return (
     <SwipeToDelete onDelete={() => void deleteWithUndo(db.transactions, tx.id, 'Η κίνηση διαγράφηκε')}>
       <Link to={`/finance/tx/${tx.id}`} className="tx-row">
@@ -43,6 +48,37 @@ export function TxRow({ tx }: { tx: Transaction }) {
         </span>
       </Link>
     </SwipeToDelete>
+  )
+}
+
+/** Which account: a segmented control for up to three, chips that wrap for more. */
+export function AccountPicker({ value, onChange, current }: { value: AccountId; onChange: (id: AccountId) => void; current?: AccountId }) {
+  const choices = accountChoices(useAccounts(), current)
+  if (choices.length <= 3) {
+    return (
+      <Segmented
+        label="Λογαριασμός"
+        options={choices.map((a) => ({ value: a.id, label: a.label }))}
+        value={value}
+        onChange={onChange}
+      />
+    )
+  }
+  return (
+    <div className="account-chips" role="radiogroup" aria-label="Λογαριασμός">
+      {choices.map((a) => (
+        <button
+          key={a.id}
+          type="button"
+          role="radio"
+          aria-checked={a.id === value}
+          className={a.id === value ? 'account-chip is-on' : 'account-chip'}
+          onClick={() => onChange(a.id)}
+        >
+          {a.label}
+        </button>
+      ))}
+    </div>
   )
 }
 

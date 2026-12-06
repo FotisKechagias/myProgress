@@ -4,10 +4,12 @@ import { Icon } from '../../components/Icon'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
 import { accountLabel, formatMoney } from '../../finance/model'
+import { useAccounts } from '../../finance/useAccounts'
 import { accentStyle } from '../../modules'
 
 export default function FixedExpenses() {
   const list = useLiveQuery(() => db.fixedExpenses.toArray(), [])
+  const accounts = useAccounts()
   const sorted = list?.slice().sort((a, b) => a.dayOfMonth - b.dayOfMonth || a.name.localeCompare(b.name, 'el'))
   const total = sorted?.reduce((sum, f) => sum + f.amount, 0) ?? 0
 
@@ -30,7 +32,7 @@ export default function FixedExpenses() {
                   <span className="list-text">
                     <span className="list-title">{f.name}</span>
                     <span className="list-meta">
-                      Κάθε μήνα, στις {f.dayOfMonth} · {accountLabel(f.account)}
+                      Κάθε μήνα, στις {f.dayOfMonth} · {accountLabel(f.account, accounts)}
                     </span>
                   </span>
                   <span className="list-value">{formatMoney(f.amount)}</span>

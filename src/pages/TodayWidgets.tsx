@@ -47,52 +47,73 @@ export default function TodayWidgets() {
   const workout = useStopwatch(WORKOUT_TIMER)
   if (!data || workout.loading) return <div className="today-grid" />
   const now = new Date()
+  const show = (id: ModuleId) => !data.hidden.includes(id)
+  // A half widget left alone, or fewer small tiles, take the whole row between them.
+  const halves = [show('diet'), show('finance')].filter(Boolean).length
+  const tiles = [show('jw'), show('workout'), show('finance')].filter(Boolean).length
+  const half = halves === 1 ? 6 : 3
+  const tile = 6 / Math.max(tiles, 1)
 
   return (
     <div className="today-grid">
-      <Reading data={data} todayKey={todayKey} />
-      <Meals data={data} hour={now.getHours()} />
-      <Water data={data} />
-      <Money data={data} todayKey={todayKey} />
-      <Tile
-        module="jw"
-        icon="clock"
-        label="Έργο"
-        to="/jw/service?ask=1"
-        value={<Roll value={data.serviceMinutes}>{data.serviceMinutes ? formatHM(data.serviceMinutes * 60) : '—'}</Roll>}
-        done={data.serviceMinutes > 0}
-      />
-      <Tile
-        module="workout"
-        icon="dumbbell"
-        label="Γυμναστική"
-        to={workout.state ? '/workout/timer' : '/workout'}
-        value={
-          workout.state ? (
-            formatClock(workout.seconds)
-          ) : data.workoutReps !== null ? (
-            <>
-              {data.workoutReps}
-              <small>επαν.</small>
-            </>
-          ) : (
-            '—'
-          )
-        }
-        done={data.workoutReps !== null}
-        live={!!workout.state}
-      />
-      <Tile
-        module="finance"
-        icon="wallet"
-        label="Χρήματα"
-        to={data.balance === null ? '/finance/balances' : '/finance'}
-        value={data.balance === null ? '—' : <MoneyValue cents={data.balance} />}
-      />
+      {show('jw') && <Reading data={data} todayKey={todayKey} />}
+      {show('diet') && <Meals data={data} hour={now.getHours()} />}
+      {show('diet') && <Water data={data} span={half} />}
+      {show('finance') && <Money data={data} todayKey={todayKey} span={half} />}
+      {show('jw') && (
+        <Tile
+          module="jw"
+          icon="clock"
+          label="Έργο"
+          to="/jw/service?ask=1"
+          value={<Roll value={data.serviceMinutes}>{data.serviceMinutes ? formatHM(data.serviceMinutes * 60) : '—'}</Roll>}
+          done={data.serviceMinutes > 0}
+          span={tile}
+        />
+      )}
+      {show('workout') && (
+        <Tile
+          module="workout"
+          icon="dumbbell"
+          label="Γυμναστική"
+          to={workout.state ? '/workout/timer' : '/workout'}
+          value={
+            workout.state ? (
+              formatClock(workout.seconds)
+            ) : data.workoutReps !== null ? (
+              <>
+                {data.workoutReps}
+                <small>επαν.</small>
+              </>
+            ) : (
+              '—'
+            )
+          }
+          done={data.workoutReps !== null}
+          live={!!workout.state}
+          span={tile}
+        />
+      )}
+      {show('finance') && (
+        <Tile
+          module="finance"
+          icon="wallet"
+          label="Χρήματα"
+          to={data.balance === null ? '/finance/balances' : '/finance'}
+          value={data.balance === null ? '—' : <MoneyValue cents={data.balance} />}
+          span={tile}
+        />
+      )}
       <Agenda data={data} now={now} todayKey={todayKey} />
     </div>
   )
 }
+
+/** The widget's width in the six columns, with the section's colour. */
+const spanStyle = (module: ModuleId | CSSProperties, span: number): CSSProperties => ({
+  ...(typeof module === 'string' ? accentStyle(module) : module),
+  gridColumn: `span ${span}`,
+})
 
 function Reading({ data, todayKey }: { data: Today; todayKey: string }) {
   const style = accentStyle('jw')
@@ -167,10 +188,10 @@ function Meals({ data, hour }: { data: Today; hour: number }) {
   )
 }
 
-function Water({ data }: { data: Today }) {
+function Water({ data, span }: { data: Today; span: number }) {
   const reached = data.waterGoal > 0 && data.waterYes >= data.waterGoal
   return (
-    <section className={reached ? 'widget widget--half is-reached' : 'widget widget--half'} style={WATER_STYLE}>
+    <section className={reached ? 'widget widget--half is-reached' : 'widget widget--half'} style={spanStyle(WATER_STYLE, span)}>
       <Link to="/diet/water" state={FROM_HOME} className="widget-main">
         <Head icon="drop" label="Νερό" />
         <span className="widget-value">
@@ -189,11 +210,11 @@ function Water({ data }: { data: Today }) {
   )
 }
 
-function Money({ data, todayKey }: { data: Today; todayKey: string }) {
+function Money({ data, todayKey, span }: { data: Today; todayKey: string; span: number }) {
   const f = data.frequent
   const info = f ? categoryInfo(f.category) : null
   return (
-    <section className="widget widget--half" style={accentStyle('finance')}>
+    <section className="widget widget--half" style={spanStyle('finance', span)}>
       <Link to="/finance" state={FROM_HOME} className="widget-main">
         <Head icon="wallet" label="Έξοδα σήμερα" />
         <span className="widget-value">
@@ -236,11 +257,18 @@ interface TileProps {
   done?: boolean
   /** A stopwatch is running. */
   live?: boolean
+  /** Columns out of six. */
+  span: number
 }
 
-function Tile({ module, icon, label, to, value, done, live }: TileProps) {
+function Tile({ module, icon, label, to, value, done, live, span }: TileProps) {
   return (
-    <Link to={to} state={FROM_HOME} className={live ? 'widget widget--tile is-live' : 'widget widget--tile'} style={accentStyle(module)}>
+    <Link
+      to={to}
+      state={FROM_HOME}
+      className={live ? 'widget widget--tile is-live' : 'widget widget--tile'}
+      style={spanStyle(module, span)}
+    >
       <span className="widget-tile-top">
         <span className="widget-icon">
           <Icon name={icon} size={14} />

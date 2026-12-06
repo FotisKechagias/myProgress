@@ -12,8 +12,9 @@ import {
   summarize,
   transactionsBetween,
 } from './data'
+import { accountChoices, accountUsed, accountsStore, accountsWithMoney, pickAccount } from './accounts'
 import { addDueFixedExpenses, dueDate } from './fixed'
-import { formatMoneyWhole, type FixedExpense, type Transaction } from './model'
+import { DEFAULT_ACCOUNTS, formatMoneyWhole, type FixedExpense, type Transaction } from './model'
 
 describe('formatMoneyWhole', () => {
   it('rounds to whole euros, without cents', () => {
@@ -207,5 +208,47 @@ describe('frequentExpenses', () => {
       tx({ kind: 'expense', amount, account: 'cash', category: 'other' }),
     ])
     expect(frequentExpenses(list)).toHaveLength(4)
+  })
+})
+
+describe('your own accounts', () => {
+  beforeEach(async () => {
+    await db.delete()
+    await db.open()
+  })
+
+  it('are Revolut, Πειραιώς and Μετρητά until you change them', async () => {
+    expect((await accountsStore.get()).map((a) => a.label)).toEqual(['Revolut', 'Πειραιώς', 'Μετρητά'])
+  })
+
+  it('count in the balances, and one taken out still counts while it has money', async () => {
+    await accountsStore.save([...DEFAULT_ACCOUNTS, { id: 'u-1', label: 'Eurobank' }])
+    await setBalances({ revolut: 1000, piraeus: 0, cash: 0, 'u-1': 5000 })
+    await saveTransaction(tx({ kind: 'expense', amount: 500, account: 'u-1', category: 'coffee' }))
+
+    let b = await getBalances()
+    expect(b.byAccount).toEqual({ revolut: 1000, piraeus: 0, cash: 0, 'u-1': 4500 })
+    expect(b.total).toBe(5500)
+
+    // Setting one account's money leaves the others as they are.
+    await setBalances({ cash: 300 })
+    expect((await getBalances()).byAccount).toEqual({ revolut: 1000, piraeus: 0, cash: 300, 'u-1': 4500 })
+
+    expect(await accountUsed('u-1')).toBe(true)
+    expect(await accountUsed('piraeus')).toBe(false)
+    const hidden = (await accountsStore.get()).map((a) => (a.id === 'u-1' ? { ...a, hidden: true } : a))
+    await accountsStore.save(hidden)
+    b = await getBalances()
+    expect(b.total).toBe(5800)
+    expect(accountsWithMoney(hidden, b.byAccount).map((a) => a.id)).toEqual(['revolut', 'piraeus', 'cash', 'u-1'])
+    expect(accountsWithMoney(hidden, { ...b.byAccount, 'u-1': 0 }).map((a) => a.id)).toEqual(['revolut', 'piraeus', 'cash'])
+  })
+
+  it('offer the hidden one only to an entry that already uses it', () => {
+    const list = [...DEFAULT_ACCOUNTS, { id: 'u-1', label: 'Eurobank', hidden: true }]
+    expect(accountChoices(list).map((a) => a.id)).toEqual(['revolut', 'piraeus', 'cash'])
+    expect(accountChoices(list, 'u-1').map((a) => a.id)).toEqual(['revolut', 'piraeus', 'cash', 'u-1'])
+    expect(pickAccount(accountChoices(list), 'u-1')).toBe('revolut')
+    expect(pickAccount(accountChoices(list), 'cash')).toBe('cash')
   })
 })

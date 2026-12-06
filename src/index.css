@@ -4336,3 +4336,270 @@ a.tx-row::before {
     transition: none;
   }
 }
+
+/* ---------- Your own lists: accounts, exercises ---------- */
+
+button.list-row {
+  width: 100%;
+  text-align: left;
+}
+
+.list-editor .swipe-row + .swipe-row .list-row,
+.list-editor .swipe-row + .list-add {
+  border-top: 0.5px solid var(--hairline);
+}
+
+.list-add .list-title {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.list-add-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fill) 16%, transparent);
+  color: var(--ink);
+}
+
+/* Move and remove, under the name in the sheet. */
+.sheet-more {
+  display: flex;
+  flex-direction: column;
+  margin: 2px -18px -18px;
+  border-top: 0.5px solid var(--hairline);
+  border-radius: 0 0 20px 20px;
+  overflow: hidden;
+}
+
+.sheet-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 18px;
+  color: var(--ink);
+  font-size: calc(17px * var(--ts, 1));
+  text-align: left;
+}
+
+.sheet-action + .sheet-action {
+  border-top: 0.5px solid var(--hairline);
+}
+
+.sheet-action:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+.sheet-action:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.sheet-action.is-danger {
+  color: var(--danger);
+}
+
+/* More than three accounts: chips that wrap instead of a segmented control. */
+.account-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account-chip {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--fill-quiet);
+  color: var(--text);
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 600;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.account-chip.is-on {
+  background: color-mix(in srgb, var(--fill) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fill) 55%, transparent);
+  color: var(--ink);
+}
+
+/* ---------- Hiding sections ---------- */
+
+.hide-row {
+  cursor: pointer;
+}
+
+/* ---------- Bible reading: a new plan or one already going on ---------- */
+
+.message--warn {
+  margin-top: 0;
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+}
+
+.read-before-count {
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: calc(14px * var(--ts, 1));
+}
+
+.read-before-count strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.upto-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: 8px;
+}
+
+.book-pick-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.book-pick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.book-pick-head .chapter-book {
+  margin-bottom: 0;
+}
+
+.book-pick-head .text-btn {
+  font-size: calc(15px * var(--ts, 1));
+}
+
+.book-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.book-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  background: var(--fill-quiet);
+  color: var(--text);
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  hyphens: manual;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.book-pick .is-long {
+  font-size: calc(12px * var(--ts, 1));
+}
+
+.book-pick svg {
+  flex: none;
+}
+
+.book-pick.is-on {
+  background: color-mix(in srgb, var(--fill) 18%, transparent);
+  color: var(--ink);
+}
+
+.pace-chip--custom {
+  grid-column: 1 / -1;
+  min-height: 58px;
+}
+
+.custom-pace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.custom-pace-word {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.custom-pace-word:empty {
+  display: none;
+}
+
+.custom-amount {
+  flex: none;
+  width: 84px;
+  text-align: center;
+  font-size: calc(20px * var(--ts, 1));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-pace select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* When the plan ends, how long it takes, how many chapters and how many a day: changes as you choose. */
+.plan-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--fill) 12%, transparent);
+}
+
+.plan-summary-label {
+  color: var(--ink);
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 600;
+}
+
+.plan-summary-date {
+  color: var(--text);
+  font-size: calc(24px * var(--ts, 1));
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.plan-summary-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 0.5px solid color-mix(in srgb, var(--fill) 35%, transparent);
+}
+
+.plan-summary-stats > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  color: var(--text);
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-summary-stats small {
+  color: var(--text-2);
+  font-size: calc(12px * var(--ts, 1));
+  font-weight: 500;
+}

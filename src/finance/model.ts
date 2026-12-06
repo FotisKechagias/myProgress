@@ -1,6 +1,8 @@
 import type { IconName } from '../components/iconNames'
+import type { NamedItem } from '../lib/namedList'
 
-export type AccountId = 'revolut' | 'piraeus' | 'cash'
+/** The app's own accounts are 'revolut', 'piraeus' and 'cash'; the user can add, rename and take out accounts. */
+export type AccountId = string
 export type TxKind = 'expense' | 'income'
 export type ExpenseCategory = 'fixed' | 'entertainment' | 'coffee' | 'food' | 'supermarket' | 'other'
 
@@ -40,7 +42,10 @@ export interface AccountRow {
   openingBalance: number
 }
 
-export const ACCOUNTS: { id: AccountId; label: string }[] = [
+export type Account = NamedItem
+
+/** The accounts until the user changes them (finance/accounts.ts). */
+export const DEFAULT_ACCOUNTS: Account[] = [
   { id: 'revolut', label: 'Revolut' },
   { id: 'piraeus', label: 'Πειραιώς' },
   { id: 'cash', label: 'Μετρητά' },
@@ -67,7 +72,7 @@ export const CATEGORY_ORDER: ExpenseCategory[] = ['coffee', 'food', 'supermarket
 
 const INCOME_INFO = { label: 'Έσοδο', icon: 'banknote' as IconName, color: 'var(--pos)' }
 
-export const accountLabel = (id: AccountId) => ACCOUNTS.find((a) => a.id === id)?.label ?? id
+export const accountLabel = (id: AccountId, accounts: Account[]) => accounts.find((a) => a.id === id)?.label ?? id
 
 export const categoryInfo = (id: ExpenseCategory | undefined) =>
   EXPENSE_CATEGORIES.find((c) => c.id === id) ?? EXPENSE_CATEGORIES[EXPENSE_CATEGORIES.length - 1]

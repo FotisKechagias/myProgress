@@ -5,9 +5,11 @@ import { CHEAT_LABEL, SLOTS, type Meal, type MealSlot } from '../diet/model'
 import { countYes, waterLogsFor } from '../diet/water'
 import { getBalances, recentFrequentExpenses, summarize, transactionsBetween, type FrequentExpense } from '../finance/data'
 import { getPlan, readChapters, type ReadingPlan } from '../jw/bible'
+import type { ModuleId } from '../modules'
 import { getPrefs } from '../push/rules'
 import { totalReps } from '../workout/model'
 import { fromKey } from './date'
+import { getHiddenModules } from './hiddenModules'
 
 export interface TodayMeal {
   slot: MealSlot
@@ -34,11 +36,13 @@ export interface Today {
   workoutReps: number | null
   /** Today's events, all-day ones first, then by time. */
   events: Occurrence[]
+  /** Sections the user hid: their widgets are left out. */
+  hidden: ModuleId[]
 }
 
 export async function loadToday(todayKey: string): Promise<Today> {
   const day = fromKey(todayKey)!
-  const [plan, read, planned, logs, prefs, txs, frequent, balances, service, workouts, events] = await Promise.all([
+  const [plan, read, planned, logs, prefs, txs, frequent, balances, service, workouts, events, hidden] = await Promise.all([
     getPlan(),
     readChapters(),
     db.mealPlan.where('date').equals(todayKey).toArray(),
@@ -50,6 +54,7 @@ export async function loadToday(todayKey: string): Promise<Today> {
     db.service.get(todayKey),
     db.workouts.where('date').equals(todayKey).toArray(),
     db.events.toArray(),
+    getHiddenModules(),
   ])
   const found = await db.meals.bulkGet(planned.flatMap((e) => (e.mealId ? [e.mealId] : [])))
   const meals = new Map(found.filter((m): m is Meal => !!m).map((m) => [m.id, m]))
@@ -72,6 +77,7 @@ export async function loadToday(todayKey: string): Promise<Today> {
     serviceMinutes: service?.minutes ?? 0,
     workoutReps: workouts.length ? workouts.reduce((sum, w) => sum + totalReps(w.reps), 0) : null,
     events: occurrencesBetween(events, day, day),
+    hidden,
   }
 }
 
