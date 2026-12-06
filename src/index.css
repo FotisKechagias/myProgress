@@ -4758,3 +4758,73 @@ button.list-row {
   width: 100%;
   margin: 6px 0 calc(env(safe-area-inset-bottom) + 16px);
 }
+
+/* ---------- Face ID lock ---------- */
+
+/* Everything but the lock screen is hidden, also from the app switcher's picture. */
+html.is-locked body > :not(.lock-screen) {
+  visibility: hidden !important;
+}
+
+.lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 24px) 32px calc(env(safe-area-inset-bottom) + 24px);
+  background: var(--bg);
+  text-align: center;
+}
+
+.lock-icon {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 8px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  color: var(--link);
+}
+
+.lock-title {
+  font-family: var(--font-rounded);
+  font-size: calc(28px * var(--ts, 1));
+  font-weight: 700;
+}
+
+.lock-text {
+  color: var(--text-2);
+  font-size: calc(17px * var(--ts, 1));
+}
+
+.lock-btn {
+  width: 100%;
+  max-width: 320px;
+  margin-top: 18px;
+}
+
+.lock-new {
+  min-height: 44px;
+  margin-top: 4px;
+}
+
+.lock-switch {
+  min-height: 44px;
+}
+
+.lock-after {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--border);
+}
+
+.lock-card .card-text {
+  margin-top: 10px;
+  color: var(--text-2);
+}

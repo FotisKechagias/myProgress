@@ -68,6 +68,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2" />
     </>
   ),
+  lock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    </>
+  ),
   drop: <path d="M12 3.5s-6 6.4-6 10.9a6 6 0 0 0 12 0c0-4.5-6-10.9-6-10.9Z" />,
   minus: <path d="M5 12h14" />,
   pencil: (
