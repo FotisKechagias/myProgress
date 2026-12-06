@@ -2067,7 +2067,7 @@ button.list-row + button.list-row {
 
 .chart-label {
   fill: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .chart-value {
@@ -2597,7 +2597,7 @@ button.hours-goal:active {
 
 .water-ring-goal {
   fill: var(--text-2);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -4602,4 +4602,44 @@ button.list-row {
   color: var(--text-2);
   font-size: calc(12px * var(--ts, 1));
   font-weight: 500;
+}
+
+/* ---------- Tap areas of at least 44 points (as Apple asks), without moving anything ---------- */
+
+/* Text that works as a button: an invisible area around it takes the tap. */
+.section-link,
+.text-link,
+.goal-add,
+.tx-day-head a,
+.form-note a,
+.card-text a,
+.book-pick-head .text-btn,
+.widget-add,
+.widget-agenda-head .widget-main,
+.widget-agenda {
+  position: relative;
+}
+
+.section-link::after,
+.text-link::after,
+.goal-add::after,
+.tx-day-head a::after,
+.form-note a::after,
+.card-text a::after,
+.book-pick-head .text-btn::after,
+.widget-add::after,
+.widget-agenda-head .widget-main::after,
+.widget-agenda::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100% + 12px, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
+/* The agenda list under it reaches up for taps too: the "+" stays on top. */
+.widget-add {
+  z-index: 1;
 }
