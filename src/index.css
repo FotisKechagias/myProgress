@@ -4828,3 +4828,24 @@ html.is-locked body > :not(.lock-screen) {
   margin-top: 10px;
   color: var(--text-2);
 }
+
+/* ---------- Google account ---------- */
+
+.google-btn {
+  gap: 10px;
+}
+
+.google-mark {
+  flex: none;
+}
+
+.account-email {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-card .card-text {
+  color: var(--text-2);
+}

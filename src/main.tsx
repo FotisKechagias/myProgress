@@ -5,6 +5,8 @@ import App from './App'
 import { getLock } from './lib/appLock'
 import { requestPersistentStorage } from './lib/storage'
 import { applyTextSize } from './lib/textSize'
+import { takeGoogleAnswer } from './sync/google'
+import { finishGoogleSignIn } from './sync/session'
 import './index.css'
 
 void requestPersistentStorage()
@@ -17,6 +19,10 @@ applyTextSize()
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') applyTextSize()
 })
+
+// Back from Google's sign-in page: its answer is after "#", where the router expects a page.
+const googleAnswer = takeGoogleAnswer()
+if (googleAnswer) void finishGoogleSignIn(googleAnswer)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

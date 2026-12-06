@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Icon } from '../components/Icon'
+import AccountSettings from '../components/AccountSettings'
 import LockSettings from '../components/LockSettings'
 import NotificationSettings from '../components/NotificationSettings'
 import TopBar from '../components/TopBar'
@@ -96,6 +97,9 @@ export default function Settings() {
     <main className="page">
       <TopBar />
       <h1 className="large-title">Ρυθμίσεις</h1>
+
+      <h2 className="group-title">Λογαριασμός</h2>
+      <AccountSettings />
 
       <h2 className="group-title">Ειδοποιήσεις</h2>
       <NotificationSettings />

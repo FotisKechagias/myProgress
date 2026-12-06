@@ -17,8 +17,10 @@ export interface MetaRow {
 export const LAST_BACKUP_KEY = 'lastBackupAt'
 export const PUSH_DEVICE_KEY = 'pushDevice'
 export const PUSH_SYNC_KEY = 'pushSync'
+/** This phone's sign-in with Google (sync/session.ts). */
+export const SYNC_SESSION_KEY = 'syncSession'
 /** Settings that belong to this phone only: never put in backups, kept when restoring one. */
-export const DEVICE_ONLY_KEYS = [PUSH_DEVICE_KEY, PUSH_SYNC_KEY]
+export const DEVICE_ONLY_KEYS = [PUSH_DEVICE_KEY, PUSH_SYNC_KEY, SYNC_SESSION_KEY]
 
 // Each module adds its tables in a new db.version(n) as it gets built.
 export const db = new Dexie('myProgress') as Dexie & {

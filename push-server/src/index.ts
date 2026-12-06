@@ -1,4 +1,5 @@
 import type { DeviceUpdate, PushMessage, Rule, SubscriptionJSON } from '../../src/push/protocol'
+import { AuthError, SESSION_TTL_S, bearer, emailAllowed, newSessionToken, verifyGoogleIdToken, type Session } from './auth'
 import { dueRules } from './schedule'
 import { sendPush, type VapidKeys } from './webpush'
 
@@ -10,6 +11,10 @@ export interface Env {
   VAPID_SUBJECT: string
   /** Comma-separated origins allowed to call the API. */
   ALLOWED_ORIGINS: string
+  /** The app's Google OAuth client (public). */
+  GOOGLE_CLIENT_ID: string
+  /** Optional secret: comma-separated emails that may sign in (`wrangler secret put ALLOWED_EMAILS`). */
+  ALLOWED_EMAILS?: string
 }
 
 interface Device {
@@ -138,7 +143,7 @@ function corsHeaders(request: Request, env: Env): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   }
@@ -192,6 +197,50 @@ async function handleDevice(id: string, action: string, request: Request, env: E
   return { status: 200, data: { ok: true, rules: update.rules.length } }
 }
 
+// ---------- sign-in ----------
+
+const sessionKey = async (token: string) => `session:${await sha256(token)}`
+
+async function session(request: Request, env: Env): Promise<{ key: string; session: Session }> {
+  const token = bearer(request)
+  if (!token) throw new HttpError(401, 'signed out')
+  const key = await sessionKey(token)
+  const found = await env.STORE.get<Session>(key, 'json')
+  if (!found) throw new HttpError(401, 'signed out')
+  return { key, session: found }
+}
+
+async function handleAuth(action: string, request: Request, env: Env): Promise<{ status: number; data: unknown }> {
+  if (action === 'google' && request.method === 'POST') {
+    const body = await readBody(request)
+    if (!isText(body.idToken, 4096) || !isText(body.nonce, 200)) throw new HttpError(400, 'invalid request')
+    let claims
+    try {
+      claims = await verifyGoogleIdToken(body.idToken, env.GOOGLE_CLIENT_ID)
+    } catch (err) {
+      if (err instanceof AuthError) throw new HttpError(401, err.message)
+      throw err
+    }
+    if (claims.nonce !== body.nonce) throw new HttpError(401, 'wrong nonce')
+    if (!emailAllowed(claims.email, env.ALLOWED_EMAILS)) throw new HttpError(403, 'not allowed')
+    const token = newSessionToken()
+    const value: Session = { sub: claims.sub, createdAt: Date.now() }
+    await env.STORE.put(await sessionKey(token), JSON.stringify(value), { expirationTtl: SESSION_TTL_S })
+    // The email goes back to the phone to show who is signed in; the worker does not keep it.
+    return { status: 200, data: { token, email: claims.email } }
+  }
+  if (action === 'me' && request.method === 'GET') {
+    await session(request, env)
+    return { status: 200, data: { ok: true } }
+  }
+  if (action === 'logout' && request.method === 'POST') {
+    const token = bearer(request)
+    if (token) await env.STORE.delete(await sessionKey(token))
+    return { status: 200, data: { ok: true } }
+  }
+  throw new HttpError(404, 'not found')
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     const cors = corsHeaders(request, env)
@@ -200,11 +249,14 @@ export default {
     const { pathname } = new URL(request.url)
     if (request.method === 'GET' && pathname === '/') return json({ ok: true, service: 'myProgress push' }, 200, cors)
 
+    const auth = /^\/auth\/(google|me|logout)$/.exec(pathname)
     const match = /^\/devices\/([A-Za-z0-9-]{8,64})(?:\/(test|delete))?$/.exec(pathname)
-    if (!match || request.method !== 'POST') return json({ error: 'not found' }, 404, cors)
+    if (!auth && (!match || request.method !== 'POST')) return json({ error: 'not found' }, 404, cors)
 
     try {
-      const { status, data } = await handleDevice(match[1], match[2] ?? 'update', request, env)
+      const { status, data } = auth
+        ? await handleAuth(auth[1], request, env)
+        : await handleDevice(match![1], match![2] ?? 'update', request, env)
       return json(data, status, cors)
     } catch (err) {
       if (err instanceof HttpError) return json({ error: err.message }, err.status, cors)

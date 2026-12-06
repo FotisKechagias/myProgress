@@ -11,7 +11,8 @@
   "vars": {
     "VAPID_PUBLIC_KEY": "BHiFMwnRsCGL8SpnP8_rbS4HUAhiELNgTU4Mmg0FiCjTvRlSLuArL-8kI9i8LjajGpBYIodBQubto_OE_NDZh6A",
     "VAPID_SUBJECT": "https://fotiskechagias.github.io/myProgress/",
-    "ALLOWED_ORIGINS": "https://fotiskechagias.github.io,http://localhost:5173,http://localhost:4173,http://127.0.0.1:4173"
+    "ALLOWED_ORIGINS": "https://fotiskechagias.github.io,http://localhost:5173,http://localhost:4173,http://127.0.0.1:4173",
+    "GOOGLE_CLIENT_ID": "619549896907-pkfhukulpm5ebrpt55jjbftqodpbcqqk.apps.googleusercontent.com"
   },
   "observability": { "enabled": true }
 }
