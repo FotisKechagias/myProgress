@@ -88,14 +88,14 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
 
   async function handleDelete() {
     if (!existing) return
-    await deleteWithUndo(db.events, existing.id, 'Το event διαγράφηκε')
+    await deleteWithUndo(db.events, existing.id, 'Το συμβάν διαγράφηκε')
     goBack()
   }
 
   return (
     <main className="page" style={accentStyle('calendar')}>
       <TopBar back="/calendar" backLabel="Άκυρο" right={<SaveButton form="event-form" />} />
-      <h1 className="large-title">{existing ? 'Event' : 'Νέο event'}</h1>
+      <h1 className="large-title">{existing ? 'Συμβάν' : 'Νέο συμβάν'}</h1>
 
       <form id="event-form" className="form" onSubmit={handleSubmit} noValidate>
         <label className="field">

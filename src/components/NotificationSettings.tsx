@@ -176,7 +176,7 @@ export default function NotificationSettings() {
     return (
       <section className="card">
         <p className="card-text">
-          Υπενθύμιση κάθε βράδυ για τα έξοδα, σύνοψη της εβδομάδας και ειδοποιήσεις για τα events σου.
+          Υπενθύμιση κάθε βράδυ για τα έξοδα, σύνοψη της εβδομάδας και ειδοποιήσεις για τα συμβάντα σου.
         </p>
         <div className="btn-stack">
           <button
@@ -237,7 +237,7 @@ export default function NotificationSettings() {
         pref={prefs.monthSummary}
         onChange={(monthSummary) => savePrefs((p) => ({ ...p, monthSummary }))}
       />
-      <p className="card-text pref-note">Για τα events, την υπενθύμιση τη διαλέγεις μέσα σε κάθε event.</p>
+      <p className="card-text pref-note">Για τα συμβάντα του ημερολογίου, την υπενθύμιση τη διαλέγεις μέσα σε κάθε συμβάν.</p>
 
       {blocked && (
         <p className="message message--error">

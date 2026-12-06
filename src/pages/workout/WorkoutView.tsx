@@ -10,6 +10,7 @@ import { deleteWithUndo } from '../../lib/undo'
 import { allWorkouts, earlierThan, previousOf } from '../../workout/data'
 import { getExercises } from '../../workout/exercises'
 import { compareWorkouts, exercisesOf, newRecords, timeTolerance, totalReps } from '../../workout/model'
+import { setsText } from '../../workout/sets'
 import { formatPace } from './WorkoutHome'
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0')
@@ -106,6 +107,7 @@ export default function WorkoutView() {
                   {records.includes(ex.id) && <span aria-label=" (νέο ρεκόρ)"> 🏆</span>}
                 </span>
                 {ex.english && <span className="list-meta">{ex.english}</span>}
+                {w.sets?.[ex.id] && <span className="list-meta">{setsText(w.sets[ex.id])}</span>}
               </span>
               {diff !== null && <span className={deltaClass(diff)}>{signed(diff)}</span>}
               <span className="list-value">{reps}</span>

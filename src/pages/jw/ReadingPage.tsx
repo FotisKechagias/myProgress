@@ -10,6 +10,7 @@ import {
   DURATION_UNITS,
   HEBREW_BOOKS,
   PACES,
+  READ_BEFORE,
   TOTAL_CHAPTERS,
   aboutDuration,
   bookChapters,
@@ -303,6 +304,7 @@ function PlanForm({ plan, read, todayKey, edit, onDone }: PlanFormProps) {
       await setRead(
         [...readBefore].filter((c) => !read.has(c)),
         true,
+        READ_BEFORE,
       )
       await savePlan({ start, days, fromBook: chapterRef(chapters[0]).book, chapters })
     } else {

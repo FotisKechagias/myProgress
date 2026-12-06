@@ -120,6 +120,21 @@ describe('notificationFor', () => {
     expect(shown.url).toBe('#/summary/month?m=2026-12')
   })
 
+  it('summaries: workouts and Bible reading of the week; the server’s text when every section is hidden', async () => {
+    await db.workouts.add({ id: 'w', date: '2026-12-02', startedAt: 1, duration: 600, reps: { pullups: 10 }, createdAt: 1 })
+    await db.bibleReads.bulkAdd([
+      { chapter: 0, date: '2026-12-01' },
+      { chapter: 1, date: '2026-12-01' },
+    ])
+    let shown = await notificationFor(message('week-summary'), now)
+    expect(shown.body.replace(/\s/g, ' ')).toBe('Έξοδα 0,00 € · Μελέτη 0′ · Έργο 0′ · Γραφή 2 κεφάλαια · Γυμναστική 1 φορά')
+    await setMeta('hiddenModules', ['finance', 'programming', 'jw', 'workout'])
+    shown = await notificationFor(message('week-summary'), now)
+    expect(shown.body).toBe('Κείμενο server')
+    shown = await notificationFor(message('month-summary'), new Date(2027, 0, 1, 9, 0))
+    expect(shown.body).toBe('Κείμενο server')
+  })
+
   it('other kinds keep the server’s text', async () => {
     const shown = await notificationFor(message('event'), now)
     expect(shown).toEqual({ title: 'Τίτλος', body: 'Κείμενο server', url: '#/x', tag: 'event' })

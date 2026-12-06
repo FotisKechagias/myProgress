@@ -20,6 +20,9 @@ export const DEFAULT_EXERCISES: ExerciseInfo[] = [
 /** Reps of each exercise done in a workout; an exercise added later is missing from older workouts. */
 export type Reps = Record<Exercise, number>
 
+/** Reps of each set, by exercise, in the order they were done. */
+export type Sets = Record<Exercise, number[]>
+
 export interface WorkoutSession {
   id: string
   date: string
@@ -28,6 +31,8 @@ export interface WorkoutSession {
   duration: number
   /** Total repetitions of each exercise. */
   reps: Reps
+  /** The sets counted on the timer, for the exercises whose total they still add up to. */
+  sets?: Sets
   note?: string
   createdAt: number
 }

@@ -96,7 +96,7 @@ export default function CalendarMonth() {
       <div className="btn-stack">
         <Link to="/calendar/event/new" className="btn btn-primary">
           <Icon name="plus" size={20} />
-          Νέο event
+          Νέο συμβάν
         </Link>
       </div>
 

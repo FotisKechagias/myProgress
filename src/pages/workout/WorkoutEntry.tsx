@@ -10,6 +10,7 @@ import { accentStyle } from '../../modules'
 import { allWorkouts, previousOf, saveWorkout } from '../../workout/data'
 import { getExercises } from '../../workout/exercises'
 import { formExercises, totalReps, type Exercise, type ExerciseInfo, type Reps, type WorkoutSession } from '../../workout/model'
+import { clearSets, getSetsDraft, setsMatching, setsText, setsTotals, sum, type Sets } from '../../workout/sets'
 import { WORKOUT_TIMER } from './WorkoutHome'
 
 /** /workout/new (after the timer, or without one) and /workout/:id/edit */
@@ -19,15 +20,23 @@ export default function WorkoutEntryPage() {
   const fromTimer = params.get('from') === 'timer'
   const data = useLiveQuery(
     async () => {
-      const [list, timer, exercises] = await Promise.all([
+      const [list, timer, exercises, draft] = await Promise.all([
         allWorkouts(),
         fromTimer ? getStopwatch(WORKOUT_TIMER) : undefined,
         getExercises(),
+        fromTimer && !id ? getSetsDraft() : undefined,
       ])
       const existing = id ? (list.find((w) => w.id === id) ?? null) : null
       // The workout to compare with: the one before this (when editing), or the latest one.
       const previous = (existing ? previousOf(list, existing) : list[0]) ?? null
-      return { existing, timer: timer ?? null, previous, exercises: formExercises(exercises, existing?.reps) }
+      const sets = draft?.sets ?? existing?.sets ?? {}
+      return {
+        existing,
+        timer: timer ?? null,
+        previous,
+        sets,
+        exercises: formExercises(exercises, { ...existing?.reps, ...setsTotals(sets) }),
+      }
     },
     [id, fromTimer],
   )
@@ -39,6 +48,7 @@ export default function WorkoutEntryPage() {
       existing={data.existing ?? undefined}
       timer={data.timer}
       previous={data.previous}
+      sets={data.sets}
       exercises={data.exercises}
     />
   )
@@ -60,11 +70,14 @@ function WorkoutEntry({
   existing,
   timer,
   previous,
+  sets,
   exercises,
 }: {
   existing?: WorkoutSession
   timer: StopwatchState | null
   previous: WorkoutSession | null
+  /** Counted on the timer (a new workout) or saved with it (editing). */
+  sets: Sets
   exercises: ExerciseInfo[]
 }) {
   const navigate = useNavigate()
@@ -76,8 +89,14 @@ function WorkoutEntry({
     existing ? formatClock(existing.duration) : timer ? formatClock(elapsedSeconds(timer)) : '',
   )
   const [reps, setReps] = useState<Record<Exercise, string>>(() =>
-    Object.fromEntries(exercises.map((e) => [e.id, existing && e.id in existing.reps ? String(existing.reps[e.id]) : ''])),
+    Object.fromEntries(
+      exercises.map((e) => [
+        e.id,
+        existing && e.id in existing.reps ? String(existing.reps[e.id]) : sets[e.id] ? String(sum(sets[e.id])) : '',
+      ]),
+    ),
   )
+  const counted = !existing && Object.keys(sets).length > 0
   const [note, setNote] = useState(existing?.note ?? '')
   const [error, setError] = useState<string | null>(null)
 
@@ -114,10 +133,14 @@ function WorkoutEntry({
       ).getTime(),
       duration: seconds,
       reps: parsed,
+      sets: setsMatching(sets, parsed),
       note: note.trim() || undefined,
       createdAt: existing?.createdAt ?? Date.now(),
     })
-    if (timer && !existing) await clearStopwatch(WORKOUT_TIMER)
+    if (timer && !existing) {
+      await clearStopwatch(WORKOUT_TIMER)
+      await clearSets()
+    }
     if (existing) goBack()
     else void navigate(`/workout/${id}`, { replace: true })
   }
@@ -130,7 +153,13 @@ function WorkoutEntry({
         right={<SaveButton form="workout-form" />}
       />
       <h1 className="large-title">{existing ? 'Επεξεργασία' : 'Πώς πήγε;'}</h1>
-      {!existing && <p className="page-intro">Γράψε πόσες επαναλήψεις έκανες συνολικά σε κάθε άσκηση.</p>}
+      {!existing && (
+        <p className="page-intro">
+          {counted
+            ? 'Τα σύνολα είναι από τα σετ που μέτρησες. Άλλαξε ό,τι θέλεις.'
+            : 'Γράψε πόσες επαναλήψεις έκανες συνολικά σε κάθε άσκηση.'}
+        </p>
+      )}
 
       <form id="workout-form" className="form" onSubmit={handleSubmit} noValidate>
         <div className="reps-grid">
@@ -147,6 +176,7 @@ function WorkoutEntry({
                 value={reps[ex.id] ?? ''}
                 onChange={(e) => setReps((r) => ({ ...r, [ex.id]: e.target.value }))}
               />
+              {sets[ex.id] && <span className="field-hint">{setsText(sets[ex.id])}</span>}
               {previous && ex.id in previous.reps && (
                 <span className={`field-hint ${versusPrevious(reps[ex.id] ?? '', previous.reps[ex.id]).tone}`}>
                   {versusPrevious(reps[ex.id] ?? '', previous.reps[ex.id]).text}

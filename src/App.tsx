@@ -7,6 +7,7 @@ import Toaster from './components/Toaster'
 import UpdatePrompt from './components/UpdatePrompt'
 import { PUSH_DEVICE_KEY, db, getMeta } from './db'
 import { addDueFixedExpenses } from './finance/fixed'
+import { migrateReadBefore } from './jw/bible'
 import { toKey } from './lib/date'
 import { MODULES, type ModuleId } from './modules'
 import CalendarDay from './pages/CalendarDay'
@@ -18,6 +19,7 @@ import HideApps from './pages/HideApps'
 import Home from './pages/Home'
 import ModulePlaceholder from './pages/ModulePlaceholder'
 import Settings from './pages/Settings'
+import Welcome from './pages/Welcome'
 import EventFormPage from './pages/calendar/EventForm'
 import DietHome from './pages/diet/DietHome'
 import MealFormPage from './pages/diet/MealForm'
@@ -182,7 +184,10 @@ function useOpenFromNotification() {
 export default function App() {
   useOnOpen(addFixed)
   useOnOpen(clearBadge)
-  useEffect(() => void migratePrefs().catch(() => {}), [])
+  useEffect(() => {
+    void migratePrefs().catch(() => {})
+    void migrateReadBefore().catch(() => {})
+  }, [])
   useNotificationSync()
   useTypingWatch()
   useOpenFromNotification()
@@ -192,6 +197,7 @@ export default function App() {
       <ScrollMemory />
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/welcome" element={<Welcome />} />
         <Route path="/apps" element={<AppsPage />} />
         <Route path="/apps/hide" element={<HideApps />} />
         <Route path="/settings" element={<Settings />} />

@@ -10,6 +10,10 @@ export interface NamedItem {
 
 export const visibleItems = <T extends NamedItem>(list: T[]) => list.filter((i) => !i.hidden)
 
+/** "Revolut, Πειραιώς και Μετρητά": the names of a list in a sentence. */
+export const joinNames = (names: string[]) =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} και ${names[names.length - 1]}`
+
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase('el') === b.trim().toLocaleLowerCase('el')
 
 function shown<T extends NamedItem>(item: T): T {

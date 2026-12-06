@@ -136,27 +136,34 @@ export default function Settings() {
       <h2 className="group-title">Αποθήκευση</h2>
       <section className="card">
         <div className="row">
-          <span className="row-label">Μόνιμη αποθήκευση</span>
+          <span className="row-label">Προστασία από σβήσιμο</span>
           <span className={persisted ? 'row-value status-ok' : 'row-value status-warn'}>
-            {persisted === null ? '…' : persisted ? 'Ενεργή' : 'Μη ενεργή'}
+            {persisted === null ? '…' : persisted ? 'Ναι' : 'Όχι'}
           </span>
         </div>
         <div className="row">
           <span className="row-label">Χώρος σε χρήση</span>
           <span className="row-value">{usage === null ? '—' : formatBytes(usage)}</span>
         </div>
+        {persisted === true && (
+          <p className="card-text">Η συσκευή δεν θα σβήσει μόνη της τα δεδομένα σου, ακόμα κι αν γεμίσει ο χώρος της.</p>
+        )}
         {persisted === false && (
           <>
-            <p className="card-text">Ζητάει από τη συσκευή να μη σβήνει ποτέ μόνη της τα δεδομένα της εφαρμογής.</p>
+            <p className="card-text">
+              Αν γεμίσει ο χώρος, η συσκευή μπορεί να σβήσει μόνη της τα δεδομένα της εφαρμογής. Με την προστασία δεν το
+              κάνει.
+            </p>
             <div className="btn-stack">
               <button className="btn" onClick={handlePersist}>
                 <Icon name="shield" size={20} />
-                Ενεργοποίηση
+                Ενεργοποίηση προστασίας
               </button>
             </div>
             {persistRefused && (
               <p className="message message--error" role="status">
-                Η συσκευή δεν το επέτρεψε προς το παρόν. Κράτα τακτικά αντίγραφα ασφαλείας.
+                Η συσκευή δεν το επέτρεψε προς το παρόν. Συνήθως το επιτρέπει όταν η εφαρμογή είναι στην αρχική οθόνη.
+                Ως τότε, κράτα τακτικά αντίγραφα ασφαλείας.
               </p>
             )}
           </>

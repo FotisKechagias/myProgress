@@ -82,7 +82,7 @@ export default function CalendarDay() {
       <div className="btn-stack">
         <Link to={`/calendar/event/new?date=${key}`} className="btn">
           <Icon name="plus" size={20} />
-          Νέο event
+          Νέο συμβάν
         </Link>
       </div>
     </main>

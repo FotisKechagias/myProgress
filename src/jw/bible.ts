@@ -134,6 +134,9 @@ export async function readChapters(): Promise<Set<number>> {
   return new Set((await db.bibleReads.toCollection().primaryKeys()) as number[])
 }
 
+/** The day of chapters read before a plan began: not a real day, so week and month summaries leave them out. */
+export const READ_BEFORE = '0000-00-00'
+
 /** Marks chapters as read (keeping the day of those already marked) or not read. */
 export async function setRead(chapters: number[], read: boolean, date = toKey(new Date())): Promise<void> {
   if (!read) return db.bibleReads.bulkDelete(chapters)
@@ -168,6 +171,26 @@ export async function restartReading(): Promise<void> {
     await db.meta.delete(PLAN_KEY)
   })
 }
+
+const READ_BEFORE_KEY = 'migrated:bible-read-before'
+
+/**
+ * v0.26.0 marked the chapters read before an ongoing plan with the day the plan was made, so a summary
+ * would count them as read that week. Once, the read chapters a plan leaves out get READ_BEFORE.
+ */
+export async function migrateReadBefore(): Promise<void> {
+  if (await getMeta(READ_BEFORE_KEY)) return
+  const plan = await getPlan()
+  if (plan?.chapters) {
+    const inPlan = new Set(plan.chapters)
+    const before = (await db.bibleReads.toArray()).filter((r) => !inPlan.has(r.chapter) && r.date !== READ_BEFORE)
+    await db.bibleReads.bulkPut(before.map((r) => ({ ...r, date: READ_BEFORE })))
+  }
+  await setMeta(READ_BEFORE_KEY, true)
+}
+
+/** How many chapters were marked as read from `from` to `to` ('YYYY-MM-DD', both included). */
+export const chaptersReadBetween = (from: string, to: string) => db.bibleReads.where('date').between(from, to, true, true).count()
 
 /** How many chapters a plan from this book covers. */
 export const chaptersFrom = (fromBook: number) => TOTAL_CHAPTERS - BOOK_START[fromBook]

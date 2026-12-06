@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
-import { addItem, moveItem, namedList, removeItem, renameItem, restoreItem, visibleItems, type NamedItem } from './namedList'
+import { addItem, joinNames, moveItem, namedList, removeItem, renameItem, restoreItem, visibleItems, type NamedItem } from './namedList'
 
 const list: NamedItem[] = [
   { id: 'revolut', label: 'Revolut' },
@@ -62,5 +62,13 @@ describe('namedList', () => {
     expect(await store.get()).toEqual(list)
     await store.save([list[0]])
     expect(await store.get()).toEqual([list[0]])
+  })
+})
+
+describe('joinNames', () => {
+  it('puts the names in a sentence', () => {
+    expect(joinNames(['Revolut', 'Πειραιώς', 'Μετρητά'])).toBe('Revolut, Πειραιώς και Μετρητά')
+    expect(joinNames(['Revolut', 'Μετρητά'])).toBe('Revolut και Μετρητά')
+    expect(joinNames(['Μετρητά'])).toBe('Μετρητά')
   })
 })

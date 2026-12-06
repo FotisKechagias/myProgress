@@ -12,6 +12,7 @@ import { accentStyle } from '../../modules'
 import { allWorkouts, previousOf } from '../../workout/data'
 import { getExercises } from '../../workout/exercises'
 import { compareWorkouts, exerciseLabel, goalText, personalRecords, repsPerMinute, totalReps } from '../../workout/model'
+import { clearSets } from '../../workout/sets'
 
 export const WORKOUT_TIMER = 'stopwatch:workout'
 
@@ -27,6 +28,7 @@ export default function WorkoutHome() {
   const last = list[0]
 
   async function start() {
+    await clearSets()
     await startStopwatch(WORKOUT_TIMER)
     void navigate('/workout/timer')
   }

@@ -11,6 +11,7 @@ import { getBalances, transactionsBetween } from '../../finance/data'
 import { EXPENSE_CATEGORIES, formatMoney, type ExpenseCategory } from '../../finance/model'
 import { useAccounts } from '../../finance/useAccounts'
 import { addMonths, endOfMonth, formatMonthYear, fromMonthKey, startOfMonth, toKey, toMonthKey } from '../../lib/date'
+import { joinNames, visibleItems } from '../../lib/namedList'
 import { accentStyle } from '../../modules'
 
 export default function FinanceOverview() {
@@ -89,7 +90,10 @@ export default function FinanceOverview() {
             </span>
             <div className="hint-text">
               <strong>Ξεκίνα από τα υπόλοιπα</strong>
-              <p>Γράψε πόσα έχεις τώρα σε Revolut, Πειραιώς και μετρητά. Μετά ενημερώνονται μόνα τους με κάθε κίνηση.</p>
+              <p>
+                Γράψε πόσα έχεις τώρα σε {joinNames(visibleItems(accounts).map((a) => a.label))}. Μετά ενημερώνονται μόνα
+                τους με κάθε κίνηση.
+              </p>
               <Link to="/finance/balances" className="btn btn-primary btn-sm">
                 Ορισμός υπολοίπων
               </Link>

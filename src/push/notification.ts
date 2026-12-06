@@ -75,7 +75,8 @@ export async function notificationFor(message: PushMessage, now = new Date()): P
     }
     if (message.kind === 'week-summary') {
       const { from, to } = weekRange(now)
-      return { ...shown, url: `#/summary/week?d=${toKey(from)}`, body: weekText(await totalsBetween(from, to)) }
+      const body = weekText(await totalsBetween(from, to, now))
+      return { ...shown, url: `#/summary/week?d=${toKey(from)}`, body: body || shown.body }
     }
     if (message.kind === 'month-summary') {
       // Sent on the 1st, about the month that just ended.
@@ -84,7 +85,7 @@ export async function notificationFor(message: PushMessage, now = new Date()): P
       return {
         ...shown,
         url: `#/summary/month?m=${toMonthKey(month)}`,
-        body: monthText(await totalsBetween(from, to), month),
+        body: monthText(await totalsBetween(from, to, now), month) || shown.body,
       }
     }
   } catch {

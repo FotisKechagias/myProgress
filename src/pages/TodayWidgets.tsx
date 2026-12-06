@@ -337,7 +337,7 @@ function Agenda({ data, now, todayKey }: { data: Today; now: Date; todayKey: str
           to={`/calendar/event/new?date=${todayKey}`}
           state={FROM_HOME}
           className="widget-add"
-          aria-label="Νέο γεγονός για σήμερα"
+          aria-label="Νέο συμβάν για σήμερα"
         >
           <Icon name="plus" size={18} />
         </Link>
