@@ -1,5 +1,6 @@
 import { db } from '../db'
 import { addMonths, fromMonthKey, startOfMonth, toKey, toMonthKey } from '../lib/date'
+import { syncKey } from '../sync/track'
 import { newId } from './data'
 import type { AccountId } from './model'
 
@@ -23,7 +24,7 @@ export function dueDate(month: Date, dayOfMonth: number): Date {
 export async function addDueFixedExpenses(now = new Date()): Promise<void> {
   const currentMonth = startOfMonth(now).getTime()
   // Reading inside the transaction means two overlapping runs can't add the same expense twice.
-  await db.transaction('rw', db.fixedExpenses, db.transactions, async () => {
+  await db.transaction('rw', db.fixedExpenses, db.transactions, db.syncRows, async () => {
     const fixed = await db.fixedExpenses.toArray()
     for (const f of fixed) {
       let lastMonth = f.lastMonth
@@ -31,18 +32,25 @@ export async function addDueFixedExpenses(now = new Date()): Promise<void> {
       while (month.getTime() <= currentMonth) {
         const due = dueDate(month, f.dayOfMonth)
         if (due.getTime() > now.getTime()) break
-        await db.transactions.add({
-          id: newId(),
-          kind: 'expense',
-          category: 'fixed',
-          amount: f.amount,
-          account: f.account,
-          date: toKey(due),
-          time: '09:00',
-          note: f.name,
-          fixedId: f.id,
-          createdAt: Date.now(),
-        })
+        // The same id on every device: with sync, two phones add the month's expense once.
+        // One that is here, or was here and was deleted, is not added again.
+        const id = fixedTransactionId(f.id, month)
+        const here = await db.transactions.get(id)
+        const known = here ?? (await db.syncRows.get(syncKey('transactions', JSON.stringify(id))))
+        if (!known) {
+          await db.transactions.add({
+            id,
+            kind: 'expense',
+            category: 'fixed',
+            amount: f.amount,
+            account: f.account,
+            date: toKey(due),
+            time: '09:00',
+            note: f.name,
+            fixedId: f.id,
+            createdAt: Date.now(),
+          })
+        }
         lastMonth = toMonthKey(month)
         month = addMonths(month, 1)
       }
@@ -50,6 +58,8 @@ export async function addDueFixedExpenses(now = new Date()): Promise<void> {
     }
   })
 }
+
+export const fixedTransactionId = (fixedId: string, month: Date) => `fixed-${fixedId}-${toMonthKey(month)}`
 
 export async function createFixedExpense(input: FixedExpenseInput, includeThisMonth: boolean): Promise<void> {
   const thisMonth = startOfMonth(new Date())

@@ -1,6 +1,6 @@
 // Sets counted while the workout timer runs. Kept in meta until the workout is saved or cancelled,
 // so closing the app in the middle of a workout loses nothing.
-import { db, getMeta } from '../db'
+import { WORKOUT_SETS_KEY as SETS_KEY, db, getMeta } from '../db'
 import type { Exercise, Reps, Sets } from './model'
 
 export type { Sets }
@@ -11,7 +11,6 @@ export interface SetsDraft {
   lastAt?: number
 }
 
-const SETS_KEY = 'workoutSets'
 
 export async function getSetsDraft(): Promise<SetsDraft> {
   return (await getMeta<SetsDraft>(SETS_KEY)) ?? { sets: {} }

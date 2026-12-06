@@ -1,22 +1,38 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
-import { SYNC_SESSION_KEY, db } from '../db'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { SYNC_STATE_KEY, db, getMeta } from '../db'
+import { formatDateTime } from '../lib/date'
 import { startGoogleSignIn } from '../sync/google'
-import {
-  checkSession,
-  clearSignInResult,
-  getSession,
-  onSignIn,
-  signInErrorText,
-  signOut,
-  type SignInResult,
-} from '../sync/session'
+import { clearSignInResult, getSession, onSignIn, signInErrorText, signOut, type SignInResult } from '../sync/session'
+import { getSyncStatus, onSyncStatus, syncNow, type SyncState, type SyncStatus } from '../sync/sync'
 
-/** Settings → Λογαριασμός: sign in with Google (first step of sync: nothing is uploaded yet). */
+/** "Μόλις τώρα", "Σήμερα 14:32", or the date. */
+export function syncedText(at: number, now = Date.now()): string {
+  if (now - at < 60_000) return 'Μόλις τώρα'
+  const day = new Date(at)
+  const today = new Date(now)
+  if (day.toDateString() === today.toDateString()) {
+    return `Σήμερα ${String(day.getHours()).padStart(2, '0')}:${String(day.getMinutes()).padStart(2, '0')}`
+  }
+  return formatDateTime(day)
+}
+
+function statusText(status: SyncStatus, state: SyncState | undefined): string {
+  if (status.running) return 'Γίνεται τώρα…'
+  if (status.problem === 'offline') return 'Χωρίς internet'
+  if (status.problem === 'server') return 'Σφάλμα του server'
+  return state?.at ? syncedText(state.at) : '…'
+}
+
+const changes = (n: number) => (n === 1 ? '1 αλλαγή' : `${n.toLocaleString('el-GR')} αλλαγές`)
+
+/** Settings → Λογαριασμός: sign in with Google, and the data syncs with the account's other devices. */
 export default function AccountSettings() {
   const session = useLiveQuery(async () => (await getSession()) ?? null, [])
+  const state = useLiveQuery(() => getMeta<SyncState>(SYNC_STATE_KEY), [])
+  const pending = useLiveQuery(() => db.syncRows.where('pending').equals(1).count(), []) ?? 0
+  const status = useSyncExternalStore(onSyncStatus, getSyncStatus)
   const [result, setResult] = useState<SignInResult | null>(null)
-  const [server, setServer] = useState<boolean | null | 'checking'>('checking')
   const [busy, setBusy] = useState(false)
 
   useEffect(
@@ -28,20 +44,6 @@ export default function AccountSettings() {
     [],
   )
 
-  const token = session?.token
-  useEffect(() => {
-    if (!session) return
-    setServer('checking')
-    void checkSession(session).then(async (ok) => {
-      if (ok === false) {
-        // Signed out on the worker (expired or removed): sign in again.
-        await db.meta.delete(SYNC_SESSION_KEY)
-        setResult({ ok: false, error: 'expired' })
-      }
-      setServer(ok)
-    })
-  }, [token])
-
   function signIn() {
     if (!navigator.onLine) return setResult({ ok: false, error: 'offline' })
     setBusy(true)
@@ -49,12 +51,15 @@ export default function AccountSettings() {
   }
 
   async function handleSignOut() {
-    if (!window.confirm('Αποσύνδεση από τον λογαριασμό Google σε αυτή τη συσκευή;')) return
+    if (!window.confirm('Αποσύνδεση από τον λογαριασμό Google σε αυτή τη συσκευή; Τα δεδομένα μένουν και εδώ και στον λογαριασμό.')) {
+      return
+    }
     await signOut()
     setResult(null)
   }
 
   if (session === undefined) return null
+  const fine = !status.running && !status.problem && !!state?.at
   return (
     <section className="card account-card">
       {session ? (
@@ -64,16 +69,32 @@ export default function AccountSettings() {
             <span className="row-value account-email">{session.email}</span>
           </div>
           <div className="row">
-            <span className="row-label">Σύνδεση με τον server</span>
-            <span className={server === true ? 'row-value status-ok' : 'row-value'}>
-              {server === 'checking' ? '…' : server ? 'Ενεργή' : 'Χωρίς internet'}
+            <span className="row-label">Συγχρονισμός</span>
+            <span className={fine ? 'row-value sync-status status-ok' : 'row-value sync-status'}>
+              {statusText(status, state)}
             </span>
           </div>
+          {pending > 0 && (
+            <div className="row">
+              <span className="row-label">Περιμένουν να ανέβουν</span>
+              <span className="row-value sync-pending">{changes(pending)}</span>
+            </div>
+          )}
           <p className="card-text">
-            Αυτό είναι το πρώτο βήμα: μόνο η σύνδεση. Τα δεδομένα σου δεν ανεβαίνουν ακόμα, ο συγχρονισμός έρχεται στο
-            επόμενο.
+            Τα δεδομένα σου συγχρονίζονται με αυτόν τον λογαριασμό. Σε άλλη συσκευή, άνοιξε το myProgress και συνδέσου με
+            τον ίδιο λογαριασμό Google.
           </p>
+          {status.tooBig > 0 && (
+            <p className="message message--error" role="status">
+              {status.tooBig === 1
+                ? 'Μία σημείωση είναι πολύ μεγάλη για να ανέβει (πολλές φωτογραφίες). Μένει σε αυτή τη συσκευή.'
+                : `${status.tooBig} σημειώσεις είναι πολύ μεγάλες για να ανέβουν (πολλές φωτογραφίες). Μένουν σε αυτή τη συσκευή.`}
+            </p>
+          )}
           <div className="btn-stack">
+            <button type="button" className="btn" disabled={status.running} onClick={() => void syncNow()}>
+              Συγχρονισμός τώρα
+            </button>
             <button type="button" className="btn" onClick={() => void handleSignOut()}>
               Αποσύνδεση
             </button>
@@ -82,8 +103,8 @@ export default function AccountSettings() {
       ) : (
         <>
           <p className="card-text">
-            Σύνδεσε τον λογαριασμό σου Google, για να κρατάς τα δεδομένα σου και σε άλλη συσκευή. Πρώτο βήμα: μόνο η
-            σύνδεση, χωρίς να ανεβαίνει τίποτα.
+            Σύνδεσε τον λογαριασμό σου Google, για να έχεις τα δεδομένα σου και σε άλλη συσκευή και να μη χαθούν αν
+            αλλάξεις κινητό. Κρατιούνται στον server της εφαρμογής, μόνο για τον λογαριασμό σου.
           </p>
           <div className="btn-stack">
             <button type="button" className="btn google-btn" disabled={busy} onClick={signIn}>
@@ -95,11 +116,7 @@ export default function AccountSettings() {
       )}
       {result && (
         <p className={`message message--${result.ok ? 'ok' : 'error'}`} role="status">
-          {result.ok
-            ? `Συνδέθηκες ως ${result.email}.`
-            : result.error === 'expired'
-              ? 'Η σύνδεση έληξε. Συνδέσου ξανά.'
-              : signInErrorText(result.error)}
+          {result.ok ? `Συνδέθηκες ως ${result.email}.` : signInErrorText(result.error)}
         </p>
       )}
     </section>
@@ -107,7 +124,7 @@ export default function AccountSettings() {
 }
 
 /** Google's "G", in its colours. */
-function GoogleMark() {
+export function GoogleMark() {
   return (
     <svg className="google-mark" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
       <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />

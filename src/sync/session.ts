@@ -1,5 +1,5 @@
 // This phone's session with the worker, after signing in with Google. Device-only: never in a backup.
-import { SYNC_SESSION_KEY, db, getMeta, setMeta } from '../db'
+import { SYNC_SESSION_KEY, SYNC_STATE_KEY, db, getMeta, setMeta } from '../db'
 import { PUSH_SERVER_URL } from '../push/config'
 import type { GoogleAnswer } from './google'
 
@@ -62,20 +62,20 @@ export async function finishGoogleSignIn(answer: GoogleAnswer): Promise<SignInRe
   return result
 }
 
-/** Asks the worker whether the session still holds: true, false (signed out there), or null (no answer). */
-export async function checkSession(session: SyncSession): Promise<boolean | null> {
-  try {
-    const response = await fetch(`${PUSH_SERVER_URL}/auth/me`, { headers: { Authorization: `Bearer ${session.token}` } })
-    if (response.status === 401) return false
-    return response.ok ? true : null
-  } catch {
-    return null
-  }
+/** Forgets the session and how far the sync came: signing in again (maybe another account) starts over. */
+const forget = () => db.meta.bulkDelete([SYNC_SESSION_KEY, SYNC_STATE_KEY])
+
+/** The worker no longer knows this session (it expired or was removed): sign in again. */
+export async function expireSession(expired: SyncSession): Promise<void> {
+  if ((await getSession())?.token !== expired.token) return
+  await forget()
+  report({ ok: false, error: 'expired' })
 }
 
+/** Stops syncing on this phone. Its data stays here, and on the server. */
 export async function signOut(): Promise<void> {
   const session = await getSession()
-  await db.meta.delete(SYNC_SESSION_KEY)
+  await forget()
   if (!session) return
   try {
     await fetch(`${PUSH_SERVER_URL}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${session.token}` } })
@@ -90,5 +90,6 @@ export function signInErrorText(error: string): string {
   if (error === 'not_allowed') return 'Αυτός ο λογαριασμός δεν έχει πρόσβαση.'
   if (error === 'offline') return 'Δεν υπάρχει σύνδεση στο internet. Δοκίμασε ξανά.'
   if (error === 'state' || error === 'nonce') return 'Η σύνδεση δεν ολοκληρώθηκε. Δοκίμασε ξανά.'
+  if (error === 'expired') return 'Η σύνδεση έληξε. Συνδέσου ξανά.'
   return `Η σύνδεση απέτυχε (${error}). Δοκίμασε ξανά.`
 }

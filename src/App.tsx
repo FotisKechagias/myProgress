@@ -58,6 +58,7 @@ import { watchTyping } from './lib/unsaved'
 import { AccountsProvider } from './finance/useAccounts'
 import { syncNotifications } from './push/client'
 import { PREFS_KEY, migratePrefs } from './push/rules'
+import { startAutoSync, whenSynced } from './sync/sync'
 
 /** Modules that have their own screens; the rest show what is coming. */
 const BUILT: ModuleId[] = ['finance', 'calendar', 'diet', 'workout', 'programming', 'jw', 'notes']
@@ -125,7 +126,8 @@ function useOnOpen(task: () => void) {
   }, [task])
 }
 
-const addFixed = () => void addDueFixedExpenses()
+// After the other devices' changes are in (if signed in), so a month's expense is not added twice.
+const addFixed = () => void whenSynced().then(() => addDueFixedExpenses())
 /** Earlier versions put the number of unanswered water reminders on the icon; clear what is left of it. */
 const clearBadge = () => {
   const nav = navigator as Navigator & { clearAppBadge?: () => Promise<void> }
@@ -183,6 +185,7 @@ function useOpenFromNotification() {
 }
 
 export default function App() {
+  useEffect(() => startAutoSync(), [])
   useOnOpen(addFixed)
   useOnOpen(clearBadge)
   useEffect(() => {

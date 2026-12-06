@@ -14,5 +14,14 @@
     "ALLOWED_ORIGINS": "https://fotiskechagias.github.io,http://localhost:5173,http://localhost:4173,http://127.0.0.1:4173",
     "GOOGLE_CLIENT_ID": "619549896907-pkfhukulpm5ebrpt55jjbftqodpbcqqk.apps.googleusercontent.com"
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Data sync: one row per item, per Google account (migrations/).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "myprogress-sync",
+      "database_id": "0702fb5c-8ed3-4fa5-b3b6-47054bdffa97",
+      "migrations_dir": "migrations"
+    }
+  ]
 }

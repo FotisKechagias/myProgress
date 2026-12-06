@@ -6,6 +6,7 @@ import type { BibleRead } from './jw/bible'
 import type { ServiceDay } from './jw/service'
 import type { Folder, Note } from './notes/model'
 import type { StudySession } from './programming/study'
+import { SYNC_ROWS, trackChanges, type SyncRow } from './sync/track'
 import type { WorkoutSession } from './workout/model'
 
 /** Small key/value store for app settings (e.g. when the last backup was made). */
@@ -19,8 +20,23 @@ export const PUSH_DEVICE_KEY = 'pushDevice'
 export const PUSH_SYNC_KEY = 'pushSync'
 /** This phone's sign-in with Google (sync/session.ts). */
 export const SYNC_SESSION_KEY = 'syncSession'
+/** How far this phone has come with the account's changes (sync/sync.ts). */
+export const SYNC_STATE_KEY = 'syncState'
+/** When this phone first had something stored (ms), for the backup reminder. */
+export const FIRST_DATA_KEY = 'firstDataAt'
+/** The sets of a workout in progress (workout/sets.ts). */
+export const WORKOUT_SETS_KEY = 'workoutSets'
 /** Settings that belong to this phone only: never put in backups, kept when restoring one. */
-export const DEVICE_ONLY_KEYS = [PUSH_DEVICE_KEY, PUSH_SYNC_KEY, SYNC_SESSION_KEY]
+export const DEVICE_ONLY_KEYS = [PUSH_DEVICE_KEY, PUSH_SYNC_KEY, SYNC_SESSION_KEY, SYNC_STATE_KEY]
+
+/** Settings that the sync leaves on this phone (backups still have those not in DEVICE_ONLY_KEYS). */
+const LOCAL_KEYS = [...DEVICE_ONLY_KEYS, LAST_BACKUP_KEY, FIRST_DATA_KEY, WORKOUT_SETS_KEY]
+/** Running stopwatches, and the one-off upgrades each phone makes to its own data. */
+const LOCAL_PREFIXES = ['stopwatch:', 'migrated:']
+
+/** Whether a meta setting travels to the other devices (the lists, budgets, goals, plans… do). */
+export const isSyncedMeta = (key: unknown): boolean =>
+  typeof key === 'string' && !LOCAL_KEYS.includes(key) && !LOCAL_PREFIXES.some((p) => key.startsWith(p))
 
 // Each module adds its tables in a new db.version(n) as it gets built.
 export const db = new Dexie('myProgress') as Dexie & {
@@ -38,6 +54,7 @@ export const db = new Dexie('myProgress') as Dexie & {
   notes: EntityTable<Note, 'id'>
   service: EntityTable<ServiceDay, 'date'>
   bibleReads: EntityTable<BibleRead, 'chapter'>
+  syncRows: EntityTable<SyncRow, 'key'>
 }
 
 db.version(1).stores({
@@ -81,6 +98,14 @@ db.version(7).stores({
   bibleReads: 'chapter, date',
 })
 
+// Sync: one entry per row, with when it last changed and whether the server has that change yet.
+db.version(8).stores({
+  [SYNC_ROWS]: 'key, pending',
+})
+
+// Every write to a synced table notes its rows in syncRows (sync/track.ts).
+db.use(trackChanges((table, key) => table !== 'meta' || isSyncedMeta(key)))
+
 export async function getMeta<T>(key: string): Promise<T | undefined> {
   const row = await db.meta.get(key)
   return row?.value as T | undefined
@@ -90,8 +115,11 @@ export async function setMeta(key: string, value: unknown): Promise<void> {
   await db.meta.put({ key, value })
 }
 
+/** The tables of the app's data: all but the sync's own notes. */
+export const dataTables = () => db.tables.filter((t) => t.name !== SYNC_ROWS)
+
 /** True once any module has stored something (settings don't count). */
 export async function hasUserData(): Promise<boolean> {
-  const counts = await Promise.all(db.tables.filter((t) => t.name !== 'meta').map((t) => t.count()))
+  const counts = await Promise.all(dataTables().filter((t) => t.name !== 'meta').map((t) => t.count()))
   return counts.some((c) => c > 0)
 }

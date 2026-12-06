@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, Navigate } from 'react-router'
 import { Icon } from '../components/Icon'
-import { LAST_BACKUP_KEY, getMeta, hasUserData, setMeta } from '../db'
+import { FIRST_DATA_KEY, LAST_BACKUP_KEY, getMeta, hasUserData, setMeta } from '../db'
 import { formatDayMonth, formatWeekday } from '../lib/date'
 import { isStandalone, readFlag, writeFlag } from '../lib/storage'
+import { getSession } from '../sync/session'
 import TodayWidgets from './TodayWidgets'
 import { WELCOME_FLAG, needsWelcome } from './Welcome'
 
@@ -13,24 +14,27 @@ const INSTALL_HINT_FLAG = 'installHintDismissed'
 const BACKUP_REMINDER_DAYS = 14
 /** No reminder in the first days of use: one entry is not worth a backup yet. */
 const BACKUP_GRACE_DAYS = 3
-/** When this phone first had something stored (ms), to know how long it has been used. */
-const FIRST_DATA_KEY = 'firstDataAt'
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** Shown when the app has been used for a few days and there is no backup in the last two weeks. */
+/**
+ * Shown when the app has been used for a few days and there is no backup in the last two weeks.
+ * Not while signed in with Google: the account keeps a copy.
+ */
 function BackupReminder() {
   const state = useLiveQuery(async () => {
-    const [hasData, last, first] = await Promise.all([
+    const [hasData, last, first, session] = await Promise.all([
       hasUserData(),
       getMeta<string>(LAST_BACKUP_KEY),
       getMeta<number>(FIRST_DATA_KEY),
+      getSession(),
     ])
-    return { hasData, last, first }
+    return { hasData, last, first, synced: !!session }
   }, [])
   useEffect(() => {
     if (state?.hasData && !state.first) void setMeta(FIRST_DATA_KEY, Date.now())
   }, [state])
   if (!state?.hasData || !state.first || Date.now() - state.first < BACKUP_GRACE_DAYS * DAY_MS) return null
+  if (state.synced) return null
 
   const daysAgo = state.last ? Math.floor((Date.now() - new Date(state.last).getTime()) / DAY_MS) : null
   if (daysAgo !== null && daysAgo < BACKUP_REMINDER_DAYS) return null

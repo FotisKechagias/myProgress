@@ -1,10 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router'
+import { GoogleMark } from '../components/AccountSettings'
 import { Icon } from '../components/Icon'
 import ListEditor from '../components/ListEditor'
 import { accountUsed, accountsStore } from '../finance/accounts'
 import { getHiddenModules } from '../lib/hiddenModules'
 import { isStandalone, readFlag, requestPersistentStorage, writeFlag } from '../lib/storage'
+import { startGoogleSignIn } from '../sync/google'
 import { exerciseUsed, exercisesStore, renamed } from '../workout/exercises'
 import { ModuleSwitches } from './HideApps'
 
@@ -25,6 +27,13 @@ export default function Welcome() {
     // Asked here, on a tap, when the app is on the home screen: the best moment for the device to say yes.
     void requestPersistentStorage()
     void navigate('/', { replace: true })
+  }
+
+  /** A second device: sign in, and the data comes from the account (Google brings the app back to Settings). */
+  function fromAccount() {
+    writeFlag(WELCOME_FLAG, true)
+    void requestPersistentStorage()
+    startGoogleSignIn()
   }
 
   return (
@@ -79,12 +88,18 @@ export default function Welcome() {
         </span>
         <div className="hint-text">
           <strong>Τα δεδομένα σου μένουν σε αυτό το iPhone</strong>
-          <p>Δεν ανεβαίνουν πουθενά. Κάνε πού και πού ένα αντίγραφο ασφαλείας από τις Ρυθμίσεις.</p>
+          <p>
+            Ανεβαίνουν μόνο αν συνδεθείς με Google (Ρυθμίσεις → Λογαριασμός), για να τα έχεις και σε άλλη συσκευή.
+          </p>
         </div>
       </section>
 
       <button type="button" className="btn btn-primary btn-big welcome-start" onClick={start}>
         Ξεκίνα
+      </button>
+      <button type="button" className="btn google-btn welcome-account" onClick={fromAccount}>
+        <GoogleMark />
+        Έχω ήδη λογαριασμό
       </button>
     </main>
   )

@@ -1,11 +1,14 @@
 import { exportDB, importInto, peakImportFile } from 'dexie-export-import'
-import { DEVICE_ONLY_KEYS, db, type MetaRow } from '../db'
+import { DEVICE_ONLY_KEYS, dataTables, db, type MetaRow } from '../db'
+import { SYNC_ROWS } from '../sync/track'
 import { toKey } from './date'
 
 /** This phone's own settings (e.g. its notification identity) never travel in a backup. */
 const isDeviceOnly = (table: string, value: unknown) =>
   table === 'meta' && DEVICE_ONLY_KEYS.includes((value as MetaRow).key)
 const shareable = (table: string, value: unknown) => !isDeviceOnly(table, value)
+/** The sync's notes about this phone's rows are not data: they stay out of backups. */
+const skipTables = [SYNC_ROWS]
 
 export type DeliveryResult = 'shared' | 'downloaded' | 'cancelled' | 'needs-tap'
 
@@ -13,7 +16,7 @@ export type DeliveryResult = 'shared' | 'downloaded' | 'cancelled' | 'needs-tap'
 export class BackupFileError extends Error {}
 
 export async function createBackupFile(): Promise<File> {
-  const blob = await exportDB(db, { filter: shareable })
+  const blob = await exportDB(db, { filter: shareable, skipTables })
   return new File([blob], `myProgress-backup-${toKey(new Date())}.json`, { type: 'application/json' })
 }
 
@@ -45,9 +48,11 @@ export async function deliverBackupFile(file: File): Promise<DeliveryResult> {
   return 'downloaded'
 }
 
+// Clearing goes through the sync's tracking like any deletion: with sync on, the restore
+// reaches the other devices too (what is not in the backup is deleted there as well).
 async function clearAllTables() {
-  await db.transaction('rw', db.tables, async () => {
-    await Promise.all(db.tables.map((t) => t.clear()))
+  await db.transaction('rw', dataTables(), async () => {
+    await Promise.all(dataTables().map((t) => t.clear()))
   })
 }
 
@@ -58,7 +63,7 @@ export async function restoreFromFile(file: File): Promise<void> {
     throw new BackupFileError('Το αρχείο δεν είναι αντίγραφο ασφαλείας του myProgress.')
   }
 
-  const previous = await exportDB(db)
+  const previous = await exportDB(db, { skipTables })
   const deviceOnly = (await db.meta.bulkGet(DEVICE_ONLY_KEYS)).filter((row): row is MetaRow => !!row)
   try {
     await clearAllTables()
@@ -68,11 +73,12 @@ export async function restoreFromFile(file: File): Promise<void> {
       acceptChangedPrimaryKey: true,
       overwriteValues: true,
       filter: shareable,
+      skipTables,
     })
     await db.meta.bulkPut(deviceOnly)
   } catch (err) {
     await clearAllTables()
-    await importInto(db, previous, { overwriteValues: true })
+    await importInto(db, previous, { overwriteValues: true, skipTables })
     throw err
   }
 }

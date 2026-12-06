@@ -4849,3 +4849,19 @@ html.is-locked body > :not(.lock-screen) {
 .account-card .card-text {
   color: var(--text-2);
 }
+
+/* ---------- Sync ---------- */
+
+/* On the first screen of a second device: the data comes from the account instead. */
+.welcome-page .welcome-start {
+  margin-bottom: 10px;
+}
+
+.welcome-account {
+  width: 100%;
+  margin-bottom: calc(env(safe-area-inset-bottom) + 16px);
+}
+
+.sync-pending {
+  font-variant-numeric: tabular-nums;
+}

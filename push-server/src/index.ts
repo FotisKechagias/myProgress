@@ -1,10 +1,13 @@
 import type { DeviceUpdate, PushMessage, Rule, SubscriptionJSON } from '../../src/push/protocol'
 import { AuthError, SESSION_TTL_S, bearer, emailAllowed, newSessionToken, verifyGoogleIdToken, type Session } from './auth'
 import { dueRules } from './schedule'
+import { SyncError, pullItems, pushItems } from './sync'
 import { sendPush, type VapidKeys } from './webpush'
 
 export interface Env {
   STORE: KVNamespace
+  /** Data sync (migrations/). */
+  DB: D1Database
   VAPID_PUBLIC_KEY: string
   /** Secret: set with `wrangler secret put VAPID_PRIVATE_KEY`. */
   VAPID_PRIVATE_KEY: string
@@ -241,6 +244,28 @@ async function handleAuth(action: string, request: Request, env: Env): Promise<{
   throw new HttpError(404, 'not found')
 }
 
+// ---------- data sync ----------
+
+async function handleSync(action: string, request: Request, env: Env): Promise<Response | { status: number; data: unknown }> {
+  const { session: signedIn } = await session(request, env)
+  try {
+    if (action === 'pull' && request.method === 'GET') {
+      const since = Number(new URL(request.url).searchParams.get('since') ?? '0')
+      if (!Number.isSafeInteger(since) || since < 0) throw new HttpError(400, 'invalid since')
+      return new Response(await pullItems(env.DB, signedIn.sub, since), { status: 200 })
+    }
+    if (action === 'push' && request.method === 'POST') {
+      const n = new URL(request.url).searchParams.get('n') ?? ''
+      const count = /^\d{1,4}$/.test(n) ? Number(n) : NaN
+      return { status: 200, data: await pushItems(env.DB, signedIn.sub, await request.arrayBuffer(), count) }
+    }
+  } catch (err) {
+    if (err instanceof SyncError) throw new HttpError(err.status, err.message)
+    throw err
+  }
+  throw new HttpError(404, 'not found')
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     const cors = corsHeaders(request, env)
@@ -250,14 +275,23 @@ export default {
     if (request.method === 'GET' && pathname === '/') return json({ ok: true, service: 'myProgress push' }, 200, cors)
 
     const auth = /^\/auth\/(google|me|logout)$/.exec(pathname)
+    const sync = /^\/sync\/(pull|push)$/.exec(pathname)
     const match = /^\/devices\/([A-Za-z0-9-]{8,64})(?:\/(test|delete))?$/.exec(pathname)
-    if (!auth && (!match || request.method !== 'POST')) return json({ error: 'not found' }, 404, cors)
+    if (!auth && !sync && (!match || request.method !== 'POST')) return json({ error: 'not found' }, 404, cors)
 
     try {
-      const { status, data } = auth
+      const answer = auth
         ? await handleAuth(auth[1], request, env)
-        : await handleDevice(match![1], match![2] ?? 'update', request, env)
-      return json(data, status, cors)
+        : sync
+          ? await handleSync(sync[1], request, env)
+          : await handleDevice(match![1], match![2] ?? 'update', request, env)
+      if (answer instanceof Response) {
+        // A pull is JSON text already.
+        const headers = new Headers(cors)
+        headers.set('Content-Type', 'application/json')
+        return new Response(answer.body, { status: answer.status, headers })
+      }
+      return json(answer.data, answer.status, cors)
     } catch (err) {
       if (err instanceof HttpError) return json({ error: err.message }, err.status, cors)
       console.error(err)

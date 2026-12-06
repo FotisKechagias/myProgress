@@ -9,6 +9,7 @@ import { LAST_BACKUP_KEY, getMeta, setMeta } from '../db'
 import { BackupFileError, createBackupFile, deliverBackupFile, restoreFromFile } from '../lib/backup'
 import { formatDateTime } from '../lib/date'
 import { isStoragePersisted, requestPersistentStorage, storageUsage } from '../lib/storage'
+import { getSession } from '../sync/session'
 
 interface Message {
   kind: 'ok' | 'error'
@@ -70,7 +71,10 @@ export default function Settings() {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    if (!window.confirm('Η εισαγωγή θα αντικαταστήσει όλα τα τωρινά δεδομένα με αυτά του αρχείου. Συνέχεια;')) return
+    const everywhere = (await getSession())
+      ? ' Με τον συγχρονισμό, το ίδιο θα γίνει και στις άλλες συσκευές σου.'
+      : ''
+    if (!window.confirm(`Η εισαγωγή θα αντικαταστήσει όλα τα τωρινά δεδομένα με αυτά του αρχείου.${everywhere} Συνέχεια;`)) return
 
     setBusy(true)
     setMessage(null)
