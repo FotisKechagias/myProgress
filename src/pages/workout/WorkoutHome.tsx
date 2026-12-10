@@ -1,17 +1,27 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Fragment } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import BarChart from '../../components/BarChart'
-import { formatDayMonthNumeric, fromKey, relativeDayLabel } from '../../lib/date'
+import { formatDayMonthNumeric, formatMonthYear, fromKey, relativeDayLabel } from '../../lib/date'
 import { formatClock } from '../../lib/duration'
 import { startStopwatch } from '../../lib/stopwatch'
 import { useStopwatch } from '../../lib/useStopwatch'
 import { accentStyle } from '../../modules'
 import { allWorkouts, previousOf } from '../../workout/data'
 import { getExercises } from '../../workout/exercises'
-import { compareWorkouts, exerciseLabel, goalText, personalRecords, repsPerMinute, totalReps } from '../../workout/model'
+import {
+  compareWorkouts,
+  exerciseLabel,
+  goalText,
+  personalRecords,
+  repsPerMinute,
+  totalReps,
+  type Comparison,
+  type WorkoutSession,
+} from '../../workout/model'
 import { clearSets } from '../../workout/sets'
 
 export const WORKOUT_TIMER = 'stopwatch:workout'
@@ -118,25 +128,53 @@ export default function WorkoutHome() {
           </p>
         </section>
       ) : (
-        <section className="card list-card">
-          {list.map((w) => {
-            const c = compareWorkouts(w, previousOf(list, w))
-            return (
-              <Link key={w.id} to={`/workout/${w.id}`} className="list-row">
-                <span className={`verdict-dot verdict-${c.verdict}`} aria-hidden="true" />
-                <span className="list-text">
-                  <span className="list-title">{relativeDayLabel(w.date)}</span>
-                  <span className="list-meta">
-                    {formatClock(w.duration)} · {formatPace(w)}
-                  </span>
-                </span>
-                <span className="list-value">{totalReps(w.reps)}</span>
-                <Icon name="chevronRight" size={18} className="chevron" />
-              </Link>
-            )
-          })}
-        </section>
+        monthsOf(list).map(({ month, workouts }) => (
+          <Fragment key={month}>
+            <h2 className="group-title">
+              {formatMonthYear(fromKey(`${month}-01`)!)} · {workouts.length}{' '}
+              {workouts.length === 1 ? 'προπόνηση' : 'προπονήσεις'}
+            </h2>
+            <section className="card list-card">
+              {workouts.map((w) => {
+                const c = compareWorkouts(w, previousOf(list, w))
+                return (
+                  <Link key={w.id} to={`/workout/${w.id}`} className="list-row">
+                    <span className="list-text">
+                      <span className="list-title">{relativeDayLabel(w.date)}</span>
+                      <span className="list-meta">
+                        {formatClock(w.duration)} · {formatPace(w)}
+                      </span>
+                    </span>
+                    <span className="list-value workout-value">
+                      {totalReps(w.reps)}
+                      <RepsDelta c={c} />
+                    </span>
+                    <Icon name="chevronRight" size={18} className="chevron" />
+                  </Link>
+                )
+              })}
+            </section>
+          </Fragment>
+        ))
       )}
     </main>
+  )
+}
+
+/** One card per month, newest first (the list comes newest first). */
+function monthsOf(list: WorkoutSession[]): { month: string; workouts: WorkoutSession[] }[] {
+  const months = new Map<string, WorkoutSession[]>()
+  for (const w of list) months.set(w.date.slice(0, 7), [...(months.get(w.date.slice(0, 7)) ?? []), w])
+  return [...months].map(([month, workouts]) => ({ month, workouts }))
+}
+
+/** Under the reps, against the workout before: "+3" in green, "−4" in red; "=" for the same reps. */
+function RepsDelta({ c }: { c: Comparison }) {
+  if (c.verdict === 'first') return null
+  const r = c.repsDelta
+  return (
+    <span className={`reps-delta verdict-${c.verdict}`} aria-label={c.message}>
+      {r > 0 ? `+${r}` : r < 0 ? `−${-r}` : '='}
+    </span>
   )
 }

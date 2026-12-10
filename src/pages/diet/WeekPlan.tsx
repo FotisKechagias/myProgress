@@ -5,7 +5,7 @@ import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import { db, getMeta, setMeta } from '../../db'
 import { CHEAT_LABEL, SLOTS, formatKcal } from '../../diet/model'
-import { caloriesOf, portions, shoppingList, weekDays, weekEntries } from '../../diet/plan'
+import { caloriesOf, portions, shoppingList, totalAmount, weekDays, weekEntries, type ShoppingItem } from '../../diet/plan'
 import { addDays, formatWeekRange, fromKey, relativeDayLabel, startOfWeek, toKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
 
@@ -149,13 +149,23 @@ export default function WeekPlan() {
             {shopping.map((item) => (
               <label key={item.key} className={checked.has(item.key) ? 'check-row is-done' : 'check-row'}>
                 <input type="checkbox" checked={checked.has(item.key)} onChange={() => toggle(item.key)} />
-                <span className="check-text">{item.text}</span>
-                {item.count > 1 && <span className="check-count">×{item.count}</span>}
+                <ShoppingText item={item} />
               </label>
             ))}
           </section>
         </>
       )}
     </main>
+  )
+}
+
+/** "400 g κοτόπουλο" when the amounts add up, else the line as written with "×2". */
+function ShoppingText({ item }: { item: ShoppingItem }) {
+  const total = totalAmount(item.text, item.count)
+  return (
+    <>
+      <span className="check-text">{total ?? item.text}</span>
+      {!total && item.count > 1 && <span className="check-count">×{item.count}</span>}
+    </>
   )
 }

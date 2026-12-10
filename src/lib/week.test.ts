@@ -77,7 +77,8 @@ describe('patterns', () => {
   it('mood on the days of a workout, against the others', () => {
     const found = findInsights(base(journal, { days: { ...base([]).days, workout: workouts } }))
     expect(found.map((i) => i.id)).toEqual(['mood-workout'])
-    expect(found[0].text).toBe('Τις μέρες που γυμνάζεσαι, η διάθεσή σου είναι κατά μέσο όρο 4,0 στα 5, ενώ τις άλλες μέρες 3,0.')
+    expect(found[0].title).toBe('Καλύτερη διάθεση τις μέρες με γυμναστική')
+    expect(found[0].text).toBe('4,0 στα 5, έναντι 3,0 τις άλλες μέρες.')
   })
 
   it('nothing from too few days, small differences, or a hidden section', () => {
@@ -95,7 +96,9 @@ describe('patterns', () => {
       return { date, mood: w === 5 ? 5 : w === 1 ? 2 : 3, updatedAt: 1 }
     })
     const found = findInsights(base(list))
-    expect(found.map((i) => i.text)).toContain('Η καλύτερη μέρα σου είναι συνήθως η Παρασκευή (5,0) και η πιο δύσκολη η Δευτέρα (2,0).')
+    const weekday = found.find((i) => i.id === 'mood-weekday')
+    expect(weekday?.title).toBe('Η Παρασκευή είναι συνήθως η καλύτερη μέρα σου')
+    expect(weekday?.text).toBe('Διάθεση 5,0 στα 5. Η πιο δύσκολη: η Δευτέρα (2,0).')
   })
 
   it('money: weekends against weekdays, and the category with the biggest difference', () => {
@@ -108,9 +111,9 @@ describe('patterns', () => {
     }
     const found = findInsights(base([], { spending, firstExpense: day(0) }))
     // Prices are written with a no-break space before the €.
-    expect(found.map((i) => i.text.replace(/ /g, " "))).toEqual([
-      'Στην κατηγορία «Φαγητό» ξοδεύεις τα Σαββατοκύριακα 3 φορές περισσότερα τη μέρα (15,00 € έναντι 5,00 €).',
-      'Τα Σαββατοκύριακα ξοδεύεις κατά μέσο όρο 18,00 € τη μέρα, τις καθημερινές 8,00 €.',
+    expect(found.map((i) => `${i.title} | ${i.text.replace(/ /g, ' ')}`)).toEqual([
+      'Φαγητό: 3 φορές περισσότερα τα Σαββατοκύριακα | 15,00 € τη μέρα, έναντι 5,00 € τις καθημερινές.',
+      'Τα Σαββατοκύριακα ξοδεύεις περισσότερα | 18,00 € τη μέρα, έναντι 8,00 € τις καθημερινές.',
     ])
     expect(findInsights(base([], { spending, firstExpense: day(0), hidden: ['finance'] }))).toEqual([])
   })

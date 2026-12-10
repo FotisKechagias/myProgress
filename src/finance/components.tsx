@@ -31,7 +31,9 @@ export const signClass = (cents: number) => (cents > 0 ? 'is-pos' : cents < 0 ? 
 export function TxRow({ tx }: { tx: Transaction }) {
   const info = txInfo(tx)
   const accounts = useAccounts()
-  const meta = [tx.note ? info.label : null, tx.time, accountLabel(tx.account, accounts)].filter(Boolean).join(' · ')
+  // A note that only repeats the category ("Καφές" for coffee) is not said twice.
+  const note = tx.note && tx.note.trim().toLocaleLowerCase('el') !== info.label.toLocaleLowerCase('el') ? tx.note : ''
+  const meta = [note ? info.label : null, tx.time, accountLabel(tx.account, accounts)].filter(Boolean).join(' · ')
   return (
     <SwipeToDelete onDelete={() => void deleteWithUndo(db.transactions, tx.id, 'Η κίνηση διαγράφηκε')}>
       <Link to={`/finance/tx/${tx.id}`} className="tx-row">
@@ -39,7 +41,7 @@ export function TxRow({ tx }: { tx: Transaction }) {
           <Icon name={info.icon} size={18} />
         </span>
         <span className="tx-text">
-          <span className="tx-title">{tx.note || info.label}</span>
+          <span className="tx-title">{note || info.label}</span>
           <span className="tx-meta">{meta}</span>
         </span>
         <span className={tx.kind === 'income' ? 'tx-amount is-pos' : 'tx-amount'}>

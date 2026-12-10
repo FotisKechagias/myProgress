@@ -118,7 +118,11 @@ export default function History() {
               <span className="list-text">
                 <span className="list-title">{p.label}</span>
                 <span className="list-meta">
-                  <span className="nowrap">Έσοδα {formatSigned(p.income)}</span> ·{' '}
+                  {p.income > 0 && (
+                    <>
+                      <span className="nowrap">Έσοδα {formatSigned(p.income)}</span> ·{' '}
+                    </>
+                  )}
                   <span className="nowrap">Έξοδα {formatSigned(-p.expense)}</span>
                 </span>
               </span>

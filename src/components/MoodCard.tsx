@@ -57,9 +57,11 @@ export default function MoodCard({ date }: { date: string }) {
               aria-checked={day?.energy === e.value}
               aria-label={`${e.value}: ${e.label}`}
               className={(day?.energy ?? 0) >= e.value ? 'energy-step is-fill' : 'energy-step'}
-              style={{ height: `${14 + e.value * 5}px` }}
               onClick={() => pick('energy', e.value)}
-            />
+            >
+              {/* The whole column is the button (44 points tall); the bar grows with the value. */}
+              <span style={{ height: `${14 + e.value * 6}px` }} />
+            </button>
           ))}
         </div>
       </div>

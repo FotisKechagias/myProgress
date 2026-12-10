@@ -7,7 +7,7 @@ import MoreMenu from '../../components/MoreMenu'
 import { formatDayMonthNumeric } from '../../lib/date'
 import TopBar, { DoneButton } from '../../components/TopBar'
 import { db } from '../../db'
-import { addDays, endOfMonth, fromKey, relativeDayLabel, startOfMonth, startOfWeek, toKey, nowTime } from '../../lib/date'
+import { addDays, endOfMonth, formatWeekRange, fromKey, relativeDayLabel, startOfMonth, startOfWeek, toKey } from '../../lib/date'
 import { formatClock, formatHM, parseClock } from '../../lib/duration'
 import { clearStopwatch, elapsedSeconds, pauseStopwatch, resumeStopwatch, startStopwatch } from '../../lib/stopwatch'
 import { daysLeftInWeek, getGoals, setGoal } from '../../lib/goals'
@@ -132,23 +132,39 @@ export default function StudyPage() {
       </div>
 
       {days.length > 0 && <h2 className="section-title">Ιστορικό</h2>}
-      {days.map((day) => {
-        const list = data.recent.filter((s) => s.date === day)
-        return (
-          <Fragment key={day}>
-            <h2 className="group-title">
-              {relativeDayLabel(day)} · {formatHM(totalSeconds(list))}
-            </h2>
-            <section className="card list-card">
-              {list.map((s) => (
-                <SessionRow key={s.id} session={s} editing={editing} />
-              ))}
-            </section>
-          </Fragment>
-        )
-      })}
+      {weeksOf(data.recent).map(({ monday, list }) => (
+        <Fragment key={monday}>
+          <h2 className="group-title">
+            {weekTitle(monday, todayKey)} · {formatHM(totalSeconds(list))}
+          </h2>
+          <section className="card list-card">
+            {list.map((s) => (
+              <SessionRow key={s.id} session={s} editing={editing} />
+            ))}
+          </section>
+        </Fragment>
+      ))}
     </main>
   )
+}
+
+/** The sessions in one card per week, newest first. */
+function weeksOf(sessions: StudySession[]): { monday: string; list: StudySession[] }[] {
+  const weeks = new Map<string, StudySession[]>()
+  const sorted = [...sessions].sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt)
+  for (const s of sorted) {
+    const monday = toKey(startOfWeek(fromKey(s.date)!))
+    weeks.set(monday, [...(weeks.get(monday) ?? []), s])
+  }
+  return [...weeks].map(([monday, list]) => ({ monday, list }))
+}
+
+/** "Αυτή την εβδομάδα", "Την προηγούμενη", else "23 Νοε – 29 Νοε". */
+function weekTitle(monday: string, todayKey: string): string {
+  const thisWeek = startOfWeek(fromKey(todayKey)!)
+  if (monday === toKey(thisWeek)) return 'Αυτή την εβδομάδα'
+  if (monday === toKey(addDays(thisWeek, -7))) return 'Την προηγούμενη εβδομάδα'
+  return formatWeekRange(fromKey(monday)!)
 }
 
 /** The last 8 weeks, Monday to Sunday. */
@@ -171,10 +187,9 @@ function SessionRow({ session: s, editing }: { session: StudySession; editing: b
     <div className="list-row">
       <span className="list-text">
         <span className="list-title">{s.note.trim() || 'Μελέτη'}</span>
-        <span className="list-meta">
-          {nowTime(new Date(s.startedAt))} · {formatHM(s.duration)}
-        </span>
+        <span className="list-meta">{relativeDayLabel(s.date)}</span>
       </span>
+      <span className="list-value">{formatHM(s.duration)}</span>
       {editing && (
         <button type="button" className="icon-btn icon-btn--sm row-delete" aria-label="Διαγραφή" onClick={() => void remove()}>
           <Icon name="trash" size={18} />

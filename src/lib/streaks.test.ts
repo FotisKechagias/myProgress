@@ -2,7 +2,16 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, setMeta } from '../db'
 import { DEFAULT_PREFS, PREFS_KEY } from '../push/rules'
-import { checkMilestones, loadTotals, milestoneText, milestonesReached, nextMilestones, reachedMilestones, type Totals } from './milestones'
+import {
+  checkMilestones,
+  loadTotals,
+  milestoneText,
+  milestonesReached,
+  nextMilestones,
+  reachedDays,
+  reachedMilestones,
+  type Totals,
+} from './milestones'
 import { setModuleHidden } from './hiddenModules'
 import { habitDays, loadStreaks, streakLabel, streakOf } from './streaks'
 
@@ -111,6 +120,44 @@ describe('milestones', () => {
     expect(await checkMilestones(totals({ chapters: 101, workouts: 10 }), '2026-12-10', say)).toEqual([])
     expect(say).toHaveBeenCalledTimes(1)
     expect((await milestonesReached()).map((m) => m.id)).toEqual(['workouts-10', 'chapters-100', 'chapters-50'])
+  })
+
+  it('the day each one was reached comes from the data', async () => {
+    const workouts = Array.from({ length: 12 }, (_, i) => ({
+      id: `w${i}`,
+      date: `2026-11-${String(i + 1).padStart(2, '0')}`,
+      startedAt: 1,
+      duration: 60,
+      reps: {},
+      createdAt: 1,
+    }))
+    await db.workouts.bulkPut(workouts)
+    await db.studySessions.bulkPut([
+      { id: 'a', date: '2026-10-05', startedAt: 1, duration: 6 * 3600, note: '', createdAt: 1 },
+      { id: 'b', date: '2026-10-01', startedAt: 1, duration: 3 * 3600, note: '', createdAt: 1 },
+      { id: 'c', date: '2026-10-09', startedAt: 1, duration: 3600, note: '', createdAt: 1 },
+    ])
+    // Reading the 7 days up to yesterday: still a run of 7 while today is not read yet.
+    await db.bibleReads.bulkPut(Array.from({ length: 7 }, (_, i) => ({ chapter: i, date: `2026-12-0${i + 3}` })))
+    const days = await reachedDays('2026-12-10')
+    expect(days['workouts-10']).toBe('2026-11-10')
+    expect(days['workouts-25']).toBeUndefined()
+    expect(days['studyHours-10']).toBe('2026-10-09')
+    expect(days['streak-reading-7']).toBe('2026-12-09')
+  })
+
+  it('those reached before the first check get their real day; older records are corrected once', async () => {
+    await db.workouts.bulkPut(
+      Array.from({ length: 10 }, (_, i) => ({ id: `w${i}`, date: `2026-11-1${i}`, startedAt: 1, duration: 60, reps: {}, createdAt: 1 })),
+    )
+    await checkMilestones(totals({ workouts: 10 }), '2026-12-10', vi.fn())
+    expect(await milestonesReached()).toEqual([{ id: 'workouts-10', date: '2026-11-19' }])
+
+    // A record from before the fix, with the day of the first check
+    await db.meta.put({ key: 'milestone:workouts-10', value: '2026-12-10' })
+    await db.meta.delete('migrated:milestone-days')
+    await checkMilestones(totals({ workouts: 10 }), '2026-12-11', vi.fn())
+    expect(await milestonesReached()).toEqual([{ id: 'workouts-10', date: '2026-11-19' }])
   })
 
   it('a hidden section’s milestones are kept quietly', async () => {

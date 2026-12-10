@@ -1,13 +1,25 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Icon } from '../components/Icon'
 import type { IconName } from '../components/iconNames'
 import PrioritiesCard from '../components/PrioritiesCard'
 import TopBar from '../components/TopBar'
 import { formatMoney } from '../finance/model'
 import { decimalHours } from '../jw/service'
-import { WEEKDAYS_SHORT, addDays, addMonths, formatDayMonthNumeric, formatMonthYear, formatWeekRange, fromKey, fromMonthKey, toKey } from '../lib/date'
+import {
+  WEEKDAYS_SHORT,
+  addDays,
+  addMonths,
+  formatDayMonthNumeric,
+  formatMonthYear,
+  formatWeekRange,
+  fromKey,
+  fromMonthKey,
+  startOfMonth,
+  toKey,
+  toMonthKey,
+} from '../lib/date'
 import { formatHM, formatHoursLong } from '../lib/duration'
 import { getGoals } from '../lib/goals'
 import { average, formatScore, journalBetween, moodFace } from '../lib/journal'
@@ -24,6 +36,7 @@ const join = (...parts: (string | false | 0 | undefined)[]) => parts.filter(Bool
 export default function SummaryPage() {
   const { period } = useParams()
   const [params] = useSearchParams()
+  const navigate = useNavigate()
   const isMonth = period === 'month'
   const now = new Date()
   const { from, to } = isMonth
@@ -38,6 +51,13 @@ export default function SummaryPage() {
   if (!data) return null
   const [t, goals, journal] = data
   const thisWeek = !isMonth && fromKeyStr === mondayKey(now)
+  // Up to this week, or this month so far.
+  const latest = isMonth ? from >= startOfMonth(now) : fromKeyStr >= mondayKey(now)
+  const show = (step: number) =>
+    navigate(
+      isMonth ? `/summary/month?m=${toMonthKey(addMonths(from, step))}` : `/summary/week?d=${toKey(addDays(from, step * 7))}`,
+      { replace: true },
+    )
   // From Friday, the week's review comes with planning the next one.
   const planNext = thisWeek && [5, 6, 0].includes(now.getDay())
 
@@ -69,7 +89,7 @@ export default function SummaryPage() {
     'programming',
     'code',
     'Μελέτη',
-    formatHM(t.studySeconds),
+    t.studySeconds ? formatHM(t.studySeconds) : '—',
     join(
       t.studyTimes ? timesText(t.studyTimes) : 'Καμία καταγραφή',
       !isMonth && goals.studyWeekHours > 0 && `στόχος ${decimalHours(goals.studyWeekHours * 60)} ώρες`,
@@ -87,7 +107,7 @@ export default function SummaryPage() {
           goals.jwMonthHours > 0 && `στόχος ${decimalHours(goals.jwMonthHours * 60)} ώρες`,
         ),
       )
-    : row('/jw/service', 'jw', 'clock', 'Έργο', formatHM(t.serviceMinutes * 60))
+    : row('/jw/service', 'jw', 'clock', 'Έργο', t.serviceMinutes ? formatHM(t.serviceMinutes * 60) : '—')
   const reading = row('/jw/reading', 'jw', 'book', 'Ανάγνωση Γραφής', chaptersText(t.chapters))
   const workout = row(
     '/workout',
@@ -114,8 +134,21 @@ export default function SummaryPage() {
   return (
     <main className="page">
       <TopBar back="/" backLabel="Αρχική" />
-      <h1 className="large-title">{isMonth ? formatMonthYear(from) : 'Εβδομάδα'}</h1>
-      <p className="page-subtitle">{isMonth ? 'Σύνοψη μήνα' : formatWeekRange(from)}</p>
+      <h1 className="large-title">{isMonth ? 'Μήνας' : 'Εβδομάδα'}</h1>
+      <div className="period-nav">
+        <button className="icon-btn" onClick={() => show(-1)} aria-label={isMonth ? 'Προηγούμενος μήνας' : 'Προηγούμενη εβδομάδα'}>
+          <Icon name="chevronLeft" />
+        </button>
+        <h2>{isMonth ? formatMonthYear(from) : formatWeekRange(from)}</h2>
+        <button
+          className="icon-btn"
+          onClick={() => show(1)}
+          disabled={latest}
+          aria-label={isMonth ? 'Επόμενος μήνας' : 'Επόμενη εβδομάδα'}
+        >
+          <Icon name="chevronRight" />
+        </button>
+      </div>
 
       {!isMonth && <WeekMood from={from} journal={journal} />}
 

@@ -126,6 +126,25 @@ export interface ShoppingItem {
   count: number
 }
 
+const AMOUNT = /^(\d+(?:[.,]\d+)?)\s*(g|gr|γρ|kg|ml|l|lt|κ\.?σ\.?|κ\.?γ\.?)?\s+(\S.*)$/iu
+
+/**
+ * What to buy in all: "200 g κοτόπουλο" in 2 portions → "400 g κοτόπουλο" (1.000 g and up in kg, ml in l).
+ * null when it does not add up in words: one portion, no number, or "1 μπανάνα" (the word would need its plural).
+ */
+export function totalAmount(text: string, count: number): string | null {
+  const m = AMOUNT.exec(text)
+  if (count < 2 || !m) return null
+  const [, number, unit = '', name] = m
+  const each = Number(number.replace(',', '.'))
+  if (!unit && each < 2) return null
+  let total = each * count
+  let shown = unit
+  if (/^(g|gr|γρ)$/i.test(unit) && total >= 1000) [total, shown] = [total / 1000, 'kg']
+  if (/^ml$/i.test(unit) && total >= 1000) [total, shown] = [total / 1000, 'l']
+  return `${total.toLocaleString('el-GR', { maximumFractionDigits: 2 })}${shown ? ` ${shown}` : ''} ${name}`
+}
+
 export const ingredientKey = (line: string) => line.trim().replace(/\s+/g, ' ').toLocaleLowerCase('el')
 
 const QUANTITY = /^[\d.,/½¼¾\s-]+(?:(?:g|gr|γρ|kg|κιλ[όά]|ml|l|lt|λίτρ[οα]|κ\.?σ\.?|κ\.?γ\.?|κουτ\.?|φλ\.?|τεμ\.?)\s+)?/iu

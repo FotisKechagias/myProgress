@@ -92,8 +92,9 @@ export default function CalendarDay() {
 function EntryRow({ entry }: { entry: DayEntry }) {
   const content = (
     <>
-      <span>{entry.title}</span>
+      <span className="entry-title">{entry.title}</span>
       {entry.value && <span className="entry-value">{entry.value}</span>}
+      {entry.to && <Icon name="chevronRight" size={16} className="chevron" />}
     </>
   )
   return (

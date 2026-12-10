@@ -15,6 +15,9 @@ export interface Insight {
   icon: IconName
   /** The section it is about (none for mood by weekday). */
   module?: ModuleId
+  /** What goes together, in a few words: "Περισσότερη ενέργεια τις μέρες με γυμναστική". */
+  title: string
+  /** The numbers behind it: "3,8 στα 5, έναντι 2,9 τις άλλες μέρες." */
   text: string
   /** For the order: bigger differences first. */
   weight: number
@@ -29,15 +32,18 @@ const MIN_GROUP = 5
 const MIN_SCORE_DIFF = 0.4
 
 type Activity = HabitId | 'service'
-const ACTIVITIES: { id: Activity; module: ModuleId; icon: IconName; when: string }[] = [
-  { id: 'workout', module: 'workout', icon: 'dumbbell', when: 'που γυμνάζεσαι' },
-  { id: 'reading', module: 'jw', icon: 'book', when: 'που διαβάζεις Γραφή' },
-  { id: 'service', module: 'jw', icon: 'clock', when: 'που κάνεις έργο' },
-  { id: 'study', module: 'programming', icon: 'code', when: 'που μελετάς' },
-  { id: 'water', module: 'diet', icon: 'drop', when: 'που φτάνεις τον στόχο νερού' },
+const ACTIVITIES: { id: Activity; module: ModuleId; icon: IconName; days: string }[] = [
+  { id: 'workout', module: 'workout', icon: 'dumbbell', days: 'τις μέρες με γυμναστική' },
+  { id: 'reading', module: 'jw', icon: 'book', days: 'τις μέρες που διαβάζεις Γραφή' },
+  { id: 'service', module: 'jw', icon: 'clock', days: 'τις μέρες με έργο' },
+  { id: 'study', module: 'programming', icon: 'code', days: 'τις μέρες με μελέτη' },
+  { id: 'water', module: 'diet', icon: 'drop', days: 'τις μέρες που φτάνεις τον στόχο νερού' },
 ]
 
 const WEEKDAYS = ['η Κυριακή', 'η Δευτέρα', 'η Τρίτη', 'η Τετάρτη', 'η Πέμπτη', 'η Παρασκευή', 'το Σάββατο']
+const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase('el') + s.slice(1)
+/** "4,0 στα 5, έναντι 3,0 τις άλλες μέρες." */
+const scoresText = (a: number, b: number) => `${formatScore(a)} στα 5, έναντι ${formatScore(b)} τις άλλες μέρες.`
 
 export interface InsightData {
   todayKey: string
@@ -124,7 +130,8 @@ export function findInsights(data: InsightData): Insight[] {
           id: `mood-${a.id}`,
           icon: a.icon,
           module: a.module,
-          text: `Τις μέρες ${a.when}, η διάθεσή σου είναι κατά μέσο όρο ${formatScore(mood.a)} στα 5, ενώ τις άλλες μέρες ${formatScore(mood.b)}.`,
+          title: `${mood.a > mood.b ? 'Καλύτερη' : 'Πιο χαμηλή'} διάθεση ${a.days}`,
+          text: scoresText(mood.a, mood.b),
           weight: Math.abs(mood.a - mood.b) + 1,
         })
       }
@@ -134,7 +141,8 @@ export function findInsights(data: InsightData): Insight[] {
           id: `energy-${a.id}`,
           icon: a.icon,
           module: a.module,
-          text: `Τις μέρες ${a.when}, η ενέργειά σου είναι κατά μέσο όρο ${formatScore(energy.a)} στα 5, ενώ τις άλλες μέρες ${formatScore(energy.b)}.`,
+          title: `${energy.a > energy.b ? 'Περισσότερη' : 'Λιγότερη'} ενέργεια ${a.days}`,
+          text: scoresText(energy.a, energy.b),
           weight: Math.abs(energy.a - energy.b) + 0.9,
         })
       }
@@ -155,7 +163,8 @@ export function findInsights(data: InsightData): Insight[] {
         out.push({
           id: 'mood-weekday',
           icon: 'calendar',
-          text: `Η καλύτερη μέρα σου είναι συνήθως ${WEEKDAYS[best.w]} (${formatScore(best.score)}) και η πιο δύσκολη ${WEEKDAYS[worst.w]} (${formatScore(worst.score)}).`,
+          title: `${capitalize(WEEKDAYS[best.w])} είναι συνήθως η καλύτερη μέρα σου`,
+          text: `Διάθεση ${formatScore(best.score)} στα 5. Η πιο δύσκολη: ${WEEKDAYS[worst.w]} (${formatScore(worst.score)}).`,
           weight: best.score - worst.score + 0.8,
         })
       }
@@ -179,7 +188,8 @@ export function findInsights(data: InsightData): Insight[] {
           id: 'money-weekend',
           icon: 'wallet',
           module: 'finance',
-          text: `Τα Σαββατοκύριακα ξοδεύεις κατά μέσο όρο ${formatMoney(Math.round(we))} τη μέρα, τις καθημερινές ${formatMoney(Math.round(wd))}.`,
+          title: `Τα Σαββατοκύριακα ξοδεύεις ${we > wd ? 'περισσότερα' : 'λιγότερα'}`,
+          text: `${formatMoney(Math.round(we))} τη μέρα, έναντι ${formatMoney(Math.round(wd))} τις καθημερινές.`,
           weight: Math.min(1.5, hi / lo - 1),
         })
       }
@@ -197,7 +207,8 @@ export function findInsights(data: InsightData): Insight[] {
           id: 'money-weekend-category',
           icon: 'wallet',
           module: 'finance',
-          text: `Στην κατηγορία «${top.label}» ξοδεύεις τα Σαββατοκύριακα ${ratioText(top.ratio)} φορές περισσότερα τη μέρα (${formatMoney(Math.round(top.we))} έναντι ${formatMoney(Math.round(top.wd))}).`,
+          title: `${top.label}: ${ratioText(top.ratio)} φορές περισσότερα τα Σαββατοκύριακα`,
+          text: `${formatMoney(Math.round(top.we))} τη μέρα, έναντι ${formatMoney(Math.round(top.wd))} τις καθημερινές.`,
           weight: Math.min(1.5, top.ratio / 2),
         })
       }
@@ -214,7 +225,8 @@ export function findInsights(data: InsightData): Insight[] {
           id: 'money-mood',
           icon: 'wallet',
           module: 'finance',
-          text: `Τις μέρες με χαμηλή διάθεση ξοδεύεις κατά μέσο όρο ${formatMoney(Math.round(a))}, τις άλλες μέρες ${formatMoney(Math.round(b))}.`,
+          title: 'Τις μέρες με χαμηλή διάθεση ξοδεύεις περισσότερα',
+          text: `${formatMoney(Math.round(a))} τη μέρα, έναντι ${formatMoney(Math.round(b))} τις άλλες μέρες.`,
           weight: Math.min(1.5, a / b - 1) + 0.5,
         })
       }

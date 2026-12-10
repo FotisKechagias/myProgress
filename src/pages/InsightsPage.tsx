@@ -47,7 +47,8 @@ export default function InsightsPage() {
                 <Icon name={i.icon} size={18} />
               </span>
               <span className="list-text">
-                <span className="insight-text">{i.text}</span>
+                <span className="list-title insight-title">{i.title}</span>
+                <span className="list-meta">{i.text}</span>
               </span>
             </div>
           ))}

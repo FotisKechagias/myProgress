@@ -12,6 +12,7 @@ import {
   portions,
   replaceWeek,
   shoppingList,
+  totalAmount,
   weekDays,
   weekEntries,
 } from './plan'
@@ -142,6 +143,20 @@ describe('meal prep and shopping', () => {
     ])
   })
 
+  it('adds up what to buy when the amounts can be added', () => {
+    expect(totalAmount('200 g κοτόπουλο', 2)).toBe('400 g κοτόπουλο')
+    expect(totalAmount('200g γιαούρτι', 6)).toBe('1,2 kg γιαούρτι')
+    expect(totalAmount('250 ml γάλα', 4)).toBe('1 l γάλα')
+    expect(totalAmount('1 κ.σ. ελαιόλαδο', 3)).toBe('3 κ.σ. ελαιόλαδο')
+    expect(totalAmount('1,5 kg πατάτες', 2)).toBe('3 kg πατάτες')
+    expect(totalAmount('3 αυγά', 2)).toBe('6 αυγά')
+    // Not in words: one portion, no number, a single thing whose word would change, fractions
+    expect(totalAmount('200 g κοτόπουλο', 1)).toBeNull()
+    expect(totalAmount('αλάτι', 3)).toBeNull()
+    expect(totalAmount('1 μπανάνα', 3)).toBeNull()
+    expect(totalAmount('½ λεμόνι', 2)).toBeNull()
+  })
+
   it('adds up calories, ignoring cheat meals', () => {
     expect(caloriesOf(entries, meals)).toBe(650 + 520 + 650)
     expect(caloriesOf([entries[3]], meals)).toBeNull()
@@ -228,7 +243,7 @@ describe('stored plans and water', () => {
     const rows = await dietDayProvider.entriesForDay('2026-12-01')
     expect(rows.map((r) => r.title)).toEqual(['Μεσημεριανό: Κοτόπουλο', 'Βραδινό: Cheat meal 🎉', 'Νερό'])
     expect(rows[0].value?.replace(/\s/g, ' ')).toBe('650 kcal')
-    expect(rows[2].value).toBe('1 ναι · 0 όχι')
+    expect(rows[2].value).toBe('1 από 8')
 
     const marks = await daysWithData('2026-11-30', '2026-12-06')
     expect(marks.get('2026-12-01')).toEqual(['diet'])

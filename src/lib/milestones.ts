@@ -8,9 +8,9 @@ import { db, getMeta, setMeta } from '../db'
 import { TOTAL_CHAPTERS } from '../jw/bible'
 import type { ModuleId } from '../modules'
 import { getSyncStatus, onSyncStatus } from '../sync/sync'
-import { toKey } from './date'
+import { addDays, fromKey, toKey } from './date'
 import { getHiddenModules } from './hiddenModules'
-import { loadStreaks, type HabitId } from './streaks'
+import { habitDays, loadStreaks, type HabitId } from './streaks'
 import { showToast } from './toast'
 
 export interface Totals {
@@ -92,8 +92,54 @@ export function nextMilestones(t: Totals): { text: string; left: number; unit: s
   })
 }
 
+/**
+ * The day each milestone reached was reached, from the data itself ('workouts-25' → the day of the 25th workout),
+ * so those reached before the app counted them get their real day, not the day of the first check.
+ * Days in a row: the day the current run reached that many.
+ */
+export async function reachedDays(todayKey: string): Promise<Record<string, string>> {
+  const [reads, workouts, study, service, days] = await Promise.all([
+    db.bibleReads.where('date').above('1900').keys(),
+    db.workouts.orderBy('date').keys(),
+    db.studySessions.toArray(),
+    db.service.toArray(),
+    habitDays(),
+  ])
+  const out: Record<string, string> = {}
+  /** `amounts` sorted by day; a step is reached on the day the running sum gets to step × unit. */
+  const reach = (count: Count, amounts: { date: string; amount: number }[], unit: number) => {
+    const steps = COUNTS[count].steps
+    let sum = 0
+    let i = 0
+    for (const { date, amount } of amounts) {
+      sum += amount
+      while (i < steps.length && sum >= steps[i] * unit) out[`${count}-${steps[i++]}`] = date
+    }
+  }
+  const one = (list: unknown[]) => (list as string[]).sort().map((date) => ({ date, amount: 1 }))
+  const byDay = <T extends { date: string }>(list: T[], amount: (row: T) => number) =>
+    [...list].sort((a, b) => a.date.localeCompare(b.date)).map((row) => ({ date: row.date, amount: amount(row) }))
+  reach('chapters', one(reads), 1)
+  reach('workouts', one(workouts), 1)
+  reach('studyHours', byDay(study, (s) => s.duration), 3600)
+  reach('serviceHours', byDay(service, (s) => s.minutes), 60)
+
+  const today = fromKey(todayKey)!
+  for (const habit of Object.keys(HABITS) as HabitId[]) {
+    const done = new Set(days[habit])
+    // The current run ends today, or yesterday while today is not done yet.
+    let start = done.has(todayKey) ? today : addDays(today, -1)
+    if (!done.has(toKey(start))) continue
+    while (done.has(toKey(addDays(start, -1)))) start = addDays(start, -1)
+    for (const n of STREAK_STEPS) out[`streak-${habit}-${n}`] = toKey(addDays(start, n - 1))
+  }
+  return out
+}
+
 export const MILESTONE_PREFIX = 'milestone:'
 const CHECKED_KEY = 'migrated:milestones'
+/** Milestones recorded before reachedDays get their real day once. */
+const DAYS_FIXED_KEY = 'migrated:milestone-days'
 
 /** The milestones reached, newest first: { id, text, date }. */
 export async function milestonesReached(): Promise<{ id: string; date: string }[]> {
@@ -122,8 +168,22 @@ export async function checkMilestones(totals: Totals, todayKey: string, say = sh
   const fresh = all.filter((_, i) => !have[i])
   const checkedBefore = !!(await getMeta<boolean>(CHECKED_KEY))
   if (!checkedBefore) await setMeta(CHECKED_KEY, true)
+  const daysFixed = !!(await getMeta<boolean>(DAYS_FIXED_KEY))
+  if (!fresh.length && daysFixed) return []
+
+  // A day from the data is never later than today (a sync may bring data older than the last check).
+  const days = await reachedDays(todayKey)
+  const dayOf = (id: string) => (days[id] && days[id] < todayKey ? days[id] : todayKey)
+  if (!daysFixed) {
+    const earlier = have.flatMap((row) => {
+      const id = row && String(row.key).slice(MILESTONE_PREFIX.length)
+      return row && id && days[id] && days[id] < String(row.value) ? [{ key: row.key, value: days[id] }] : []
+    })
+    if (earlier.length) await db.meta.bulkPut(earlier)
+    await setMeta(DAYS_FIXED_KEY, true)
+  }
   if (!fresh.length) return []
-  await db.meta.bulkPut(fresh.map((m) => ({ key: MILESTONE_PREFIX + m.id, value: todayKey })))
+  await db.meta.bulkPut(fresh.map((m) => ({ key: MILESTONE_PREFIX + m.id, value: dayOf(m.id) })))
   if (!checkedBefore) return []
   const hidden = await getHiddenModules()
   const shown = fresh.filter((m) => !hidden.includes(m.module))
