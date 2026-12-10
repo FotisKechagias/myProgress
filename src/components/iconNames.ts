@@ -58,3 +58,4 @@ export type IconName =
   | 'arrowDown'
   | 'eyeSlash'
   | 'lock'
+  | 'flame'

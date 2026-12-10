@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../components/Icon'
 import MoreMenu from '../components/MoreMenu'
@@ -11,6 +12,7 @@ export default function AppsPage() {
   const hidden = useLiveQuery(getHiddenModules, [])
   if (!hidden) return null
   const shown = MODULES.filter((m) => m.id !== 'calendar' && !hidden.includes(m.id))
+  const goals = ['jw', 'diet', 'workout', 'programming'].some((id) => !hidden.includes(id as (typeof hidden)[number]))
 
   return (
     <main className="page">
@@ -54,6 +56,20 @@ export default function AppsPage() {
             Εμφάνιση
           </Link>
         </section>
+      )}
+      {goals && (
+        <nav className="module-list goals-link" aria-label="Πρόοδος">
+          <Link to="/goals" className="module-btn" style={{ '--accent': 'var(--streak)' } as CSSProperties}>
+            <span className="module-icon">
+              <Icon name="flame" />
+            </span>
+            <span className="module-text">
+              <span className="module-title">Στόχοι</span>
+              <span className="module-sub">Εβδομάδα, σερί και ορόσημα</span>
+            </span>
+            <Icon name="chevronRight" size={20} className="chevron" />
+          </Link>
+        </nav>
       )}
     </main>
   )

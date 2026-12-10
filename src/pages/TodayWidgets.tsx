@@ -8,9 +8,11 @@ import { FROM_HOME } from '../components/TopBar'
 import { answerWater } from '../components/WaterCard'
 import { categoryInfo, formatMoney, formatMoneyWhole } from '../finance/model'
 import { formatChapters, formatCount, planStatus, setRead, statusText, statusTone } from '../jw/bible'
+import { decimalHours } from '../jw/service'
 import { toKey } from '../lib/date'
 import { formatClock, formatHM } from '../lib/duration'
 import { showToast } from '../lib/toast'
+import { streakLabel, type Streak } from '../lib/streaks'
 import { agenda, loadToday, mealNow, type Today } from '../lib/today'
 import { useStopwatch } from '../lib/useStopwatch'
 import { accentStyle, type ModuleId } from '../modules'
@@ -18,13 +20,34 @@ import { WORKOUT_TIMER } from './workout/WorkoutHome'
 
 const WATER_STYLE = { '--accent': 'var(--water)' } as CSSProperties
 
-function Head({ icon, label }: { icon: IconName; label: string }) {
+function Head({ icon, label, streak }: { icon: IconName; label: string; streak?: Streak }) {
   return (
     <span className="widget-head">
       <span className="widget-icon">
         <Icon name={icon} size={14} />
       </span>
-      {label}
+      <span className="widget-head-label">{label}</span>
+      {streak && <StreakBadge streak={streak} />}
+    </span>
+  )
+}
+
+/** "🔥 12": days in a row, from two on. Faded while today is still to do. */
+function StreakBadge({ streak }: { streak: Streak }) {
+  if (streak.current < 2) return null
+  return (
+    <span className={streak.doneToday ? 'streak-badge' : 'streak-badge is-pending'} role="img" aria-label={streakLabel(streak)}>
+      <Icon name="flame" size={13} />
+      {streak.current}
+    </span>
+  )
+}
+
+/** A thin bar along the bottom of a tile: the week's or month's goal. */
+function TileProgress({ progress, label }: { progress: number; label: string }) {
+  return (
+    <span className="widget-progress" role="img" aria-label={label}>
+      <span style={{ width: `${Math.min(1, progress) * 100}%` }} />
     </span>
   )
 }
@@ -69,6 +92,14 @@ export default function TodayWidgets() {
           value={<Roll value={data.serviceMinutes}>{data.serviceMinutes ? formatHM(data.serviceMinutes * 60) : '—'}</Roll>}
           done={data.serviceMinutes > 0}
           span={tile}
+          progress={
+            data.goals.jwMonthHours > 0 && (
+              <TileProgress
+                progress={data.monthServiceMinutes / (data.goals.jwMonthHours * 60)}
+                label={`Τον μήνα ${decimalHours(data.monthServiceMinutes)} από ${decimalHours(data.goals.jwMonthHours * 60)} ώρες`}
+              />
+            )
+          }
         />
       )}
       {show('workout') && (
@@ -92,6 +123,15 @@ export default function TodayWidgets() {
           done={data.workoutReps !== null}
           live={!!workout.state}
           span={tile}
+          streak={data.streaks.workout}
+          progress={
+            data.goals.workoutsWeek > 0 && (
+              <TileProgress
+                progress={data.weekWorkouts / data.goals.workoutsWeek}
+                label={`Αυτή την εβδομάδα ${data.weekWorkouts} από ${data.goals.workoutsWeek} προπονήσεις`}
+              />
+            )
+          }
         />
       )}
       {show('finance') && (
@@ -147,7 +187,7 @@ function Reading({ data, todayKey }: { data: Today; todayKey: string }) {
   return (
     <section className="widget widget--row" style={style}>
       <Link to="/jw/reading" state={FROM_HOME} className="widget-main">
-        <Head icon="book" label="Ανάγνωση Γραφής" />
+        <Head icon="book" label="Ανάγνωση Γραφής" streak={data.streaks.reading} />
         <span className="widget-title-row">
           <span className="widget-title">{title}</span>
           {s.day >= 0 && <span className={`widget-status is-${statusTone(s)}`}>{statusText(s)}</span>}
@@ -193,7 +233,7 @@ function Water({ data, span }: { data: Today; span: number }) {
   return (
     <section className={reached ? 'widget widget--half is-reached' : 'widget widget--half'} style={spanStyle(WATER_STYLE, span)}>
       <Link to="/diet/water" state={FROM_HOME} className="widget-main">
-        <Head icon="drop" label="Νερό" />
+        <Head icon="drop" label="Νερό" streak={data.streaks.water} />
         <span className="widget-value">
           <Roll value={data.waterYes}>{data.waterYes}</Roll>
           {data.waterGoal > 0 && <small>από {data.waterGoal}</small>}
@@ -259,9 +299,12 @@ interface TileProps {
   live?: boolean
   /** Columns out of six. */
   span: number
+  streak?: Streak
+  /** A TileProgress, for a goal. */
+  progress?: ReactNode
 }
 
-function Tile({ module, icon, label, to, value, done, live, span }: TileProps) {
+function Tile({ module, icon, label, to, value, done, live, span, streak, progress }: TileProps) {
   return (
     <Link
       to={to}
@@ -273,10 +316,14 @@ function Tile({ module, icon, label, to, value, done, live, span }: TileProps) {
         <span className="widget-icon">
           <Icon name={icon} size={14} />
         </span>
-        {live ? <span className="widget-live" aria-label="Σε εξέλιξη" /> : done && <Icon name="check" size={16} className="widget-done" />}
+        <span className="widget-tile-marks">
+          {streak && <StreakBadge streak={streak} />}
+          {live ? <span className="widget-live" aria-label="Σε εξέλιξη" /> : done && <Icon name="check" size={16} className="widget-done" />}
+        </span>
       </span>
       <span className="widget-value">{value}</span>
       <span className="widget-label">{label}</span>
+      {progress}
     </Link>
   )
 }

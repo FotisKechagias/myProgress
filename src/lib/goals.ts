@@ -1,4 +1,4 @@
-// Hour goals: field service per month and study per week. Kept with the data, so they are in backups.
+// Goals: field service hours per month, study hours and workouts per week. Kept with the data (synced, in backups).
 import { getMeta, setMeta } from '../db'
 import { endOfMonth } from './date'
 
@@ -7,17 +7,26 @@ export interface Goals {
   jwMonthHours: number
   /** Study hours per week (Monday–Sunday). 0 = no goal. */
   studyWeekHours: number
+  /** Workouts per week (Monday–Sunday). 0 = no goal. */
+  workoutsWeek: number
 }
 
 export const GOALS_KEY = 'goals'
-const NO_GOALS: Goals = { jwMonthHours: 0, studyWeekHours: 0 }
+const NO_GOALS: Goals = { jwMonthHours: 0, studyWeekHours: 0, workoutsWeek: 0 }
 
 export async function getGoals(): Promise<Goals> {
   return { ...NO_GOALS, ...(await getMeta<Partial<Goals>>(GOALS_KEY)) }
 }
 
-export async function setGoal(key: keyof Goals, hours: number): Promise<void> {
-  await setMeta(GOALS_KEY, { ...(await getGoals()), [key]: hours })
+export async function setGoal(key: keyof Goals, value: number): Promise<void> {
+  await setMeta(GOALS_KEY, { ...(await getGoals()), [key]: value })
+}
+
+/** "3" → 3 times a week. null if it isn't a sensible goal (0–21). */
+export function parseGoalTimes(text: string): number | null {
+  const n = Number(text.trim())
+  if (!text.trim() || !Number.isInteger(n) || n < 0 || n > 21) return null
+  return n
 }
 
 /** "50", "12,5" or "12.5" → hours (to one decimal). null if it isn't a sensible goal. */

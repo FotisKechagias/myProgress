@@ -21,6 +21,8 @@ import Home from './pages/Home'
 import ModulePlaceholder from './pages/ModulePlaceholder'
 import Settings from './pages/Settings'
 import SiriPage from './pages/SiriPage'
+import GoalsPage from './pages/GoalsPage'
+import { watchMilestones } from './lib/milestones'
 import Welcome from './pages/Welcome'
 import EventFormPage from './pages/calendar/EventForm'
 import DietHome from './pages/diet/DietHome'
@@ -187,6 +189,8 @@ function useOpenFromNotification() {
 
 export default function App() {
   useEffect(() => startAutoSync(), [])
+  // A short message the first time something adds up to a round number (lib/milestones.ts).
+  useEffect(() => watchMilestones(), [])
   useOnOpen(addFixed)
   useOnOpen(clearBadge)
   useEffect(() => {
@@ -206,6 +210,7 @@ export default function App() {
         <Route path="/welcome" element={<Welcome />} />
         <Route path="/apps" element={<AppsPage />} />
         <Route path="/apps/hide" element={<HideApps />} />
+        <Route path="/goals" element={<GoalsPage />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/settings/siri" element={<SiriPage />} />
         <Route path="/day-close" element={<DayClose />} />

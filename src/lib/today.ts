@@ -8,8 +8,10 @@ import { getPlan, readChapters, type ReadingPlan } from '../jw/bible'
 import type { ModuleId } from '../modules'
 import { getPrefs } from '../push/rules'
 import { totalReps } from '../workout/model'
-import { fromKey } from './date'
+import { endOfMonth, fromKey, startOfMonth, startOfWeek, toKey } from './date'
+import { getGoals, type Goals } from './goals'
 import { getHiddenModules } from './hiddenModules'
+import { loadStreaks, type HabitId, type Streak } from './streaks'
 
 export interface TodayMeal {
   slot: MealSlot
@@ -38,11 +40,17 @@ export interface Today {
   events: Occurrence[]
   /** Sections the user hid: their widgets are left out. */
   hidden: ModuleId[]
+  streaks: Record<HabitId, Streak>
+  goals: Goals
+  /** Workouts since Monday. */
+  weekWorkouts: number
+  /** Field service this month. */
+  monthServiceMinutes: number
 }
 
 export async function loadToday(todayKey: string): Promise<Today> {
   const day = fromKey(todayKey)!
-  const [plan, read, planned, logs, prefs, txs, frequent, balances, service, workouts, events, hidden] = await Promise.all([
+  const [plan, read, planned, logs, prefs, txs, frequent, balances, service, workouts, events, hidden, streaks, goals, weekWorkouts, month] = await Promise.all([
     getPlan(),
     readChapters(),
     db.mealPlan.where('date').equals(todayKey).toArray(),
@@ -55,6 +63,10 @@ export async function loadToday(todayKey: string): Promise<Today> {
     db.workouts.where('date').equals(todayKey).toArray(),
     db.events.toArray(),
     getHiddenModules(),
+    loadStreaks(todayKey),
+    getGoals(),
+    db.workouts.where('date').between(toKey(startOfWeek(day)), todayKey, true, true).count(),
+    db.service.where('date').between(toKey(startOfMonth(day)), toKey(endOfMonth(day)), true, true).toArray(),
   ])
   const found = await db.meals.bulkGet(planned.flatMap((e) => (e.mealId ? [e.mealId] : [])))
   const meals = new Map(found.filter((m): m is Meal => !!m).map((m) => [m.id, m]))
@@ -78,6 +90,10 @@ export async function loadToday(todayKey: string): Promise<Today> {
     workoutReps: workouts.length ? workouts.reduce((sum, w) => sum + totalReps(w.reps), 0) : null,
     events: occurrencesBetween(events, day, day),
     hidden,
+    streaks,
+    goals,
+    weekWorkouts,
+    monthServiceMinutes: month.reduce((sum, d) => sum + d.minutes, 0),
   }
 }
 

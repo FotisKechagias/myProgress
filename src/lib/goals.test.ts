@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
-import { daysLeftInMonth, daysLeftInWeek, getGoals, goalStatus, parseGoalHours, setGoal } from './goals'
+import { daysLeftInMonth, daysLeftInWeek, getGoals, goalStatus, parseGoalHours, parseGoalTimes, setGoal } from './goals'
 
 beforeEach(async () => {
   await db.delete()
@@ -10,10 +10,19 @@ beforeEach(async () => {
 
 describe('hour goals', () => {
   it('start empty and are saved one by one', async () => {
-    expect(await getGoals()).toEqual({ jwMonthHours: 0, studyWeekHours: 0 })
+    expect(await getGoals()).toEqual({ jwMonthHours: 0, studyWeekHours: 0, workoutsWeek: 0 })
     await setGoal('jwMonthHours', 50)
     await setGoal('studyWeekHours', 7.5)
-    expect(await getGoals()).toEqual({ jwMonthHours: 50, studyWeekHours: 7.5 })
+    await setGoal('workoutsWeek', 3)
+    expect(await getGoals()).toEqual({ jwMonthHours: 50, studyWeekHours: 7.5, workoutsWeek: 3 })
+  })
+
+  it('read a number of times a week', () => {
+    expect(parseGoalTimes('3')).toBe(3)
+    expect(parseGoalTimes(' 0 ')).toBe(0)
+    expect(parseGoalTimes('2,5')).toBeNull()
+    expect(parseGoalTimes('40')).toBeNull()
+    expect(parseGoalTimes('')).toBeNull()
   })
 
   it('read hours typed with a comma or a dot', () => {
