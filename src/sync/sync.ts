@@ -23,6 +23,11 @@ export interface SyncState {
   cursor: number
   /** When a sync last went through (ms). */
   at?: number
+  /**
+   * The tables this phone knew when it synced. An older version skips the rows of a table it does not
+   * have yet; once it has the table, everything is pulled again, so those rows come in too.
+   */
+  tables?: string[]
 }
 
 export type SyncProblem = 'offline' | 'server'
@@ -234,6 +239,10 @@ async function syncOnce(): Promise<void> {
       await markAllPending()
       state = { cursor: 0 }
     }
+    const tables = [...SYNCED_TABLES]
+    // A table this phone did not have before: pull everything again (what is here already is skipped).
+    const newTable = tables.some((t) => !state!.tables?.includes(t))
+    state = { ...state, cursor: newTable ? 0 : state.cursor, tables }
 
     let cursor = state.cursor
     for (;;) {
@@ -252,7 +261,7 @@ async function syncOnce(): Promise<void> {
       if (res.base === cursor) cursor = res.seq
       await saveState(session, { ...state, cursor })
     }
-    await saveState(session, { cursor, at: Date.now() })
+    await saveState(session, { cursor, at: Date.now(), tables })
     setStatus({ running: false, tooBig })
   } catch (err) {
     if (!(err instanceof SyncFailure)) console.error(err)

@@ -3,6 +3,7 @@ import type { CalendarEvent } from './calendar/events'
 import type { Meal, PlanEntry, WaterLog } from './diet/model'
 import type { AccountRow, FixedExpense, Transaction } from './finance/model'
 import type { BibleRead } from './jw/bible'
+import type { JournalDay } from './lib/journal'
 import type { ServiceDay } from './jw/service'
 import type { Folder, Note } from './notes/model'
 import type { StudySession } from './programming/study'
@@ -56,6 +57,7 @@ export const db = new Dexie('myProgress') as Dexie & {
   notes: EntityTable<Note, 'id'>
   service: EntityTable<ServiceDay, 'date'>
   bibleReads: EntityTable<BibleRead, 'chapter'>
+  journal: EntityTable<JournalDay, 'date'>
   syncRows: EntityTable<SyncRow, 'key'>
 }
 
@@ -103,6 +105,11 @@ db.version(7).stores({
 // Sync: one entry per row, with when it last changed and whether the server has that change yet.
 db.version(8).stores({
   [SYNC_ROWS]: 'key, pending',
+})
+
+// How the day was (the evening's day close): mood, energy and a phrase, one row per day.
+db.version(9).stores({
+  journal: 'date',
 })
 
 // Every write to a synced table notes its rows in syncRows (sync/track.ts).

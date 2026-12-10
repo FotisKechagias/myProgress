@@ -253,6 +253,19 @@ describe('syncNow', () => {
     expect(worker.items.get('transactions "a"')!.d).toMatchObject({ amount: 2 })
   })
 
+  it('a phone that did not have a table yet pulls everything again, once', async () => {
+    await signIn()
+    // Another device wrote a day's mood; this phone, on an older version, went past it.
+    worker.push([item('journal', '2026-12-09', 5, { date: '2026-12-09', mood: 4, updatedAt: 5 })])
+    await setMeta(SYNC_STATE_KEY, { cursor: worker.seq, at: 1 })
+    await syncNow()
+    expect(await db.journal.get('2026-12-09')).toMatchObject({ mood: 4 })
+    expect((await getMeta<SyncState>(SYNC_STATE_KEY))!.tables).toContain('journal')
+    worker.pulled = []
+    await syncNow()
+    expect(worker.pulled).toEqual([])
+  })
+
   it('offline: says so, and the changes wait', async () => {
     await signIn()
     await db.transactions.add(tx('a'))

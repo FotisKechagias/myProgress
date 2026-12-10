@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, Navigate } from 'react-router'
 import { Icon } from '../components/Icon'
+import WeekChip from '../components/WeekChip'
 import { FIRST_DATA_KEY, LAST_BACKUP_KEY, getMeta, hasUserData, setMeta } from '../db'
-import { formatDayMonth, formatWeekday } from '../lib/date'
+import { formatDayMonth, formatWeekday, toKey } from '../lib/date'
+import { weekOnHome } from '../lib/priorities'
 import { isStandalone, readFlag, writeFlag } from '../lib/storage'
 import { getSession } from '../sync/session'
 import TodayWidgets from './TodayWidgets'
@@ -17,10 +19,10 @@ const BACKUP_GRACE_DAYS = 3
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
- * Shown when the app has been used for a few days and there is no backup in the last two weeks.
+ * When the app has been used for a few days and there is no backup in the last two weeks: how long ago.
  * Not while signed in with Google: the account keeps a copy.
  */
-function BackupReminder() {
+function useBackupReminder(): { daysAgo: number | null } | null {
   const state = useLiveQuery(async () => {
     const [hasData, last, first, session] = await Promise.all([
       hasUserData(),
@@ -38,7 +40,10 @@ function BackupReminder() {
 
   const daysAgo = state.last ? Math.floor((Date.now() - new Date(state.last).getTime()) / DAY_MS) : null
   if (daysAgo !== null && daysAgo < BACKUP_REMINDER_DAYS) return null
+  return { daysAgo }
+}
 
+function BackupReminder({ daysAgo }: { daysAgo: number | null }) {
   const text =
     daysAgo === null ? 'Δεν έχεις κάνει ακόμα αντίγραφο ασφαλείας' : `Τελευταίο αντίγραφο ασφαλείας πριν από ${daysAgo} μέρες`
   return (
@@ -100,6 +105,8 @@ export default function Home() {
   const [checkWelcome] = useState(needsWelcome)
   const welcome = useLiveQuery(async () => checkWelcome && !(await hasUserData()), [checkWelcome])
   const [install, setInstall] = useState(() => !isStandalone() && !readFlag(INSTALL_HINT_FLAG))
+  const backup = useBackupReminder()
+  const week = useLiveQuery(() => weekOnHome(new Date()), [toKey(now)])
   useEffect(() => {
     // Someone who used the app before this page existed never sees it.
     if (welcome === false && checkWelcome) writeFlag(WELCOME_FLAG, true)
@@ -121,8 +128,10 @@ export default function Home() {
               setInstall(false)
             }}
           />
+        ) : backup ? (
+          <BackupReminder daysAgo={backup.daysAgo} />
         ) : (
-          <BackupReminder />
+          week && <WeekChip week={week} />
         )}
       </header>
 

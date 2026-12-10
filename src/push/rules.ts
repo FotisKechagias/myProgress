@@ -123,7 +123,7 @@ export function summaryRules(prefs: NotificationPrefs): Rule[] {
       push: {
         kind: 'week-summary',
         title: 'Σύνοψη εβδομάδας',
-        body: 'Δες πώς πήγε η εβδομάδα σου.',
+        body: 'Δες πώς πήγε η εβδομάδα σου και όρισε 3 προτεραιότητες για την επόμενη.',
         url: '#/summary/week',
         ttl: 12 * 3600,
       },

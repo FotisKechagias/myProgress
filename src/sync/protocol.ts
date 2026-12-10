@@ -16,6 +16,7 @@ export const SYNCED_TABLES = [
   'notes',
   'service',
   'bibleReads',
+  'journal',
 ] as const
 
 export type SyncedTable = (typeof SYNCED_TABLES)[number]

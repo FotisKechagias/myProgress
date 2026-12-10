@@ -3,12 +3,15 @@ import type { ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Icon } from '../components/Icon'
 import type { IconName } from '../components/iconNames'
+import PrioritiesCard from '../components/PrioritiesCard'
 import TopBar from '../components/TopBar'
 import { formatMoney } from '../finance/model'
 import { decimalHours } from '../jw/service'
-import { addMonths, formatMonthYear, formatWeekRange, fromKey, fromMonthKey, toKey } from '../lib/date'
+import { WEEKDAYS_SHORT, addDays, addMonths, formatDayMonthNumeric, formatMonthYear, formatWeekRange, fromKey, fromMonthKey, toKey } from '../lib/date'
 import { formatHM, formatHoursLong } from '../lib/duration'
 import { getGoals } from '../lib/goals'
+import { average, formatScore, journalBetween, moodFace } from '../lib/journal'
+import { mondayKey, nextMondayKey } from '../lib/priorities'
 import { chaptersText, monthRange, timesText, totalsBetween, weekRange } from '../lib/summary'
 import { accentStyle, type ModuleId } from '../modules'
 
@@ -28,9 +31,15 @@ export default function SummaryPage() {
     : weekRange(fromKey(params.get('d') ?? undefined) ?? now)
   const fromKeyStr = toKey(from)
 
-  const data = useLiveQuery(() => Promise.all([totalsBetween(from, to), getGoals()]), [fromKeyStr, isMonth])
+  const data = useLiveQuery(
+    () => Promise.all([totalsBetween(from, to), getGoals(), journalBetween(fromKeyStr, toKey(to))]),
+    [fromKeyStr, isMonth],
+  )
   if (!data) return null
-  const [t, goals] = data
+  const [t, goals, journal] = data
+  const thisWeek = !isMonth && fromKeyStr === mondayKey(now)
+  // From Friday, the week's review comes with planning the next one.
+  const planNext = thisWeek && [5, 6, 0].includes(now.getDay())
 
   const row = (to: string, module: ModuleId, icon: IconName, label: string, value: string, meta?: string): ReactNode =>
     t.hidden.includes(module) ? null : (
@@ -108,8 +117,26 @@ export default function SummaryPage() {
       <h1 className="large-title">{isMonth ? formatMonthYear(from) : 'Εβδομάδα'}</h1>
       <p className="page-subtitle">{isMonth ? 'Σύνοψη μήνα' : formatWeekRange(from)}</p>
 
+      {!isMonth && <WeekMood from={from} journal={journal} />}
+
+      {!isMonth && (
+        <>
+          <h2 className="section-title">Προτεραιότητες της εβδομάδας</h2>
+          <PrioritiesCard monday={fromKeyStr} label="Προτεραιότητες της εβδομάδας" />
+        </>
+      )}
+      {planNext && (
+        <>
+          <h2 className="section-title">
+            Η επόμενη εβδομάδα <span className="section-meta">από {formatDayMonthNumeric(fromKey(nextMondayKey(now))!)}</span>
+          </h2>
+          <PrioritiesCard monday={nextMondayKey(now)} label="Προτεραιότητες της επόμενης εβδομάδας" />
+        </>
+      )}
+
+      {!isMonth && <h2 className="section-title">Τα νούμερα</h2>}
       {rows.length ? (
-        <section className="card list-card section-gap">{rows}</section>
+        <section className={isMonth ? 'card list-card section-gap' : 'card list-card'}>{rows}</section>
       ) : (
         <section className="card empty section-gap">
           <span className="empty-icon">
@@ -122,5 +149,55 @@ export default function SummaryPage() {
         </section>
       )}
     </main>
+  )
+}
+
+/** The week's mood, day by day, its average, and what went well. */
+function WeekMood({ from, journal }: { from: Date; journal: Awaited<ReturnType<typeof journalBetween>> }) {
+  const byDate = new Map(journal.map((d) => [d.date, d]))
+  const days = Array.from({ length: 7 }, (_, i) => toKey(addDays(from, i)))
+  const mood = average(journal.map((d) => d.mood))
+  const energy = average(journal.map((d) => d.energy))
+  const notes = journal.filter((d) => d.note)
+  return (
+    <>
+      <h2 className="section-title">
+        Πώς ήταν{' '}
+        {mood !== null && (
+          <span className="section-meta">
+            διάθεση {formatScore(mood)}
+            {energy !== null && ` · ενέργεια ${formatScore(energy)}`}
+          </span>
+        )}
+      </h2>
+      <section className="card week-mood">
+        <div className="week-mood-days">
+          {days.map((key, i) => (
+            <span key={key} className="week-mood-day">
+              <span className="week-mood-face" aria-label={byDate.get(key)?.mood ? undefined : 'Χωρίς απάντηση'}>
+                {moodFace(byDate.get(key)?.mood) ?? '·'}
+              </span>
+              <span className="week-mood-name">{WEEKDAYS_SHORT[i]}</span>
+            </span>
+          ))}
+        </div>
+        {notes.length > 0 ? (
+          <ul className="week-notes">
+            {notes.map((d) => (
+              <li key={d.date}>
+                <span className="week-note-day">{WEEKDAYS_SHORT[(fromKey(d.date)!.getDay() + 6) % 7]}</span>
+                {d.note}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          mood === null && <p className="card-text">Γράψε πώς ήταν η μέρα στο Κλείσιμο ημέρας, για να τη βλέπεις εδώ.</p>
+        )}
+        <Link to="/insights" className="text-btn week-insights">
+          Μοτίβα
+          <Icon name="chevronRight" size={16} />
+        </Link>
+      </section>
+    </>
   )
 }

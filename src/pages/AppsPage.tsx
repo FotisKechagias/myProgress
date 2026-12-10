@@ -69,6 +69,16 @@ export default function AppsPage() {
             </span>
             <Icon name="chevronRight" size={20} className="chevron" />
           </Link>
+          <Link to="/insights" className="module-btn" style={{ '--accent': 'var(--c-week)' } as CSSProperties}>
+            <span className="module-icon">
+              <Icon name="gauge" />
+            </span>
+            <span className="module-text">
+              <span className="module-title">Μοτίβα</span>
+              <span className="module-sub">Τι πάει μαζί με καλή διάθεση</span>
+            </span>
+            <Icon name="chevronRight" size={20} className="chevron" />
+          </Link>
         </nav>
       )}
     </main>

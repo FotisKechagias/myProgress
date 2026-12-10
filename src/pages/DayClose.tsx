@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate } from 'react-router'
 import FrequentExpenses from '../components/FrequentExpenses'
+import MoodCard from '../components/MoodCard'
 import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
 import WaterCard from '../components/WaterCard'
@@ -173,6 +174,9 @@ export default function DayClose() {
           </section>
         </>
       )}
+
+      <h2 className="section-title">Πώς ήταν η μέρα;</h2>
+      <MoodCard date={todayKey} />
 
       <div className="btn-stack">
         <button className="btn btn-primary" onClick={finish}>
