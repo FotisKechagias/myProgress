@@ -7,6 +7,7 @@ import { formatMoney } from '../finance/model'
 import { serviceBetween } from '../jw/service'
 import { addMonths, toKey, toMonthKey } from '../lib/date'
 import { formatHM, formatHoursLong } from '../lib/duration'
+import { morningText } from '../lib/morning'
 import { monthRange, monthText, totalsBetween, weekRange, weekText } from '../lib/summary'
 import type { PushMessage } from './protocol'
 import { WATER_BODY, WATER_URL, getPrefs } from './rules'
@@ -23,6 +24,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export async function notificationFor(message: PushMessage, now = new Date()): Promise<ShownNotification> {
   const shown = { title: message.title, body: message.body, url: message.url, tag: message.tag }
   try {
+    if (message.kind === 'morning') return { ...shown, body: await morningText(now) }
     if (message.kind === 'day-close') {
       const today = toKey(now)
       const [list, [service], logs, alerts] = await Promise.all([

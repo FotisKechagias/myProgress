@@ -12,6 +12,8 @@ export interface TimedPref {
 }
 
 export interface NotificationPrefs {
+  /** «Η μέρα σου» in the morning: today's events, reading and the week's priority. */
+  morning: TimedPref
   /** One evening notification and one screen for the day: expenses, field service, water. */
   dayClose: TimedPref
   /** Not sent while dayClose is on (it covers expenses). */
@@ -28,6 +30,7 @@ export interface NotificationPrefs {
 export const PREFS_KEY = 'notificationPrefs'
 
 export const DEFAULT_PREFS: NotificationPrefs = {
+  morning: { on: true, time: '08:00' },
   dayClose: { on: true, time: '22:00' },
   financeEvening: { on: true, time: '22:00' },
   water: { on: true, from: '08:00', to: '20:00', every: 90, goal: 8 },
@@ -72,6 +75,25 @@ export const WATER_BODY = 'Ώρα για ένα ποτήρι. Πάτα αφού 
 export const HORIZON_DAYS = 60
 const MAX_EVENT_RULES = 400
 const SUNDAY = 6
+
+/** The morning look at the day; the phone fills in what today holds when it arrives. */
+export function morningRules(prefs: NotificationPrefs): Rule[] {
+  if (!prefs.morning.on) return []
+  return [
+    {
+      id: 'morning',
+      type: 'daily',
+      time: prefs.morning.time,
+      push: {
+        kind: 'morning',
+        title: 'Η μέρα σου',
+        body: 'Δες τι έχεις σήμερα.',
+        url: '#/',
+        ttl: 3 * 3600,
+      },
+    },
+  ]
+}
 
 /** The evening wrap-up: today's expenses, field service and water on one screen. */
 export function dayCloseRules(prefs: NotificationPrefs): Rule[] {
@@ -234,6 +256,7 @@ export function eventRules(events: CalendarEvent[], now: Date): Rule[] {
 export async function buildRules(now = new Date()): Promise<Rule[]> {
   const [prefs, events, water] = await Promise.all([getPrefs(), db.events.toArray(), waterLogsFor(toKey(now))])
   return [
+    ...morningRules(prefs),
     ...dayCloseRules(prefs),
     ...financeRules(prefs),
     ...waterRules(prefs, water, now),

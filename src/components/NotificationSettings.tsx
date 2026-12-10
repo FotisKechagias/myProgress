@@ -176,7 +176,7 @@ export default function NotificationSettings() {
     return (
       <section className="card">
         <p className="card-text">
-          Υπενθύμιση κάθε βράδυ για τα έξοδα, σύνοψη της εβδομάδας και ειδοποιήσεις για τα συμβάντα σου.
+          Η μέρα σου κάθε πρωί, κλείσιμο ημέρας το βράδυ, σύνοψη της εβδομάδας και ειδοποιήσεις για τα συμβάντα σου.
         </p>
         <div className="btn-stack">
           <button
@@ -205,6 +205,11 @@ export default function NotificationSettings() {
         </span>
       </div>
 
+      <PrefRow
+        label="Η μέρα σου (πρωί): ημερολόγιο, ανάγνωση, προτεραιότητα"
+        pref={prefs.morning}
+        onChange={(morning) => savePrefs((p) => ({ ...p, morning }))}
+      />
       <PrefRow
         label="Κλείσιμο ημέρας (έξοδα, έργο, νερό)"
         pref={prefs.dayClose}
