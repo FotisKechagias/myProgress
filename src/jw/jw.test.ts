@@ -53,7 +53,7 @@ describe('field service notifications', () => {
     expect((await notificationFor(message('jw-ask'), evening)).body).toBe('Πόσα λεπτά έργο έκανες σήμερα;')
     await setServiceMinutes('2026-12-02', 60)
     expect((await notificationFor(message('jw-ask'), evening)).body).toBe(
-      'Σήμερα έχεις γράψει 1 ώρα. Πάτα αν θες να το αλλάξεις.',
+      'Σήμερα 1 ώρα. Τον μήνα 1 ώρα. Πάτα αν θες να το αλλάξεις.',
     )
   })
 })

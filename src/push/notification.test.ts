@@ -37,7 +37,9 @@ describe('notificationFor', () => {
     await saveTransaction(tx({ kind: 'expense', amount: 340, date: '2026-12-06' }))
     await saveTransaction(tx({ kind: 'expense', amount: 9999, date: '2026-12-05' }))
     const shown = await notificationFor(message('finance-evening'), now)
-    expect(shown.body.replace(/\s/g, ' ')).toBe('Σήμερα πέρασες 2 κινήσεις, έξοδα 7,90 €. Λείπει κάτι;')
+    expect(shown.title.replace(/\s/g, ' ')).toBe('Σήμερα 7,90 €')
+    // 99,99 € the day before, over the last 30 days: 3,33 € a day.
+    expect(shown.body.replace(/\s/g, ' ')).toBe('2 κινήσεις σήμερα. Περισσότερα από τον μέσο όρο σου (3,33 €). Λείπει κάτι;')
   })
 
   it('water: shows today’s yes answers against the goal; a tap records a «yes»', async () => {
@@ -45,8 +47,10 @@ describe('notificationFor', () => {
     await logWater(false, new Date(2026, 11, 6, 9, 45))
     await logWater(true, new Date(2026, 11, 6, 10, 30))
     await logWater(true, new Date(2026, 11, 5, 10, 30)) // yesterday
-    const shown = await notificationFor(message('water'), now)
-    expect(shown.body).toBe('Ώρα για ένα ποτήρι · σήμερα 2 από 8. Πάτα αφού πιεις.')
+    const shown = await notificationFor(message('water'), new Date(2026, 11, 6, 15, 0))
+    // At 15:00, 2 of 8 is behind (about 4 by now, from 08:00 to 20:00).
+    expect(shown.title).toBe('Λίγο πίσω στο νερό')
+    expect(shown.body).toBe('2 από 8, ενώ ως τώρα θα ήταν καλά γύρω στα 4. Ένα ποτήρι τώρα; Πάτα αφού πιεις.')
     expect(shown.url).toBe('#/diet/water?drank=1')
   })
 
@@ -62,9 +66,7 @@ describe('notificationFor', () => {
     await setServiceMinutes('2026-12-06', 90)
     await logWater(true, new Date(2026, 11, 6, 9, 0))
     const shown = await notificationFor(message('day-close'), now)
-    expect(shown.body.replace(/\s/g, ' ')).toBe(
-      'Σήμερα: έξοδα 4,50 € · έργο 1ώ 30′ · νερό 1 «ναι». Λείπει κάτι; Πάτα για να κλείσεις τη μέρα.',
-    )
+    expect(shown.body.replace(/[ \u00a0]/g, ' ')).toBe('🕐 Έργο 1ώ 30′ · 💶 Έξοδα 4,50 €\n💧 Νερό 1 από 8.\nΠάτα για να κλείσεις τη μέρα.')
   })
 
   it('day close: warns about a category close to its monthly limit', async () => {
@@ -72,9 +74,7 @@ describe('notificationFor', () => {
     await saveTransaction(tx({ kind: 'expense', amount: 3500, category: 'coffee', date: '2026-12-02' }))
     await saveTransaction(tx({ kind: 'expense', amount: 1000, category: 'entertainment', date: '2026-12-03' }))
     const shown = await notificationFor(message('day-close'), now)
-    expect(shown.body.replace(/\s/g, ' ')).toBe(
-      'Σήμερα: έξοδα 0,00 € · έργο 0′ · νερό 0 «ναι». ⚠️ Καφές: 35 € από 40 €. Λείπει κάτι; Πάτα για να κλείσεις τη μέρα.',
-    )
+    expect(shown.body.replace(/[ \u00a0]/g, ' ')).toBe('💶 Δεν έχεις γράψει έξοδα σήμερα.\n⚠️ Καφές: 35 € από 40 €.\nΠάτα για να κλείσεις τη μέρα.')
   })
 
   it('week summary: expenses, study and field service from Monday to Sunday', async () => {
@@ -91,13 +91,13 @@ describe('notificationFor', () => {
     await setServiceMinutes('2026-12-06', 110)
     await setServiceMinutes('2026-11-29', 500) // previous week
     const shown = await notificationFor(message('week-summary'), now)
-    expect(shown.body.replace(/\s/g, ' ')).toBe('Έξοδα 32,40 € · Έσοδα 1.500,00 € · Μελέτη 6ώ 20′ · Έργο 3ώ 20′')
+    expect(shown.body.replace(/[ \u00a0]/g, ' ')).toBe('Έξοδα 32,40 € · Έσοδα 1.500,00 € · Μελέτη 6ώ 20′ · Έργο 3ώ 20′\n🎯 Όρισε 3 προτεραιότητες για την επόμενη.')
     expect(shown.url).toBe('#/summary/week?d=2026-11-30')
   })
 
   it('week summary: a quiet week shows zeros and no income', async () => {
     const shown = await notificationFor(message('week-summary'), now)
-    expect(shown.body.replace(/\s/g, ' ')).toBe('Έξοδα 0,00 € · Μελέτη 0′ · Έργο 0′')
+    expect(shown.body.split('\n')[0].replace(/\s/g, ' ')).toBe('Έξοδα 0,00 € · Μελέτη 0′ · Έργο 0′')
   })
 
   it('month summary: on the 1st, field service hours and study of the month that ended', async () => {
@@ -110,6 +110,7 @@ describe('notificationFor', () => {
       { id: 's3', date: '2026-12-01', startedAt: 3, duration: 3600, note: '', createdAt: 0 }, // this month
     ])
     const shown = await notificationFor(message('month-summary'), new Date(2026, 11, 1, 9, 0))
+    expect(shown.title).toBe('Νοέμβριος σε αριθμούς')
     expect(shown.body).toBe('Τον Νοέμβριο: έργο 12,5 ώρες · μελέτη 24ώ 10′.')
     expect(shown.url).toBe('#/summary/month?m=2026-11')
   })
@@ -127,7 +128,7 @@ describe('notificationFor', () => {
       { chapter: 1, date: '2026-12-01' },
     ])
     let shown = await notificationFor(message('week-summary'), now)
-    expect(shown.body.replace(/\s/g, ' ')).toBe('Έξοδα 0,00 € · Μελέτη 0′ · Έργο 0′ · Γραφή 2 κεφάλαια · Γυμναστική 1 φορά')
+    expect(shown.body.split('\n')[0].replace(/\s/g, ' ')).toBe('Έξοδα 0,00 € · Μελέτη 0′ · Έργο 0′ · Γραφή 2 κεφάλαια · Γυμναστική 1 φορά')
     await setMeta('hiddenModules', ['finance', 'programming', 'jw', 'workout'])
     shown = await notificationFor(message('week-summary'), now)
     expect(shown.body).toBe('Κείμενο server')
@@ -135,8 +136,44 @@ describe('notificationFor', () => {
     expect(shown.body).toBe('Κείμενο server')
   })
 
-  it('other kinds keep the server’s text', async () => {
-    const shown = await notificationFor(message('event'), now)
-    expect(shown).toEqual({ title: 'Τίτλος', body: 'Κείμενο server', url: '#/x', tag: 'event' })
+  it('other kinds, and an event that is gone, keep the server’s text', async () => {
+    expect(await notificationFor(message('event'), now)).toEqual({ title: 'Τίτλος', body: 'Κείμενο server', url: '#/x', tag: 'event' })
+    expect(await notificationFor(message('other'), now)).toEqual({ title: 'Τίτλος', body: 'Κείμενο server', url: '#/x', tag: 'other' })
+  })
+
+  it('event: read again on the phone, with the end time and the note', async () => {
+    await db.events.add({ id: 'ab-c', title: 'Οδοντίατρος', date: '2026-12-07', allDay: false, time: '10:00', duration: 60, repeat: 'none', reminder: 60, note: 'Κάρτα υγείας\nκαι ακτινογραφία', createdAt: 1 })
+    const shown = await notificationFor({ ...message('event'), tag: 'event-ab-c-2026-12-07' }, new Date(2026, 11, 7, 9, 0))
+    expect(shown.title).toBe('Οδοντίατρος')
+    expect(shown.body).toBe('Σε 1ώ · 10:00–11:00\nΚάρτα υγείας')
+  })
+
+  it('day close: a full day, a streak to keep, a closed day', async () => {
+    await db.workouts.add({ id: 'w', date: '2026-12-06', startedAt: 1, duration: 600, reps: { pullups: 30, pushups: 50 }, createdAt: 1 })
+    await setServiceMinutes('2026-12-06', 60)
+    for (let i = 0; i < 8; i++) await logWater(true, new Date(2026, 11, 6, 9 + i, 0))
+    let shown = await notificationFor(message('day-close'), now)
+    expect(['Τι μέρα! 🎉', 'Γεμάτη μέρα 👏']).toContain(shown.title)
+    expect(shown.body.split('\n')[0]).toBe('💪 80 επαναλήψεις · 🕐 Έργο 1ώ · 💧 8/8')
+    await setMeta('dayClosed', '2026-12-06')
+    shown = await notificationFor(message('day-close'), now)
+    expect(shown.title).toBe('Καληνύχτα 🌙')
+    expect(shown.body).toBe('💪 80 επαναλήψεις · 🕐 Έργο 1ώ · 💧 8/8')
+  })
+
+  it('field service in the evening: the month against the goal', async () => {
+    await setMeta('goals', { jwMonthHours: 30 })
+    await setServiceMinutes('2026-12-02', 270)
+    let shown = await notificationFor(message('jw-ask'), now)
+    expect(shown.body).toBe('Τον μήνα 4,5 από 30 ώρες. Πόσα λεπτά έκανες σήμερα;')
+    await setServiceMinutes('2026-12-06', 90)
+    shown = await notificationFor(message('jw-ask'), now)
+    expect(shown.title).toBe('Έργο σήμερα ✓')
+    expect(shown.body).toBe('Σήμερα 1 ώρα και 30 λεπτά. Τον μήνα 6 από 30 ώρες. Πάτα αν θες να το αλλάξεις.')
+  })
+
+  it('morning: a title for the day', async () => {
+    expect((await notificationFor(message('morning'), new Date(2026, 11, 7, 8, 0))).title).toBe('Καλή εβδομάδα! ☀️')
+    expect((await notificationFor(message('morning'), new Date(2026, 11, 11, 8, 0))).title).toBe('Καλή Παρασκευή!')
   })
 })
