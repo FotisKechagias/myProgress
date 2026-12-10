@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { saveFrequent } from "../components/FrequentExpenses";
 import { Icon } from "../components/Icon";
 import type { IconName } from "../components/iconNames";
@@ -26,9 +26,20 @@ import { toKey } from "../lib/date";
 import { formatClock, formatHM } from "../lib/duration";
 import { showToast } from "../lib/toast";
 import { streakLabel, type Streak } from "../lib/streaks";
-import { agenda, loadToday, mealNow, type Today } from "../lib/today";
+import { startOn } from "../calendar/events";
+import {
+  agenda,
+  dayLabel,
+  eventsLeft,
+  loadToday,
+  mealNow,
+  startsIn,
+  type Today,
+} from "../lib/today";
+import { startStopwatch } from "../lib/stopwatch";
 import { useStopwatch } from "../lib/useStopwatch";
 import { accentStyle, type ModuleId } from "../modules";
+import { clearSets } from "../workout/sets";
 import { WORKOUT_TIMER } from "./workout/WorkoutHome";
 
 const WATER_STYLE = { "--accent": "var(--water)" } as CSSProperties;
@@ -83,6 +94,16 @@ function TileProgress({
   );
 }
 
+/** In place of a number that is not there yet: what a tap does ("+ Ώρες", "▶ Έναρξη"). */
+function Cta({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return (
+    <span className="widget-cta">
+      <Icon name={icon} size={15} />
+      {children}
+    </span>
+  );
+}
+
 /** A number that rolls in when it changes (not when the page opens), like the iPhone's counters. */
 function Roll({
   value,
@@ -101,12 +122,12 @@ function Roll({
 }
 
 /** The home page: what there is to do today, from every section, on one screen. */
-export default function TodayWidgets() {
-  const todayKey = toKey(new Date());
+export default function TodayWidgets({ now }: { now: Date }) {
+  const todayKey = toKey(now);
+  const navigate = useNavigate();
   const data = useLiveQuery(() => loadToday(todayKey), [todayKey]);
   const workout = useStopwatch(WORKOUT_TIMER);
   if (!data || workout.loading) return <div className="today-grid" />;
-  const now = new Date();
   const show = (id: ModuleId) => !data.hidden.includes(id);
   // A half widget left alone, or fewer small tiles, take the whole row between them.
   const halves = [show("diet"), show("finance")].filter(Boolean).length;
@@ -115,6 +136,14 @@ export default function TodayWidgets() {
   ).length;
   const half = halves === 1 ? 6 : 3;
   const tile = 6 / Math.max(tiles, 1);
+  // No workout yet today: the tile starts one, like "Έναρξη" in the section.
+  const idleWorkout = !workout.state && data.workoutReps === null;
+
+  async function startWorkout() {
+    await clearSets();
+    await startStopwatch(WORKOUT_TIMER);
+    void navigate("/workout/timer", { state: FROM_HOME });
+  }
 
   return (
     <div className="today-grid">
@@ -130,7 +159,11 @@ export default function TodayWidgets() {
           to="/jw/service?ask=1"
           value={
             <Roll value={data.serviceMinutes}>
-              {data.serviceMinutes ? formatHM(data.serviceMinutes * 60) : "—"}
+              {data.serviceMinutes ? (
+                formatHM(data.serviceMinutes * 60)
+              ) : (
+                <Cta icon="plus">Ώρες</Cta>
+              )}
             </Roll>
           }
           done={data.serviceMinutes > 0}
@@ -153,6 +186,7 @@ export default function TodayWidgets() {
           icon="dumbbell"
           label="Γυμναστική"
           to={workout.state ? "/workout/timer" : "/workout"}
+          onClick={idleWorkout ? () => void startWorkout() : undefined}
           value={
             workout.state ? (
               formatClock(workout.seconds)
@@ -162,7 +196,7 @@ export default function TodayWidgets() {
                 <small>επαν.</small>
               </>
             ) : (
-              "—"
+              <Cta icon="play">Έναρξη</Cta>
             )
           }
           done={data.workoutReps !== null}
@@ -186,7 +220,11 @@ export default function TodayWidgets() {
           label="Χρήματα"
           to={data.balance === null ? "/finance/balances" : "/finance"}
           value={
-            data.balance === null ? "—" : <MoneyValue cents={data.balance} />
+            data.balance === null ? (
+              <Cta icon="plus">Υπόλοιπα</Cta>
+            ) : (
+              <MoneyValue cents={data.balance} />
+            )
           }
           span={tile}
         />
@@ -284,6 +322,22 @@ function Reading({ data, todayKey }: { data: Today; todayKey: string }) {
 
 function Meals({ data, hour }: { data: Today; hour: number }) {
   const current = mealNow(hour);
+  if (!data.meals.length) {
+    return (
+      <Link
+        to="/diet/plan"
+        state={FROM_HOME}
+        className="widget"
+        style={accentStyle("diet")}
+      >
+        <Head icon="bowl" label="Φαγητό σήμερα" />
+        <span className="widget-text">
+          Δεν έχεις πρόγραμμα φαγητού για σήμερα.
+        </span>
+        <Cta icon="plus">Φτιάξε πρόγραμμα</Cta>
+      </Link>
+    );
+  }
   return (
     <Link
       to="/diet"
@@ -292,23 +346,17 @@ function Meals({ data, hour }: { data: Today; hour: number }) {
       style={accentStyle("diet")}
     >
       <Head icon="bowl" label="Φαγητό σήμερα" />
-      {data.meals.length ? (
-        <ul className="widget-meals">
-          {data.meals.map((m) => (
-            <li
-              key={m.slot}
-              className={m.slot === current ? "is-now" : undefined}
-            >
-              <span className="widget-meal-slot">{m.label}</span>
-              <span className="widget-meal-name">{m.name ?? "—"}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <span className="widget-text">
-          Δεν έχεις πρόγραμμα φαγητού για σήμερα.
-        </span>
-      )}
+      <ul className="widget-meals">
+        {data.meals.map((m) => (
+          <li
+            key={m.slot}
+            className={m.slot === current ? "is-now" : undefined}
+          >
+            <span className="widget-meal-slot">{m.label}</span>
+            <span className="widget-meal-name">{m.name ?? "—"}</span>
+          </li>
+        ))}
+      </ul>
     </Link>
   );
 }
@@ -329,11 +377,14 @@ function Water({ data, span }: { data: Today; span: number }) {
           {data.waterGoal > 0 && <small>από {data.waterGoal}</small>}
           {reached && <Icon name="check" size={18} />}
         </span>
+        {data.waterGoal > 0 && (
+          <WaterGlasses yes={data.waterYes} goal={data.waterGoal} />
+        )}
       </Link>
       <div className="widget-actions">
         <button
           type="button"
-          className="widget-btn"
+          className={reached ? "widget-btn widget-btn--soft" : "widget-btn"}
           onClick={() => void answerWater(true)}
         >
           <Icon name="drop" size={17} />
@@ -341,6 +392,27 @@ function Water({ data, span }: { data: Today; span: number }) {
         </button>
       </div>
     </section>
+  );
+}
+
+const MAX_GLASSES = 12;
+
+/** One segment per glass of the goal (a plain bar for a goal of more than twelve). */
+function WaterGlasses({ yes, goal }: { yes: number; goal: number }) {
+  const label = `${yes} από ${goal} ποτήρια`;
+  if (goal > MAX_GLASSES) {
+    return (
+      <span className="water-glasses is-bar" role="img" aria-label={label}>
+        <span style={{ width: `${Math.min(1, yes / goal) * 100}%` }} />
+      </span>
+    );
+  }
+  return (
+    <span className="water-glasses" role="img" aria-label={label}>
+      {Array.from({ length: goal }, (_, i) => (
+        <span key={i} className={i < yes ? "is-on" : undefined} />
+      ))}
+    </span>
   );
 }
 
@@ -404,6 +476,8 @@ interface TileProps {
   streak?: Streak;
   /** A TileProgress, for a goal. */
   progress?: ReactNode;
+  /** Does something right away (starts a workout) instead of opening `to`. */
+  onClick?: () => void;
 }
 
 function Tile({
@@ -417,14 +491,11 @@ function Tile({
   span,
   streak,
   progress,
+  onClick,
 }: TileProps) {
-  return (
-    <Link
-      to={to}
-      state={FROM_HOME}
-      className={live ? "widget widget--tile is-live" : "widget widget--tile"}
-      style={spanStyle(module, span)}
-    >
+  const className = live ? "widget widget--tile is-live" : "widget widget--tile";
+  const content = (
+    <>
       <span className="widget-tile-top">
         <span className="widget-icon">
           <Icon name={icon} size={14} />
@@ -441,6 +512,25 @@ function Tile({
       <span className="widget-value">{value}</span>
       <span className="widget-label">{label}</span>
       {progress}
+    </>
+  );
+  return onClick ? (
+    <button
+      type="button"
+      className={className}
+      style={spanStyle(module, span)}
+      onClick={onClick}
+    >
+      {content}
+    </button>
+  ) : (
+    <Link
+      to={to}
+      state={FROM_HOME}
+      className={className}
+      style={spanStyle(module, span)}
+    >
+      {content}
     </Link>
   );
 }
@@ -454,10 +544,11 @@ function MoneyValue({ cents }: { cents: number }) {
   );
 }
 
-const AGENDA_ROWS = 3;
+const AGENDA_ROWS = 5;
 
 /**
- * Today's events (work, errands…): up to three, with "+" to add one for today.
+ * Today's events (work, errands…): up to five, with "+" to add one for today, and how soon the next one starts.
+ * When nothing is left today, the next one after today too ("Αύριο 09:00 …").
  * Shows fewer when the home page would otherwise need scrolling (a smaller iPhone, bigger text),
  * down to none: then only the count, and a tap on the title opens the day.
  */
@@ -474,7 +565,7 @@ function Agenda({
   const [, setMeasure] = useState(0);
   const [count, setCount] = useState(data.events.length);
   if (count !== data.events.length) {
-    // Other events: measure again from three.
+    // Other events: measure again from five.
     setCount(data.events.length);
     setMax(AGENDA_ROWS);
   }
@@ -487,7 +578,7 @@ function Agenda({
       setMax(max - 1);
   });
   // A new screen size, or the iPhone's text size changed while the app was in the background (main.tsx):
-  // measure again from three.
+  // measure again from five.
   useEffect(() => {
     const again = () => {
       setMax(AGENDA_ROWS);
@@ -501,8 +592,15 @@ function Agenda({
     };
   }, []);
 
-  const { rows, more } = agenda(data.events, now, max);
+  // Nothing left today: the next one after today takes the last row.
+  const upcoming = eventsLeft(data.events, now).length ? null : data.upcoming;
+  const { rows, more } = agenda(
+    data.events,
+    now,
+    upcoming ? Math.max(0, max - 1) : max,
+  );
   const day = `/calendar/${todayKey}`;
+  const open = rows.length || !upcoming ? day : `/calendar/${upcoming.date}`;
   return (
     <section className="widget widget--agenda" style={accentStyle("calendar")}>
       <div className="widget-agenda-head">
@@ -520,23 +618,48 @@ function Agenda({
         </Link>
       </div>
       {max > 0 && (
-        <Link to={day} state={FROM_HOME} className="widget-agenda">
-          {rows.length ? (
+        <Link to={open} state={FROM_HOME} className="widget-agenda">
+          {!data.events.length && (
+            <span className="widget-text">
+              {upcoming ? "Τίποτα σήμερα." : "Τίποτα στο ημερολόγιο σήμερα."}
+            </span>
+          )}
+          {(rows.length > 0 || upcoming) && (
             <ul className="widget-agenda-list">
-              {rows.map(({ event, past, next }) => (
-                <li
-                  key={event.id}
-                  className={past ? "is-past" : next ? "is-next" : undefined}
-                >
+              {rows.map(({ event, date, past, next }) => {
+                const soon =
+                  next && !event.allDay
+                    ? startsIn(startOn(event, date), now)
+                    : null;
+                return (
+                  <li
+                    key={event.id}
+                    className={past ? "is-past" : next ? "is-next" : undefined}
+                  >
+                    <span className="agenda-time">
+                      {event.allDay ? "Όλη μέρα" : event.time}
+                    </span>
+                    <span className="agenda-title">{event.title}</span>
+                    {soon && <span className="agenda-when">{soon}</span>}
+                  </li>
+                );
+              })}
+              {upcoming && (
+                <li className="is-upcoming">
                   <span className="agenda-time">
-                    {event.allDay ? "Όλη μέρα" : event.time}
+                    {dayLabel(upcoming.date, todayKey)}
                   </span>
-                  <span className="agenda-title">{event.title}</span>
+                  <span className="agenda-title">
+                    {!upcoming.event.allDay && upcoming.event.time && (
+                      <>
+                        <span className="agenda-at">{upcoming.event.time}</span>{" "}
+                      </>
+                    )}
+                    {upcoming.event.title}
+                  </span>
                 </li>
-              ))}
+              )}
             </ul>
-          ) : (
-            <span className="widget-text">Τίποτα στο ημερολόγιο σήμερα.</span>
           )}
         </Link>
       )}

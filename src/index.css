@@ -3188,6 +3188,15 @@ body.has-tabbar .page.home-page {
     padding-top: 9px;
     padding-bottom: 9px;
   }
+
+  .today-grid .widget-btn {
+    min-height: 34px;
+  }
+
+  .today-grid .water-glasses {
+    height: 4px;
+    margin: 0;
+  }
 }
 
 .widget {
@@ -3224,12 +3233,48 @@ body.has-tabbar .page.home-page {
   gap: 12px;
 }
 
-a.widget {
+a.widget,
+button.widget {
   transition: transform 0.12s ease;
 }
 
-a.widget:active {
+a.widget:active,
+button.widget:active {
   transform: scale(0.98);
+}
+
+/* A tile that does something right away (starts a workout) looks like the others. */
+button.widget {
+  width: 100%;
+  text-align: left;
+}
+
+/* In place of a number not there yet: what a tap does ("+ Ώρες", "▶ Έναρξη"). */
+.widget-cta {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-text, inherit);
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 650;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.widget-value .widget-cta {
+  min-height: calc(23px * var(--ts, 1));
+}
+
+/* In a small tile, a longer word ("Υπόλοιπα") shrinks to fit the tile's width (cqi) on a smaller iPhone. */
+.widget--tile .widget-cta {
+  gap: 4px;
+  font-size: min(calc(15px * var(--ts, 1)), 16cqi);
 }
 
 .widget-main {
@@ -3424,6 +3469,41 @@ button.widget-check:active {
   margin-top: 2px;
 }
 
+/* Water and money side by side: their buttons on one line, even when one has more above. */
+.widget--half .widget-actions {
+  margin-top: auto;
+}
+
+/* One segment per glass of the day's goal. */
+.water-glasses {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+  margin: 1px 0 2px;
+}
+
+.water-glasses > span {
+  flex: 1;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  transition: background-color 0.3s ease;
+}
+
+.water-glasses > span.is-on {
+  background: var(--accent);
+}
+
+.water-glasses.is-bar {
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.water-glasses.is-bar > span {
+  flex: none;
+  background: var(--accent);
+}
+
 .widget-btn {
   display: inline-flex;
   flex: 1;
@@ -3585,6 +3665,31 @@ button.widget-check:active {
   opacity: 0.5;
 }
 
+.agenda-when {
+  flex: none;
+  align-self: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--ink);
+  font-size: calc(12px * var(--ts, 1));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.agenda-at {
+  margin-right: 2px;
+  color: var(--text-2);
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.widget-agenda .widget-text + .widget-agenda-list {
+  margin-top: 4px;
+}
+
 .widget-more {
   flex: none;
   padding: 2px 8px;
@@ -3597,6 +3702,7 @@ button.widget-check:active {
 
 @media (prefers-reduced-motion: reduce) {
   a.widget:active,
+  button.widget:active,
   .widget-btn:active,
   button.widget-check:active {
     transform: none;
@@ -4224,6 +4330,7 @@ html[data-nav='DISMISS'] .page {
 }
 
 a.widget:active,
+button.widget:active,
 .widget:has(.widget-main:active, .widget-agenda:active),
 .module-btn:active,
 .book-tile:active {
@@ -4690,7 +4797,8 @@ button.list-row {
 
 /* ---------- Install button on the home page (Safari only) ---------- */
 
-.install-pill {
+.install-pill,
+.day-close-pill {
   background: color-mix(in srgb, var(--primary) 12%, var(--surface));
   color: var(--link);
 }

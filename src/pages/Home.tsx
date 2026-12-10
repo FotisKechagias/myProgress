@@ -6,6 +6,8 @@ import { Icon } from '../components/Icon'
 import WeekChip from '../components/WeekChip'
 import { FIRST_DATA_KEY, LAST_BACKUP_KEY, getMeta, hasUserData, setMeta } from '../db'
 import { formatDayMonth, formatWeekday, toKey } from '../lib/date'
+import { DAY_CLOSE_FROM, isDayClosed } from '../lib/today'
+import { useNow } from '../lib/useNow'
 import { weekOnHome } from '../lib/priorities'
 import { isStandalone, readFlag, writeFlag } from '../lib/storage'
 import { getSession } from '../sync/session'
@@ -99,14 +101,27 @@ function InstallPill({ onHide }: { onHide: () => void }) {
   )
 }
 
+/** In the evening, until the day is closed: one tap to the day close. */
+function DayClosePill() {
+  return (
+    <Link to="/day-close" className="backup-pill day-close-pill">
+      <Icon name="moon" size={16} />
+      Κλείσιμο ημέρας
+    </Link>
+  )
+}
+
 export default function Home() {
-  const now = new Date()
+  const now = useNow()
+  const todayKey = toKey(now)
   // The first open from the home screen, with nothing written yet, starts at /welcome.
   const [checkWelcome] = useState(needsWelcome)
   const welcome = useLiveQuery(async () => checkWelcome && !(await hasUserData()), [checkWelcome])
   const [install, setInstall] = useState(() => !isStandalone() && !readFlag(INSTALL_HINT_FLAG))
   const backup = useBackupReminder()
-  const week = useLiveQuery(() => weekOnHome(new Date()), [toKey(now)])
+  const week = useLiveQuery(() => weekOnHome(new Date()), [todayKey])
+  const evening = now.getHours() >= DAY_CLOSE_FROM
+  const closed = useLiveQuery(() => (evening ? isDayClosed(todayKey) : true), [evening, todayKey])
   useEffect(() => {
     // Someone who used the app before this page existed never sees it.
     if (welcome === false && checkWelcome) writeFlag(WELCOME_FLAG, true)
@@ -128,6 +143,8 @@ export default function Home() {
               setInstall(false)
             }}
           />
+        ) : closed === false ? (
+          <DayClosePill />
         ) : backup ? (
           <BackupReminder daysAgo={backup.daysAgo} />
         ) : (
@@ -136,7 +153,7 @@ export default function Home() {
       </header>
 
       {/* Every section is in the "Εφαρμογές" tab. */}
-      <TodayWidgets />
+      <TodayWidgets now={now} />
     </main>
   )
 }

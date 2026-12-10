@@ -5,7 +5,7 @@ import MoodCard from '../components/MoodCard'
 import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
 import WaterCard from '../components/WaterCard'
-import { db } from '../db'
+import { DAY_CLOSED_KEY, db, setMeta } from '../db'
 import { formatChapters, getPlan, planStatus, readChapters } from '../jw/bible'
 import { monthAlerts } from '../finance/budget'
 import { TxRow, budgetText, tint } from '../finance/components'
@@ -54,6 +54,7 @@ export default function DayClose() {
   const show = (id: ModuleId) => !data.hidden.includes(id)
 
   function finish() {
+    void setMeta(DAY_CLOSED_KEY, todayKey)
     showToast('Καληνύχτα! 🌙')
     void navigate('/')
   }

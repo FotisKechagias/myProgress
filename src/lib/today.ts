@@ -1,6 +1,6 @@
 // What the home page's widgets show: today's things to do, from every section.
-import { occurrencesBetween, startOn, type Occurrence } from '../calendar/events'
-import { db } from '../db'
+import { occurrencesBetween, startOn, type CalendarEvent, type Occurrence } from '../calendar/events'
+import { DAY_CLOSED_KEY, db, getMeta } from '../db'
 import { CHEAT_LABEL, SLOTS, type Meal, type MealSlot } from '../diet/model'
 import { countYes, waterLogsFor } from '../diet/water'
 import { getBalances, recentFrequentExpenses, summarize, transactionsBetween, type FrequentExpense } from '../finance/data'
@@ -8,7 +8,8 @@ import { getPlan, readChapters, type ReadingPlan } from '../jw/bible'
 import type { ModuleId } from '../modules'
 import { getPrefs } from '../push/rules'
 import { totalReps } from '../workout/model'
-import { endOfMonth, fromKey, startOfMonth, startOfWeek, toKey } from './date'
+import { addDays, endOfMonth, formatWeekdayDay, fromKey, startOfMonth, startOfWeek, toKey } from './date'
+import { formatHM } from './duration'
 import { getGoals, type Goals } from './goals'
 import { getHiddenModules } from './hiddenModules'
 import { loadStreaks, type HabitId, type Streak } from './streaks'
@@ -38,6 +39,8 @@ export interface Today {
   workoutReps: number | null
   /** Today's events, all-day ones first, then by time. */
   events: Occurrence[]
+  /** The first event after today (in the next two weeks), for when nothing is left today. */
+  upcoming: Occurrence | null
   /** Sections the user hid: their widgets are left out. */
   hidden: ModuleId[]
   streaks: Record<HabitId, Streak>
@@ -89,12 +92,44 @@ export async function loadToday(todayKey: string): Promise<Today> {
     serviceMinutes: service?.minutes ?? 0,
     workoutReps: workouts.length ? workouts.reduce((sum, w) => sum + totalReps(w.reps), 0) : null,
     events: occurrencesBetween(events, day, day),
+    upcoming: nextAfter(events, day),
     hidden,
     streaks,
     goals,
     weekWorkouts,
     monthServiceMinutes: month.reduce((sum, d) => sum + d.minutes, 0),
   }
+}
+
+const UPCOMING_DAYS = 14
+
+/** The first event after `day`, in the next two weeks (all-day ones first, then by time); null if none. */
+export const nextAfter = (events: CalendarEvent[], day: Date): Occurrence | null =>
+  occurrencesBetween(events, addDays(day, 1), addDays(day, UPCOMING_DAYS))[0] ?? null
+
+/** "Αύριο", or the day: "Σάβ 12". */
+export function dayLabel(date: string, todayKey: string): string {
+  const d = fromKey(date)!
+  return date === toKey(addDays(fromKey(todayKey)!, 1)) ? 'Αύριο' : formatWeekdayDay(d)
+}
+
+/**
+ * How soon the next event starts, next to it on the home page: "σε 40′", "σε 2ώ 15′";
+ * "Τώρα" once it has started; null when it is three hours away or more.
+ */
+export function startsIn(start: Date, now: Date): string | null {
+  const minutes = Math.ceil((start.getTime() - now.getTime()) / 60_000)
+  if (minutes <= 0) return 'Τώρα'
+  return minutes < 180 ? `σε ${formatHM(minutes * 60)}` : null
+}
+
+/** From this hour, home offers the day close, until it is done. */
+export const DAY_CLOSE_FROM = 19
+
+/** The day was closed: "Τέλος" on the day close, or its mood was picked (on this phone or another). */
+export async function isDayClosed(todayKey: string): Promise<boolean> {
+  const [closed, journal] = await Promise.all([getMeta<string>(DAY_CLOSED_KEY), db.journal.get(todayKey)])
+  return closed === todayKey || journal?.mood !== undefined
 }
 
 /** The meal of the day it is now: breakfast until 11:00, lunch until 17:00, then dinner. */

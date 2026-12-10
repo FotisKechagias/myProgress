@@ -1,11 +1,12 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { CalendarEvent } from '../calendar/events'
-import { db } from '../db'
 import { logWater } from '../diet/water'
 import { savePlan, setRead } from '../jw/bible'
 import { setServiceMinutes } from '../jw/service'
-import { agenda, eventsLeft, loadToday, mealNow } from './today'
+import { DAY_CLOSED_KEY, db, setMeta } from '../db'
+import { saveJournalDay } from './journal'
+import { agenda, dayLabel, eventsLeft, isDayClosed, loadToday, mealNow, nextAfter, startsIn } from './today'
 
 beforeEach(async () => {
   await db.delete()
@@ -128,5 +129,59 @@ describe('what is current', () => {
     a = agenda(list.slice(0, 2), new Date(2026, 11, 4, 23), 3)
     expect(titles(a)).toEqual(['08:00 past', '09:00 past'])
     expect(agenda([], new Date(), 3)).toEqual({ rows: [], more: 0 })
+  })
+})
+
+describe('the agenda, beyond the next row', () => {
+  it('how soon the next one starts', () => {
+    const at = new Date(2026, 11, 4, 18, 30)
+    const now = (h: number, m: number) => new Date(2026, 11, 4, h, m, 20)
+    expect(startsIn(at, now(18, 0))).toBe('σε 30′')
+    expect(startsIn(at, now(18, 29))).toBe('σε 1′')
+    expect(startsIn(at, now(17, 0))).toBe('σε 1ώ 30′')
+    expect(startsIn(at, now(16, 30))).toBe('σε 2ώ')
+    expect(startsIn(at, now(15, 31))).toBe('σε 2ώ 59′')
+    expect(startsIn(at, now(15, 30))).toBeNull()
+    expect(startsIn(at, now(18, 30))).toBe('Τώρα')
+    expect(startsIn(at, now(19, 10))).toBe('Τώρα')
+  })
+
+  it('the next one after today, within two weeks', () => {
+    const day = new Date(2026, 11, 4)
+    expect(nextAfter([], day)).toBeNull()
+    expect(nextAfter([event('today', { time: '23:00' })], day)).toBeNull()
+    const list = [
+      event('later', { date: '2026-12-10', time: '09:00' }),
+      event('sat', { date: '2026-12-05', time: '18:00' }),
+      event('sat all day', { date: '2026-12-05', allDay: true }),
+      event('far', { date: '2026-12-25', time: '10:00' }),
+    ]
+    expect(nextAfter(list, day)).toMatchObject({ date: '2026-12-05', event: { title: 'sat all day' } })
+    expect(nextAfter(list.slice(3), day)).toBeNull()
+    expect(nextAfter([event('weekly', { date: '2026-11-02', repeat: 'weekly', time: '19:00' })], day)).toMatchObject({ date: '2026-12-07' })
+  })
+
+  it('"Αύριο", or the day', () => {
+    expect(dayLabel('2026-12-05', DAY)).toBe('Αύριο')
+    expect(dayLabel('2026-12-07', DAY)).toBe('Δευ 7')
+    expect(dayLabel('2027-01-01', '2026-12-31')).toBe('Αύριο')
+  })
+
+  it('the day is closed with "Τέλος", or once its mood is picked', async () => {
+    expect(await isDayClosed(DAY)).toBe(false)
+    await setMeta(DAY_CLOSED_KEY, '2026-12-03')
+    expect(await isDayClosed(DAY)).toBe(false)
+    await saveJournalDay(DAY, { energy: 3 })
+    expect(await isDayClosed(DAY)).toBe(false)
+    await saveJournalDay(DAY, { mood: 4 })
+    expect(await isDayClosed(DAY)).toBe(true)
+    await saveJournalDay(DAY, { mood: undefined })
+    await setMeta(DAY_CLOSED_KEY, DAY)
+    expect(await isDayClosed(DAY)).toBe(true)
+  })
+
+  it('loads the next one with the day', async () => {
+    await db.events.bulkPut([event('tomorrow', { date: '2026-12-05', time: '09:00' })])
+    expect((await loadToday(DAY)).upcoming).toMatchObject({ date: '2026-12-05', event: { title: 'tomorrow' } })
   })
 })
