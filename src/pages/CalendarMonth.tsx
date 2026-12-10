@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router'
-import { occurrencesBetween, repeatLabel } from '../calendar/events'
-import { daysWithData } from '../calendar/providers'
+import { colorVar, eventColor, occurrencesBetween, type Occurrence } from '../calendar/events'
+import { entriesForDay } from '../calendar/providers'
+import { EventCard, UpcomingList } from '../components/EventCard'
 import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
 import { db } from '../db'
@@ -10,117 +11,190 @@ import {
   addDays,
   addMonths,
   formatDayMonthYear,
-  formatMonthYear,
+  formatWeekday,
   fromKey,
   fromMonthKey,
   monthGrid,
-  relativeDayLabel,
   startOfMonth,
   toKey,
   toMonthKey,
 } from '../lib/date'
+import { useNow } from '../lib/useNow'
 import { useSwipe } from '../lib/useSwipe'
-import { accentStyle } from '../modules'
+import { accentStyle, moduleById, type ModuleId } from '../modules'
+
+// With the year, Greek gives the month as a name ("Δεκέμβριος"), not "of December" ("Δεκεμβρίου").
+const monthYear = new Intl.DateTimeFormat('el-GR', { month: 'long', year: 'numeric' })
+const monthName = (d: Date) => monthYear.formatToParts(d).find((p) => p.type === 'month')!.value
+const UPCOMING_DAYS = 14
+const MAX_DOTS = 3
 
 export default function CalendarMonth() {
   const [params, setParams] = useSearchParams()
-  const today = new Date()
-  const todayKey = toKey(today)
-  const month = fromMonthKey(params.get('m')) ?? startOfMonth(today)
+  const now = useNow()
+  const todayKey = toKey(now)
+  const month = fromMonthKey(params.get('m')) ?? startOfMonth(now)
+  const isCurrentMonth = toMonthKey(month) === toMonthKey(now)
+  // The day picked in the grid: today in this month, the 1st in another.
+  const picked = fromKey(params.get('d') ?? undefined)
+  const selected = picked && toMonthKey(picked) === toMonthKey(month) ? toKey(picked) : isCurrentMonth ? todayKey : toKey(month)
+
   const days = monthGrid(month)
-  const from = toKey(days[0])
-  const to = toKey(days[days.length - 1])
-  const marked = useLiveQuery(() => daysWithData(from, to), [from, to])
-  const upcoming = useLiveQuery(async () => {
-    const start = fromKey(todayKey)!
-    return occurrencesBetween(await db.events.toArray(), start, addDays(start, 6))
-  }, [todayKey])
-  const isCurrentMonth = toMonthKey(month) === toMonthKey(today)
+  const events = useLiveQuery(() => db.events.toArray(), [])
+  const occurrences = events ? occurrencesBetween(events, days[0], days[days.length - 1]) : []
+  const byDay = new Map<string, Occurrence[]>()
+  for (const o of occurrences) byDay.set(o.date, [...(byDay.get(o.date) ?? []), o])
+  const tomorrow = addDays(fromKey(todayKey)!, 1)
+  const upcoming = events ? occurrencesBetween(events, tomorrow, addDays(tomorrow, UPCOMING_DAYS - 1)) : undefined
 
   const showMonth = (delta: number) => setParams({ m: toMonthKey(addMonths(month, delta)) }, { replace: true })
+  const select = (key: string) => setParams({ m: key.slice(0, 7), d: key }, { replace: true })
   const swipe = useSwipe(
     () => showMonth(1),
     () => showMonth(-1),
   )
 
   return (
-    <main className="page" style={accentStyle('calendar')}>
+    <main className="page cal-page" style={accentStyle('calendar')}>
       <TopBar
         right={
-          !isCurrentMonth && (
-            <button className="text-btn" onClick={() => setParams({}, { replace: true })}>
-              Σήμερα
-            </button>
-          )
+          <>
+            {(!isCurrentMonth || selected !== todayKey) && (
+              <button className="text-btn" onClick={() => setParams({}, { replace: true })}>
+                Σήμερα
+              </button>
+            )}
+            <Link to={`/calendar/event/new?date=${selected}`} className="icon-btn" aria-label="Νέο συμβάν">
+              <Icon name="plus" />
+            </Link>
+          </>
         }
       />
-      <h1 className="large-title">Ημερολόγιο</h1>
-
-      <section className="card calendar" {...swipe}>
-        <div className="cal-head">
+      <div className="cal-title-row">
+        <h1 className="large-title">
+          {capitalize(monthName(month))}
+          {month.getFullYear() !== now.getFullYear() && <span className="cal-year"> {month.getFullYear()}</span>}
+        </h1>
+        <div className="cal-arrows">
           <button className="icon-btn" onClick={() => showMonth(-1)} aria-label="Προηγούμενος μήνας">
             <Icon name="chevronLeft" />
           </button>
-          <h2 className="cal-month">{formatMonthYear(month)}</h2>
           <button className="icon-btn" onClick={() => showMonth(1)} aria-label="Επόμενος μήνας">
             <Icon name="chevronRight" />
           </button>
         </div>
+      </div>
 
+      <section className="card calendar" {...swipe}>
         <div className="cal-grid cal-weekdays" aria-hidden="true">
-          {WEEKDAYS_SHORT.map((w) => (
-            <span key={w}>{w}</span>
+          {WEEKDAYS_SHORT.map((w, i) => (
+            <span key={w} className={i >= 5 ? 'is-weekend' : undefined}>
+              {w}
+            </span>
           ))}
         </div>
 
         <div className="cal-grid">
           {days.map((d) => {
             const key = toKey(d)
+            const list = byDay.get(key) ?? []
             const classes = ['cal-day']
             if (d.getMonth() !== month.getMonth()) classes.push('is-out')
             if (key === todayKey) classes.push('is-today')
+            if (key === selected) classes.push('is-selected')
+            if (key < todayKey) classes.push('is-before')
             return (
-              <Link key={key} to={`/calendar/${key}`} className={classes.join(' ')} aria-label={formatDayMonthYear(d)}>
+              <button
+                key={key}
+                type="button"
+                className={classes.join(' ')}
+                aria-pressed={key === selected}
+                aria-label={`${formatDayMonthYear(d)}${list.length ? `, ${list.length} ${list.length === 1 ? 'συμβάν' : 'συμβάντα'}` : ''}`}
+                onClick={() => select(key)}
+              >
                 <span className="cal-num">{d.getDate()}</span>
                 <span className="cal-dots">
-                  {(marked?.get(key) ?? []).map((m) => (
-                    <i key={m} style={accentStyle(m)} />
+                  {list.slice(0, MAX_DOTS).map((o) => (
+                    <i key={o.event.id} style={{ background: colorVar(eventColor(o.event)) }} />
                   ))}
+                  {list.length > MAX_DOTS && <b>+</b>}
                 </span>
-              </Link>
+              </button>
             )
           })}
         </div>
       </section>
 
-      <div className="btn-stack">
-        <Link to="/calendar/event/new" className="btn btn-primary">
-          <Icon name="plus" size={20} />
-          Νέο συμβάν
+      <DayPanel dateKey={selected} list={byDay.get(selected) ?? []} now={now} isToday={selected === todayKey} />
+
+      <h2 className="section-title">Ερχόμενα</h2>
+      {upcoming &&
+        (upcoming.length ? (
+          <UpcomingList list={upcoming} />
+        ) : (
+          <p className="cal-free">Τίποτα τις επόμενες δύο εβδομάδες.</p>
+        ))}
+    </main>
+  )
+}
+
+const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase('el-GR') + s.slice(1)
+
+/** "Σήμερα", "Αύριο", "Χθες", or "Σάββατο 12": the month is right above. */
+function panelTitle(dateKey: string): string {
+  const d = fromKey(dateKey)!
+  const today = new Date()
+  const near = [
+    [0, 'Σήμερα'],
+    [1, 'Αύριο'],
+    [-1, 'Χθες'],
+  ] as const
+  for (const [delta, label] of near) if (toKey(addDays(today, delta)) === dateKey) return label
+  return `${formatWeekday(d)} ${d.getDate()}`
+}
+
+/** The picked day under the grid: its events, and what was recorded in the other sections. */
+function DayPanel({ dateKey, list, now, isToday }: { dateKey: string; list: Occurrence[]; now: Date; isToday: boolean }) {
+  const recorded = useLiveQuery(async () => {
+    const entries = await entriesForDay(dateKey)
+    return [...new Set(entries.map((e) => e.module).filter((m) => m !== 'calendar'))] as ModuleId[]
+  }, [dateKey])
+  return (
+    <section className="cal-panel">
+      <div className="section-head">
+        <h2 className="section-title">{panelTitle(dateKey)}</h2>
+        <Link to={`/calendar/${dateKey}`} className="section-link">
+          Όλη η μέρα
         </Link>
       </div>
-
-      <h2 className="section-title">Επόμενες 7 μέρες</h2>
-      {upcoming && (
-        <section className="card list-card">
-          {upcoming.length === 0 ? (
-            <p className="card-text">Δεν έχεις τίποτα προγραμματισμένο.</p>
-          ) : (
-            upcoming.map(({ event, date }) => (
-              <Link key={`${event.id}-${date}`} to={`/calendar/event/${event.id}`} className="list-row">
-                <span className="list-text">
-                  <span className="list-title">{event.title}</span>
-                  <span className="list-meta">
-                    {relativeDayLabel(date)} · {event.allDay ? 'Όλη μέρα' : event.time}
-                    {repeatLabel(event) ? ` · ${repeatLabel(event)}` : ''}
-                  </span>
-                </span>
-                <Icon name="chevronRight" size={18} className="chevron" />
-              </Link>
-            ))
-          )}
-        </section>
+      {list.length ? (
+        <div className="event-list">
+          {list.map((o) => (
+            <EventCard key={o.event.id} occurrence={o} now={isToday ? now : undefined} />
+          ))}
+        </div>
+      ) : (
+        <Link to={`/calendar/event/new?date=${dateKey}`} className="cal-free cal-free--add">
+          <span>Ελεύθερη μέρα</span>
+          <span className="cal-free-action">
+            <Icon name="plus" size={16} />
+            Νέο συμβάν
+          </span>
+        </Link>
       )}
-    </main>
+      {recorded && recorded.length > 0 && (
+        <Link to={`/calendar/${dateKey}`} className="cal-recorded">
+          <span className="cal-recorded-icons">
+            {recorded.map((m) => (
+              <span key={m} className="module-icon module-icon--xs" style={accentStyle(m)}>
+                <Icon name={moduleById(m).icon} size={13} />
+              </span>
+            ))}
+          </span>
+          <span className="cal-recorded-text">{recorded.map((m) => moduleById(m).title).join(', ')}</span>
+          <Icon name="chevronRight" size={16} className="chevron" />
+        </Link>
+      )}
+    </section>
   )
 }

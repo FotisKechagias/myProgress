@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { fromKey } from '../lib/date'
-import { occurrencesBetween, occursOn, repeatLabel, type CalendarEvent } from './events'
+import {
+  EVENT_COLORS,
+  endTime,
+  eventColor,
+  eventState,
+  occurrencesBetween,
+  occursOn,
+  repeatLabel,
+  timeLabel,
+  type CalendarEvent,
+} from './events'
 
 const ev = (e: Partial<CalendarEvent>): CalendarEvent => ({
   id: 'e',
@@ -76,5 +86,38 @@ describe('repeatLabel', () => {
     expect(repeatLabel(ev({}))).toBeNull()
     expect(repeatLabel(ev({ repeat: 'weekly', weekdays: [2, 0] }))).toBe('Κάθε Δευτέρα, Τετάρτη')
     expect(repeatLabel(ev({ repeat: 'monthly' }))).toBe('Κάθε μήνα, στις 1')
+  })
+})
+
+describe('how an event looks', () => {
+  it('its colour: the one picked, else always the same for the same title', () => {
+    expect(eventColor(ev({ color: 'red' }))).toBe('red')
+    const auto = eventColor(ev({ title: 'Συνάθροιση' }))
+    expect(EVENT_COLORS.map((c) => c.id)).toContain(auto)
+    expect(eventColor(ev({ title: '  συνάθροιση ' }))).toBe(auto)
+    const many = new Set(['Οδοντίατρος', 'Συνάθροιση', 'Γυμναστήριο', 'Καφές', 'Δουλειά', 'Γενέθλια', 'Ψώνια', 'Μάθημα'].map((title) => eventColor(ev({ title }))))
+    expect(many.size).toBeGreaterThan(3)
+  })
+
+  it('its time: start, and end with a duration', () => {
+    expect(timeLabel(ev({}))).toBe('18:00')
+    expect(timeLabel(ev({ duration: 90 }))).toBe('18:00–19:30')
+    expect(timeLabel(ev({ time: '23:30', duration: 60 }))).toBe('23:30–00:30')
+    expect(timeLabel(ev({ allDay: true, time: undefined, duration: 60 }))).toBe('Όλη μέρα')
+    expect(endTime(ev({}))).toBeNull()
+  })
+
+  it('today: over, going on, or ahead', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 1, h, m)
+    const plain = ev({})
+    expect(eventState(plain, '2026-12-01', at(17, 59))).toBe('ahead')
+    expect(eventState(plain, '2026-12-01', at(18, 30))).toBe('now')
+    expect(eventState(plain, '2026-12-01', at(19, 0))).toBe('past')
+    const long = ev({ duration: 150 })
+    expect(eventState(long, '2026-12-01', at(20, 0))).toBe('now')
+    expect(eventState(long, '2026-12-01', at(20, 30))).toBe('past')
+    const short = ev({ duration: 15 })
+    expect(eventState(short, '2026-12-01', at(18, 20))).toBe('past')
+    expect(eventState(ev({ allDay: true }), '2026-12-01', at(23, 59))).toBe('now')
   })
 })

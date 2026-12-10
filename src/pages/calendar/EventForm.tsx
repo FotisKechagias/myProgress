@@ -5,10 +5,15 @@ import {
   ALL_DAY_REMINDERS,
   DEFAULT_ALL_DAY_REMINDER,
   DEFAULT_TIMED_REMINDER,
+  DURATIONS,
+  EVENT_COLORS,
   REPEAT_OPTIONS,
+  colorVar,
+  eventColor,
   TIMED_REMINDERS,
   weekdayIndex,
   type CalendarEvent,
+  type EventColor,
   type Repeat,
 } from '../../calendar/events'
 import { Icon } from '../../components/Icon'
@@ -46,6 +51,9 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
   const [weekdays, setWeekdays] = useState<number[]>(existing?.weekdays ?? [])
   const [reminder, setReminder] = useState<number | null>(existing ? existing.reminder : DEFAULT_TIMED_REMINDER)
   const [note, setNote] = useState(existing?.note ?? '')
+  // Not picked: the title gives the colour (and the picker shows which).
+  const [color, setColor] = useState<EventColor | undefined>(existing?.color)
+  const [duration, setDuration] = useState<number | null>(existing?.duration ?? null)
   const [error, setError] = useState<string | null>(null)
   const notificationsOn = useLiveQuery(() => getMeta(PUSH_DEVICE_KEY).then(Boolean), [])
 
@@ -80,6 +88,8 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
       weekdays: repeat === 'weekly' ? chosenWeekdays : undefined,
       reminder,
       note: note.trim() || undefined,
+      color,
+      duration: allDay || !duration ? undefined : duration,
       createdAt: existing?.createdAt ?? Date.now(),
     })
     showToast('Αποθηκεύτηκε ✓')
@@ -103,6 +113,29 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
           <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="π.χ. Γυμναστική" />
         </label>
 
+        <div className="field">
+          <span className="field-label">Χρώμα</span>
+          <div className="color-picker" role="radiogroup" aria-label="Χρώμα">
+            {EVENT_COLORS.map((c) => {
+              const on = eventColor({ color, title }) === c.id
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  aria-label={c.label}
+                  className={on ? 'color-dot is-on' : 'color-dot'}
+                  style={{ background: colorVar(c.id) }}
+                  onClick={() => setColor(c.id)}
+                >
+                  {on && <Icon name="check" size={16} />}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
         <label className="switch-row">
           <span>Όλη μέρα</span>
           <input type="checkbox" className="switch" checked={allDay} onChange={(e) => changeAllDay(e.target.checked)} />
@@ -120,6 +153,19 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
             </label>
           )}
         </div>
+
+        {!allDay && (
+          <label className="field">
+            <span className="field-label">Διάρκεια</span>
+            <select className="input" value={encode(duration)} onChange={(e) => setDuration(decode(e.target.value))}>
+              {DURATIONS.map((o) => (
+                <option key={encode(o.value)} value={encode(o.value)}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <label className="field">
           <span className="field-label">Επανάληψη</span>

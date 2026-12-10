@@ -1,5 +1,5 @@
 // What the home page's widgets show: today's things to do, from every section.
-import { occurrencesBetween, startOn, type CalendarEvent, type Occurrence } from '../calendar/events'
+import { eventState, occurrencesBetween, type CalendarEvent, type Occurrence } from '../calendar/events'
 import { DAY_CLOSED_KEY, db, getMeta } from '../db'
 import { CHEAT_LABEL, SLOTS, type Meal, type MealSlot } from '../diet/model'
 import { countYes, waterLogsFor } from '../diet/water'
@@ -135,9 +135,8 @@ export async function isDayClosed(todayKey: string): Promise<boolean> {
 /** The meal of the day it is now: breakfast until 11:00, lunch until 17:00, then dinner. */
 export const mealNow = (hour: number): MealSlot => (hour < 11 ? 'breakfast' : hour < 17 ? 'lunch' : 'dinner')
 
-/** Today's events that are still ahead (or started less than an hour ago); all-day ones stay all day. */
-export const eventsLeft = (list: Occurrence[], now: Date) =>
-  list.filter((o) => o.event.allDay || startOn(o.event, o.date).getTime() > now.getTime() - 60 * 60_000)
+/** Today's events still ahead or going on (eventState); all-day ones stay all day. */
+export const eventsLeft = (list: Occurrence[], now: Date) => list.filter((o) => eventState(o.event, o.date, now) !== 'past')
 
 export interface AgendaRow extends Occurrence {
   /** Started more than an hour ago. */

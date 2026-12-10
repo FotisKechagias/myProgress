@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate } from "react-router";
+import { eventStyle } from "../components/EventCard";
 import { saveFrequent } from "../components/FrequentExpenses";
 import { Icon } from "../components/Icon";
 import type { IconName } from "../components/iconNames";
@@ -635,7 +636,9 @@ function Agenda({
                   <li
                     key={event.id}
                     className={past ? "is-past" : next ? "is-next" : undefined}
+                    style={eventStyle(event)}
                   >
+                    <i className="agenda-bar" aria-hidden="true" />
                     <span className="agenda-time">
                       {event.allDay ? "Όλη μέρα" : event.time}
                     </span>
@@ -645,7 +648,8 @@ function Agenda({
                 );
               })}
               {upcoming && (
-                <li className="is-upcoming">
+                <li className="is-upcoming" style={eventStyle(upcoming.event)}>
+                  <i className="agenda-bar" aria-hidden="true" />
                   <span className="agenda-time">
                     {dayLabel(upcoming.date, todayKey)}
                   </span>

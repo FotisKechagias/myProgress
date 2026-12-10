@@ -1,14 +1,18 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { occurrencesBetween } from '../calendar/events'
 import { entriesForDay, type DayEntry } from '../calendar/providers'
+import { EventCard } from '../components/EventCard'
 import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
+import { db } from '../db'
 import { addDays, formatDayMonthYear, formatWeekday, fromKey, toKey, toMonthKey } from '../lib/date'
+import { useNow } from '../lib/useNow'
 import { useSwipe } from '../lib/useSwipe'
 import { accentStyle, moduleById, type ModuleId } from '../modules'
 
-/** The day's schedule first, then what was recorded in each module. */
-const DAY_ORDER: ModuleId[] = ['calendar', 'finance', 'diet', 'workout', 'programming', 'jw']
+/** After the day's events (as cards), what was recorded in each module. */
+const DAY_ORDER: ModuleId[] = ['finance', 'diet', 'workout', 'programming', 'jw']
 
 export default function CalendarDay() {
   const { date } = useParams()
@@ -16,6 +20,8 @@ export default function CalendarDay() {
   const day = fromKey(date)
   const key = day ? toKey(day) : null
   const entries = useLiveQuery(() => (key ? entriesForDay(key) : []), [key])
+  const events = useLiveQuery(async () => (day ? occurrencesBetween(await db.events.toArray(), day, day) : []), [key])
+  const now = useNow()
 
   const showDay = (delta: number) => {
     if (day) navigate(`/calendar/${toKey(addDays(day, delta))}`, { replace: true })
@@ -27,7 +33,7 @@ export default function CalendarDay() {
 
   if (!day) return <Navigate to="/calendar" replace />
 
-  const todayKey = toKey(new Date())
+  const todayKey = toKey(now)
   const isToday = key === todayKey
   const groups = DAY_ORDER.map(moduleById)
     .map((m) => ({ module: m, items: (entries ?? []).filter((e) => e.module === m.id) }))
@@ -61,7 +67,18 @@ export default function CalendarDay() {
         </button>
       </div>
 
-      {entries && groups.length === 0 && <EmptyDay />}
+      {events && events.length > 0 && (
+        <>
+          <h2 className="section-title day-section-title">Πρόγραμμα</h2>
+          <div className="event-list">
+            {events.map((o) => (
+              <EventCard key={o.event.id} occurrence={o} now={isToday ? now : undefined} />
+            ))}
+          </div>
+        </>
+      )}
+
+      {entries && events && groups.length === 0 && events.length === 0 && <EmptyDay />}
 
       {groups.map(({ module, items }) => (
         <section key={module.id} className="card" style={accentStyle(module.id)}>
@@ -69,7 +86,7 @@ export default function CalendarDay() {
             <span className="module-icon module-icon--sm">
               <Icon name={module.icon} size={18} />
             </span>
-            {module.id === 'calendar' ? 'Πρόγραμμα' : module.title}
+            {module.title}
           </h2>
           <ul className="entry-list">
             {items.map((entry) => (

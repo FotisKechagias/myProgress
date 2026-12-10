@@ -16,7 +16,65 @@ export interface CalendarEvent {
   /** Minutes before the start (all-day events start at 00:00). Negative = after. null = no reminder. */
   reminder: number | null
   note?: string
+  /** Picked in the form; without one, the title gives the colour (eventColor). */
+  color?: EventColor
+  /** Minutes, for timed events: "10:00–11:30". */
+  duration?: number
   createdAt: number
+}
+
+export type EventColor = 'blue' | 'teal' | 'green' | 'yellow' | 'orange' | 'red' | 'pink' | 'purple'
+
+/** The iPhone's colours (--ev-* in index.css). */
+export const EVENT_COLORS: { id: EventColor; label: string }[] = [
+  { id: 'blue', label: 'Μπλε' },
+  { id: 'teal', label: 'Τιρκουάζ' },
+  { id: 'green', label: 'Πράσινο' },
+  { id: 'yellow', label: 'Κίτρινο' },
+  { id: 'orange', label: 'Πορτοκαλί' },
+  { id: 'red', label: 'Κόκκινο' },
+  { id: 'pink', label: 'Ροζ' },
+  { id: 'purple', label: 'Μωβ' },
+]
+
+/** The colour picked, or else always the same one for the same title, so the calendar is colourful without any effort. */
+export function eventColor(e: Pick<CalendarEvent, 'color' | 'title'>): EventColor {
+  if (e.color) return e.color
+  let hash = 0
+  for (const ch of e.title.trim().toLocaleLowerCase('el-GR')) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0
+  return EVENT_COLORS[hash % EVENT_COLORS.length].id
+}
+
+/** For style={{ '--ev': … }} */
+export const colorVar = (c: EventColor) => `var(--ev-${c})`
+
+export const DURATIONS: { value: number | null; label: string }[] = [
+  { value: null, label: 'Χωρίς' },
+  { value: 15, label: '15 λεπτά' },
+  { value: 30, label: '30 λεπτά' },
+  { value: 45, label: '45 λεπτά' },
+  { value: 60, label: '1 ώρα' },
+  { value: 90, label: '1,5 ώρα' },
+  { value: 120, label: '2 ώρες' },
+  { value: 180, label: '3 ώρες' },
+  { value: 240, label: '4 ώρες' },
+]
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** When a timed event with a duration ends ('HH:MM'); null otherwise. */
+export function endTime(e: Pick<CalendarEvent, 'allDay' | 'time' | 'duration'>): string | null {
+  if (e.allDay || !e.time || !e.duration) return null
+  const [h, m] = e.time.split(':').map(Number)
+  const end = (h * 60 + m + e.duration) % (24 * 60)
+  return `${pad(Math.floor(end / 60))}:${pad(end % 60)}`
+}
+
+/** "10:00–11:30", "10:00", or "Όλη μέρα". */
+export function timeLabel(e: Pick<CalendarEvent, 'allDay' | 'time' | 'duration'>): string {
+  if (e.allDay || !e.time) return 'Όλη μέρα'
+  const end = endTime(e)
+  return end ? `${e.time}–${end}` : e.time
 }
 
 /** 0 = Monday … 6 = Sunday */
@@ -69,6 +127,26 @@ export function startOn(e: CalendarEvent, date: string): Date {
   if (e.allDay || !e.time) return d
   const [h, m] = e.time.split(':').map(Number)
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m)
+}
+
+/** When it ends on a given day; null for all-day events and those without a duration. */
+export function endOn(e: CalendarEvent, date: string): Date | null {
+  if (e.allDay || !e.time || !e.duration) return null
+  return new Date(startOn(e, date).getTime() + e.duration * 60_000)
+}
+
+export type EventState = 'past' | 'now' | 'ahead'
+
+/**
+ * Where an event of today stands: over, going on, or still ahead. One without a duration counts as
+ * going on for its first hour; all-day ones all day.
+ */
+export function eventState(e: CalendarEvent, date: string, now: Date): EventState {
+  if (e.allDay) return 'now'
+  const start = startOn(e, date).getTime()
+  if (start > now.getTime()) return 'ahead'
+  const end = endOn(e, date)?.getTime() ?? start + 60 * 60_000
+  return end > now.getTime() ? 'now' : 'past'
 }
 
 /** e.g. "Κάθε Δευτέρα, Τετάρτη", or null for one-off events. */
