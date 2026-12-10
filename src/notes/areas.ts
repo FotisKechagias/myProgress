@@ -40,9 +40,9 @@ export const AREAS: Record<NoteArea, AreaInfo> = {
     icon: 'notebook',
     art: 'notebook',
   },
-  'jw-starts': jwArea('starts', 'Ξεκινήματα', 'note', 'sparkles'),
+  'jw-starts': jwArea('starts', 'Ξεκινήματα', 'note', 'idea'),
   'jw-study': jwArea('study', 'Προσωπική μελέτη', 'book', 'books'),
-  'jw-talks': jwArea('talks', 'Δημόσιες ομιλίες', 'mic', 'memo'),
+  'jw-talks': jwArea('talks', 'Δημόσιες ομιλίες', 'mic', 'mic'),
 }
 
 /** The JW note areas, by the section name used in their address (/jw/<section>). */

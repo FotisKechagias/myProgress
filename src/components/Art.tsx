@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { ArtName } from './artNames'
 
 /**
@@ -16,6 +17,18 @@ export function Art({ name, size = 28, className }: { name: ArtName; size?: numb
       decoding="async"
       draggable={false}
     />
+  )
+}
+
+/**
+ * A picture on a round tint of its colour (--accent, or the style given), like the category avatars in
+ * Revolut: the light pictures (a cup, a receipt) stand out from a white card.
+ */
+export function ArtBadge({ name, size = 40, style }: { name: ArtName; size?: number; style?: CSSProperties }) {
+  return (
+    <span className="art-badge" style={{ ...style, width: size, height: size }}>
+      <Art name={name} size={Math.round(size * 0.66)} />
+    </span>
   )
 }
 

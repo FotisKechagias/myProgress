@@ -1,7 +1,7 @@
 // Patterns in the last 90 days: what goes together with a better mood or more energy, which day of the
 // week is best, and when the money goes. Only differences big enough, over enough days, are shown,
 // and they say what goes together, not what causes what.
-import type { IconName } from '../components/iconNames'
+import type { ArtName } from '../components/artNames'
 import { db } from '../db'
 import { EXPENSE_CATEGORIES, formatMoney } from '../finance/model'
 import type { ModuleId } from '../modules'
@@ -12,7 +12,7 @@ import { habitDays, type HabitId } from './streaks'
 
 export interface Insight {
   id: string
-  icon: IconName
+  art: ArtName
   /** The section it is about (none for mood by weekday). */
   module?: ModuleId
   /** What goes together, in a few words: "Περισσότερη ενέργεια τις μέρες με γυμναστική". */
@@ -32,12 +32,12 @@ const MIN_GROUP = 5
 const MIN_SCORE_DIFF = 0.4
 
 type Activity = HabitId | 'service'
-const ACTIVITIES: { id: Activity; module: ModuleId; icon: IconName; days: string }[] = [
-  { id: 'workout', module: 'workout', icon: 'dumbbell', days: 'τις μέρες με γυμναστική' },
-  { id: 'reading', module: 'jw', icon: 'book', days: 'τις μέρες που διαβάζεις Γραφή' },
-  { id: 'service', module: 'jw', icon: 'clock', days: 'τις μέρες με έργο' },
-  { id: 'study', module: 'programming', icon: 'code', days: 'τις μέρες με μελέτη' },
-  { id: 'water', module: 'diet', icon: 'drop', days: 'τις μέρες που φτάνεις τον στόχο νερού' },
+const ACTIVITIES: { id: Activity; module: ModuleId; art: ArtName; days: string }[] = [
+  { id: 'workout', module: 'workout', art: 'workout', days: 'τις μέρες με γυμναστική' },
+  { id: 'reading', module: 'jw', art: 'book', days: 'τις μέρες που διαβάζεις Γραφή' },
+  { id: 'service', module: 'jw', art: 'service', days: 'τις μέρες με έργο' },
+  { id: 'study', module: 'programming', art: 'laptop', days: 'τις μέρες με μελέτη' },
+  { id: 'water', module: 'diet', art: 'water', days: 'τις μέρες που φτάνεις τον στόχο νερού' },
 ]
 
 const WEEKDAYS = ['η Κυριακή', 'η Δευτέρα', 'η Τρίτη', 'η Τετάρτη', 'η Πέμπτη', 'η Παρασκευή', 'το Σάββατο']
@@ -128,7 +128,7 @@ export function findInsights(data: InsightData): Insight[] {
       if (mood) {
         out.push({
           id: `mood-${a.id}`,
-          icon: a.icon,
+          art: a.art,
           module: a.module,
           title: `${mood.a > mood.b ? 'Καλύτερη' : 'Πιο χαμηλή'} διάθεση ${a.days}`,
           text: scoresText(mood.a, mood.b),
@@ -139,7 +139,7 @@ export function findInsights(data: InsightData): Insight[] {
       if (energy) {
         out.push({
           id: `energy-${a.id}`,
-          icon: a.icon,
+          art: a.art,
           module: a.module,
           title: `${energy.a > energy.b ? 'Περισσότερη' : 'Λιγότερη'} ενέργεια ${a.days}`,
           text: scoresText(energy.a, energy.b),
@@ -162,7 +162,7 @@ export function findInsights(data: InsightData): Insight[] {
       if (best.score - worst.score >= 0.5) {
         out.push({
           id: 'mood-weekday',
-          icon: 'calendar',
+          art: 'calendar',
           title: `${capitalize(WEEKDAYS[best.w])} είναι συνήθως η καλύτερη μέρα σου`,
           text: `Διάθεση ${formatScore(best.score)} στα 5. Η πιο δύσκολη: ${WEEKDAYS[worst.w]} (${formatScore(worst.score)}).`,
           weight: best.score - worst.score + 0.8,
@@ -186,7 +186,7 @@ export function findInsights(data: InsightData): Insight[] {
       if (lo > 0 && hi / lo >= 1.3 && hi - lo >= 300) {
         out.push({
           id: 'money-weekend',
-          icon: 'wallet',
+          art: 'wallet',
           module: 'finance',
           title: `Τα Σαββατοκύριακα ξοδεύεις ${we > wd ? 'περισσότερα' : 'λιγότερα'}`,
           text: `${formatMoney(Math.round(we))} τη μέρα, έναντι ${formatMoney(Math.round(wd))} τις καθημερινές.`,
@@ -194,18 +194,18 @@ export function findInsights(data: InsightData): Insight[] {
         })
       }
       // The category with the biggest weekend difference.
-      let top: { label: string; ratio: number; we: number; wd: number } | null = null
+      let top: { label: string; art: ArtName; ratio: number; we: number; wd: number } | null = null
       for (const c of EXPENSE_CATEGORIES) {
         if (c.id === 'fixed') continue
         const pick = (d: string) => data.spending.get(d)?.byCategory.get(c.id) ?? 0
         const cWe = perDay(weekend, pick)
         const cWd = perDay(weekdays, pick)
-        if (cWd > 0 && cWe >= 300 && cWe / cWd >= 2 && (!top || cWe / cWd > top.ratio)) top = { label: c.label, ratio: cWe / cWd, we: cWe, wd: cWd }
+        if (cWd > 0 && cWe >= 300 && cWe / cWd >= 2 && (!top || cWe / cWd > top.ratio)) top = { label: c.label, art: c.art, ratio: cWe / cWd, we: cWe, wd: cWd }
       }
       if (top) {
         out.push({
           id: 'money-weekend-category',
-          icon: 'wallet',
+          art: top.art,
           module: 'finance',
           title: `${top.label}: ${ratioText(top.ratio)} φορές περισσότερα τα Σαββατοκύριακα`,
           text: `${formatMoney(Math.round(top.we))} τη μέρα, έναντι ${formatMoney(Math.round(top.wd))} τις καθημερινές.`,
@@ -223,7 +223,7 @@ export function findInsights(data: InsightData): Insight[] {
       if (b > 0 && a / b >= 1.5 && a - b >= 500) {
         out.push({
           id: 'money-mood',
-          icon: 'wallet',
+          art: 'expense',
           module: 'finance',
           title: 'Τις μέρες με χαμηλή διάθεση ξοδεύεις περισσότερα',
           text: `${formatMoney(Math.round(a))} τη μέρα, έναντι ${formatMoney(Math.round(b))} τις άλλες μέρες.`,

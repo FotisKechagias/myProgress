@@ -5,7 +5,7 @@ import { accountLabel, categoryInfo, formatMoney } from '../finance/model'
 import { useAccounts } from '../finance/useAccounts'
 import { nowTime } from '../lib/date'
 import { showToast } from '../lib/toast'
-import { Icon } from './Icon'
+import { ArtBadge } from './Art'
 
 interface Props {
   /** 'YYYY-MM-DD' the expense is saved on. */
@@ -60,7 +60,7 @@ export default function FrequentExpenses({ date, time, onSaved }: Props) {
               style={tint(info.color)}
               onClick={() => void add(f)}
             >
-              <Icon name={info.icon} size={20} />
+              <ArtBadge name={info.art} size={30} />
               <span className="freq-text">
                 <span className="freq-title">{f.note ?? info.label}</span>
                 <span className="freq-meta">

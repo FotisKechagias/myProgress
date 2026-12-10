@@ -22,6 +22,7 @@ import {
 import { useNow } from '../lib/useNow'
 import { useSwipe } from '../lib/useSwipe'
 import { accentStyle, moduleById, type ModuleId } from '../modules'
+import { Art } from '../components/Art'
 
 // With the year, Greek gives the month as a name ("Δεκέμβριος"), not "of December" ("Δεκεμβρίου").
 const monthYear = new Intl.DateTimeFormat('el-GR', { month: 'long', year: 'numeric' })
@@ -186,9 +187,7 @@ function DayPanel({ dateKey, list, now, isToday }: { dateKey: string; list: Occu
         <Link to={`/calendar/${dateKey}`} className="cal-recorded">
           <span className="cal-recorded-icons">
             {recorded.map((m) => (
-              <span key={m} className="module-icon module-icon--xs" style={accentStyle(m)}>
-                <Icon name={moduleById(m).icon} size={13} />
-              </span>
+              <Art key={m} name={moduleById(m).art} size={22} />
             ))}
           </span>
           <span className="cal-recorded-text">{recorded.map((m) => moduleById(m).title).join(', ')}</span>

@@ -11,6 +11,7 @@ import { accentStyle } from '../../modules'
 import { JW_SECTIONS, areaInfo } from '../../notes/areas'
 import { ReadingCard } from './ReadingPage'
 import { TitleWithArt } from '../../components/Art'
+import { Art } from '../../components/Art'
 
 export default function JwHome() {
   const todayKey = toKey(new Date())
@@ -64,9 +65,7 @@ export default function JwHome() {
           const info = areaInfo(area)
           return (
             <Link key={area} to={info.path} className="list-row">
-              <span className="folder-icon">
-                <Icon name={info.icon} size={18} />
-              </span>
+              <Art name={info.art} size={32} className="row-art" />
               <span className="list-text">
                 <span className="list-title">{info.label}</span>
                 <span className="list-meta">

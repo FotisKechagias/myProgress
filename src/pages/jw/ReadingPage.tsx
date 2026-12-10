@@ -41,6 +41,7 @@ import {
 import { formatDayMonth, formatDayMonthYear, fromKey, toKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
 import { TitleWithArt } from '../../components/Art'
+import { Art } from '../../components/Art'
 
 /** How many of the missed chapters are shown as buttons; the rest are in the books. */
 const CATCH_UP_SHOWN = 24
@@ -645,9 +646,7 @@ export function ReadingCard({ plan, read, todayKey }: { plan: ReadingPlan | null
     return (
       <section className="card list-card">
         <Link to="/jw/reading" className="list-row">
-          <span className="module-icon module-icon--sm">
-            <Icon name="book" size={18} />
-          </span>
+          <Art name="books" size={32} className="row-art" />
           <span className="list-text">
             <span className="list-title">Πρόγραμμα ανάγνωσης</span>
             <span className="list-meta">Όλη η Γραφή σε όσο καιρό θέλεις</span>

@@ -21,7 +21,7 @@ import { studyBetween, totalSeconds } from '../programming/study'
 import { totalReps } from '../workout/model'
 import { ServiceForm } from './jw/ServicePage'
 import { TitleWithArt } from '../components/Art'
-import { Art } from '../components/Art'
+import { Art, ArtBadge } from '../components/Art'
 
 /** The evening wrap-up: today's expenses, field service and water on one screen. */
 export default function DayClose() {
@@ -81,9 +81,7 @@ export default function DayClose() {
                   return (
                     <li key={a.category}>
                       <Link to={`/finance?c=${a.category}`} className={`budget-alert is-${a.level}`} style={tint(c.color)}>
-                        <span className="module-icon module-icon--sm">
-                          <Icon name={c.icon} size={18} />
-                        </span>
+                        <ArtBadge name={c.art} />
                         <span className="list-text">
                           <span className="list-title">{a.level === 'over' ? `${c.label}: πέρασες το όριο` : `${c.label}: κοντά στο όριο`}</span>
                           <span className="list-meta">

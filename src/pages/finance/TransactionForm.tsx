@@ -29,6 +29,7 @@ import { MONTHS_ACCUSATIVE } from '../../programming/study'
 import { readValue, writeValue } from '../../lib/storage'
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
+import { ArtBadge } from '../../components/Art'
 
 const LAST_ACCOUNT_KEY = 'lastAccount'
 
@@ -192,7 +193,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
                   aria-pressed={category === c.id}
                   onClick={() => setCategory(c.id)}
                 >
-                  <Icon name={c.icon} size={22} />
+                  <ArtBadge name={c.art} size={42} />
                   <span>{c.label}</span>
                 </button>
               ))}

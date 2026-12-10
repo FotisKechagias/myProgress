@@ -22,7 +22,7 @@ import {
   type ExpenseCategory,
   type Transaction,
 } from './model'
-import { Art } from '../components/Art'
+import { Art, ArtBadge } from '../components/Art'
 
 /** Sets `--accent` so icon tiles, bars and chips take the given colour. */
 export const tint = (color: string) => ({ '--accent': color }) as CSSProperties
@@ -38,9 +38,7 @@ export function TxRow({ tx }: { tx: Transaction }) {
   return (
     <SwipeToDelete onDelete={() => void deleteWithUndo(db.transactions, tx.id, 'Η κίνηση διαγράφηκε')}>
       <Link to={`/finance/tx/${tx.id}`} className="tx-row">
-        <span className="module-icon module-icon--sm" style={tint(info.color)}>
-          <Icon name={info.icon} size={18} />
-        </span>
+        <ArtBadge name={info.art} style={tint(info.color)} />
         <span className="tx-text">
           <span className="tx-title">{note || info.label}</span>
           <span className="tx-meta">{meta}</span>
@@ -158,9 +156,7 @@ export function PeriodSummary({ list, linkDays = true, budgets, previous, select
               const diff = previous ? spent - previous.summary.byCategory[c.id] : 0
               const body: ReactNode = (
                 <>
-                  <span className="module-icon module-icon--sm">
-                    <Icon name={c.icon} size={18} />
-                  </span>
+                  <ArtBadge name={c.art} style={tint(c.color)} />
                   <span className="cat-body">
                     <span className="cat-line">
                       <span>{c.label}</span>

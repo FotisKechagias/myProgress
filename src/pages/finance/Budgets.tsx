@@ -1,6 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
-import { Icon } from '../../components/Icon'
 import TopBar, { SaveButton } from '../../components/TopBar'
 import { BUDGET_CATEGORIES, getBudgets, monthlyAverages, setBudgets, type Budgets } from '../../finance/budget'
 import { tint } from '../../finance/components'
@@ -11,6 +10,7 @@ import { showToast } from '../../lib/toast'
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
 import { TitleWithArt } from '../../components/Art'
+import { ArtBadge } from '../../components/Art'
 
 /** /finance/budgets: how much to spend per category each month. */
 export default function BudgetsPage() {
@@ -78,9 +78,7 @@ function BudgetsForm({
               .join(' · ')
             return (
               <label key={c.id} className="list-row budget-row" style={tint(c.color)}>
-                <span className="module-icon module-icon--sm">
-                  <Icon name={c.icon} size={18} />
-                </span>
+                <ArtBadge name={c.art} />
                 <span className="list-text">
                   <span className="list-title">{c.label}</span>
                   <span className="list-meta">{hint}</span>

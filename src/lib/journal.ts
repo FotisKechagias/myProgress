@@ -14,11 +14,11 @@ export interface JournalDay {
 }
 
 export const MOODS = [
-  { value: 1, face: '😞', label: 'Άσχημα' },
-  { value: 2, face: '🙁', label: 'Όχι καλά' },
-  { value: 3, face: '😐', label: 'Έτσι κι έτσι' },
-  { value: 4, face: '🙂', label: 'Καλά' },
-  { value: 5, face: '😄', label: 'Τέλεια' },
+  { value: 1, face: '😞', art: 'mood1', label: 'Άσχημα' },
+  { value: 2, face: '🙁', art: 'mood2', label: 'Όχι καλά' },
+  { value: 3, face: '😐', art: 'mood3', label: 'Έτσι κι έτσι' },
+  { value: 4, face: '🙂', art: 'mood4', label: 'Καλά' },
+  { value: 5, face: '😄', art: 'mood5', label: 'Τέλεια' },
 ] as const
 
 export const ENERGY = [
@@ -30,6 +30,7 @@ export const ENERGY = [
 ] as const
 
 export const moodFace = (mood: number | undefined) => MOODS.find((m) => m.value === mood)?.face
+export const moodArt = (mood: number | undefined) => MOODS.find((m) => m.value === mood)?.art
 
 export const getJournalDay = (date: string) => db.journal.get(date)
 

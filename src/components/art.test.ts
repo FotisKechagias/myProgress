@@ -11,7 +11,7 @@ const pictures = Object.fromEntries(
   ).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.webp'.length), url]),
 )
 const files = Object.keys(pictures).sort()
-const names = [...namesSource.matchAll(/\| '([a-z]+)'/g)].map((m) => m[1]).sort()
+const names = [...namesSource.matchAll(/\| '([a-z0-9]+)'/g)].map((m) => m[1]).sort()
 
 describe('art pictures', () => {
   it('has a file for every name, and a name for every file', () => {

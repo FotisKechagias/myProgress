@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router'
 import { GoogleMark } from '../components/AccountSettings'
+import { Art } from '../components/Art'
+import type { ArtName } from '../components/artNames'
 import { Icon } from '../components/Icon'
 import ListEditor from '../components/ListEditor'
 import { accountUsed, accountsStore } from '../finance/accounts'
@@ -11,6 +13,9 @@ import { exerciseUsed, exercisesStore, renamed } from '../workout/exercises'
 import { ModuleSwitches } from './HideApps'
 
 export const WELCOME_FLAG = 'welcomeDone'
+
+/** The welcome picture: the sections, in an arc, the calendar in the middle. */
+const HERO: ArtName[] = ['wallet', 'salad', 'calendar', 'workout', 'book']
 
 /** The first time the app opens from the home screen, before anything is written in it. */
 export const needsWelcome = () => isStandalone() && !readFlag(WELCOME_FLAG)
@@ -38,7 +43,13 @@ export default function Welcome() {
 
   return (
     <main className="page welcome-page">
+      <div className="welcome-hero" aria-hidden="true">
+        {HERO.map((name, i) => (
+          <Art key={name} name={name} size={i === 2 ? 84 : i % 2 ? 64 : 52} className={`welcome-art welcome-art--${i}`} />
+        ))}
+      </div>
       <h1 className="large-title welcome-title">Καλώς ήρθες</h1>
+      <p className="welcome-lead">Η μέρα σου σε μία οθόνη: έξοδα, φαγητό και νερό, γυμναστική, μελέτη και ημερολόγιο.</p>
       <p className="page-intro">Πρώτα διάλεξε τι θα χρησιμοποιείς. Όλα αλλάζουν και αργότερα, από το ⋯.</p>
 
       <h2 className="section-title">Εφαρμογές</h2>

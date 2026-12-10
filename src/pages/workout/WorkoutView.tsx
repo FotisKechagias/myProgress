@@ -12,6 +12,7 @@ import { getExercises } from '../../workout/exercises'
 import { compareWorkouts, exercisesOf, newRecords, timeTolerance, totalReps } from '../../workout/model'
 import { setsText } from '../../workout/sets'
 import { formatPace } from './WorkoutHome'
+import { Art } from '../../components/Art'
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0')
 const signedClock = (s: number) => (s > 0 ? `+${formatClock(s)}` : s < 0 ? `−${formatClock(-s)}` : '±0:00')
@@ -66,7 +67,10 @@ export default function WorkoutView() {
 
       <section className={`card verdict-card verdict-${c.verdict}`}>
         <p>{c.message}</p>
-        {recordNames.length > 0 && <p className="record-line">🏆 Νέο ρεκόρ: {recordNames.join(', ')}</p>}
+        {recordNames.length > 0 && <p className="record-line">
+            <Art name="trophy" size={22} className="inline-art" />
+            Νέο ρεκόρ: {recordNames.join(', ')}
+          </p>}
       </section>
 
       <section className="card totals section-gap">
@@ -104,7 +108,7 @@ export default function WorkoutView() {
               <span className="list-text">
                 <span className="list-title">
                   {ex.label}
-                  {records.includes(ex.id) && <span aria-label=" (νέο ρεκόρ)"> 🏆</span>}
+                  {records.includes(ex.id) && <span className="sr-only"> (νέο ρεκόρ)</span>}
                 </span>
                 {ex.english && <span className="list-meta">{ex.english}</span>}
                 {w.sets?.[ex.id] && <span className="list-meta">{setsText(w.sets[ex.id])}</span>}

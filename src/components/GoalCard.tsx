@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type CSSProperties, type FormEvent } from 'react'
 import { decimalHours } from '../jw/service'
 import { Icon } from './Icon'
 import { formatHM } from '../lib/duration'
@@ -12,12 +12,14 @@ interface Props {
   /** Days left in the period, counting today. */
   daysLeft: number
   onChange: (hours: number) => void
+  /** The section colour, on a page that has none (Στόχοι). */
+  style?: CSSProperties
 }
 
 const days = (n: number) => (n === 1 ? '1 μέρα' : `${n} μέρες`)
 
 /** Progress towards an hour goal and how much is needed per day to make it. */
-export default function GoalCard({ title, goalHours, doneMinutes, daysLeft, onChange }: Props) {
+export default function GoalCard({ title, goalHours, doneMinutes, daysLeft, onChange, style }: Props) {
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState('')
   const [error, setError] = useState(false)
@@ -39,7 +41,7 @@ export default function GoalCard({ title, goalHours, doneMinutes, daysLeft, onCh
 
   if (editing) {
     return (
-      <form className="card form hours-goal" onSubmit={save} noValidate>
+      <form className="card form hours-goal" style={style} onSubmit={save} noValidate>
         <label className="field">
           <span className="field-label">{title}</span>
           <span className="input-money input-unit">
@@ -86,7 +88,7 @@ export default function GoalCard({ title, goalHours, doneMinutes, daysLeft, onCh
 
   if (!goalHours) {
     return (
-      <button type="button" className="goal-add" onClick={edit}>
+      <button type="button" className="goal-add" style={style} onClick={edit}>
         <Icon name="plus" size={16} />
         {title}
       </button>
@@ -94,7 +96,7 @@ export default function GoalCard({ title, goalHours, doneMinutes, daysLeft, onCh
   }
 
   return (
-    <button type="button" className="card hours-goal" onClick={edit}>
+    <button type="button" className="card hours-goal" style={style} onClick={edit}>
       <span className="hours-goal-head">
         <span className="list-title">{title}</span>
         <span className="list-value">

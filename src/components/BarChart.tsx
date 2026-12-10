@@ -22,8 +22,8 @@ function barPath(x: number, y: number, w: number, h: number) {
 }
 
 /**
- * One series over time, in the module's colour (--accent). Tap or hover a bar for its value;
- * the latest bar is always labelled. The lists under each chart give the same numbers as a table.
+ * One series over time, in the module's colour (--accent): the bar with its value (the latest, or the one
+ * tapped) in full colour, the rest in a light tint, as in Apple's Fitness. The lists under each chart give the same numbers as a table.
  */
 export default function BarChart({ title, bars: all }: { title: string; bars: BarDatum[] }) {
   const [active, setActive] = useState<number | null>(null)
@@ -58,7 +58,7 @@ export default function BarChart({ title, bars: all }: { title: string; bars: Ba
               {h > 0 && (
                 <path
                   d={barPath(x, TOP + PLOT - h, barW, h)}
-                  className={active !== null && active !== i ? 'chart-bar is-dim' : 'chart-bar'}
+                  className={i === shown ? 'chart-bar is-on' : 'chart-bar'}
                 />
               )}
               {i % labelEvery === (bars.length - 1) % labelEvery && (

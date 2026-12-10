@@ -2,7 +2,6 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type CSSProperties, type FormEvent } from 'react'
 import GoalCard from '../components/GoalCard'
 import { Icon } from '../components/Icon'
-import type { IconName } from '../components/iconNames'
 import TopBar from '../components/TopBar'
 import { db } from '../db'
 import { endOfMonth, formatDayMonthYear, fromKey, startOfMonth, startOfWeek, toKey } from '../lib/date'
@@ -12,12 +11,14 @@ import { loadTotals, milestoneText, milestonesReached, nextMilestones } from '..
 import { daysText, loadStreaks, type HabitId } from '../lib/streaks'
 import { accentStyle, type ModuleId } from '../modules'
 import { TitleWithArt } from '../components/Art'
+import { Art } from '../components/Art'
+import type { ArtName } from '../components/artNames'
 
-const HABITS: { id: HabitId; module: ModuleId; icon: IconName; name: string; style?: CSSProperties }[] = [
-  { id: 'reading', module: 'jw', icon: 'book', name: 'Ανάγνωση Γραφής' },
-  { id: 'water', module: 'diet', icon: 'drop', name: 'Στόχος νερού', style: { '--accent': 'var(--water)' } as CSSProperties },
-  { id: 'workout', module: 'workout', icon: 'dumbbell', name: 'Γυμναστική' },
-  { id: 'study', module: 'programming', icon: 'code', name: 'Μελέτη' },
+const HABITS: { id: HabitId; module: ModuleId; art: ArtName; name: string }[] = [
+  { id: 'reading', module: 'jw', art: 'book', name: 'Ανάγνωση Γραφής' },
+  { id: 'water', module: 'diet', art: 'water', name: 'Στόχος νερού' },
+  { id: 'workout', module: 'workout', art: 'workout', name: 'Γυμναστική' },
+  { id: 'study', module: 'programming', art: 'laptop', name: 'Μελέτη' },
 ]
 
 const MILESTONES_SHOWN = 8
@@ -73,6 +74,7 @@ export default function GoalsPage() {
             {show('workout') && (
               <TimesGoalCard
                 title="Προπονήσεις την εβδομάδα"
+                style={accentStyle('workout')}
                 goal={data.goals.workoutsWeek}
                 done={data.weekWorkouts}
                 daysLeft={daysLeftInWeek(now)}
@@ -82,6 +84,7 @@ export default function GoalsPage() {
             {show('programming') && (
               <GoalCard
                 title="Μελέτη την εβδομάδα"
+                style={accentStyle('programming')}
                 goalHours={data.goals.studyWeekHours}
                 doneMinutes={data.weekStudyMinutes}
                 daysLeft={daysLeftInWeek(now)}
@@ -98,6 +101,7 @@ export default function GoalsPage() {
           <div className="goals-stack">
             <GoalCard
               title="Έργο τον μήνα"
+              style={accentStyle('jw')}
               goalHours={data.goals.jwMonthHours}
               doneMinutes={data.monthServiceMinutes}
               daysLeft={daysLeftInMonth(now)}
@@ -115,9 +119,7 @@ export default function GoalsPage() {
               const s = data.streaks[h.id]
               return (
                 <div key={h.id} className="list-row streak-row">
-                  <span className="module-icon module-icon--sm" style={h.style ?? accentStyle(h.module)}>
-                    <Icon name={h.icon} size={18} />
-                  </span>
+                  <Art name={h.art} size={32} className="row-art" />
                   <span className="list-text">
                     <span className="list-title">{h.name}</span>
                     <span className="list-meta">
@@ -142,9 +144,7 @@ export default function GoalsPage() {
         {reached.length === 0 && <p className="card-text">Κανένα ακόμα. Τα πρώτα έρχονται γρήγορα.</p>}
         {reached.slice(0, MILESTONES_SHOWN).map((m) => (
           <div key={m.id} className="list-row">
-            <span className="milestone-mark" aria-hidden="true">
-              🎉
-            </span>
+            <Art name="trophy" size={30} className="row-art" />
             <span className="list-text">
               <span className="list-title">{m.text}</span>
             </span>
@@ -182,12 +182,14 @@ function TimesGoalCard({
   done,
   daysLeft,
   onChange,
+  style,
 }: {
   title: string
   goal: number
   done: number
   daysLeft: number
   onChange: (n: number) => void
+  style?: CSSProperties
 }) {
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState('')
@@ -209,7 +211,7 @@ function TimesGoalCard({
 
   if (editing) {
     return (
-      <form className="card form hours-goal" onSubmit={save} noValidate>
+      <form className="card form hours-goal" style={style} onSubmit={save} noValidate>
         <label className="field">
           <span className="field-label">{title}</span>
           <span className="input-money input-unit">
@@ -256,7 +258,7 @@ function TimesGoalCard({
 
   if (!goal) {
     return (
-      <button type="button" className="goal-add" onClick={edit}>
+      <button type="button" className="goal-add" style={style} onClick={edit}>
         <Icon name="plus" size={16} />
         {title}
       </button>
@@ -265,7 +267,7 @@ function TimesGoalCard({
 
   const left = Math.max(0, goal - done)
   return (
-    <button type="button" className="card hours-goal" onClick={edit}>
+    <button type="button" className="card hours-goal" style={style} onClick={edit}>
       <span className="hours-goal-head">
         <span className="list-title">{title}</span>
         <span className="list-value">

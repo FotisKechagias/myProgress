@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { TitleWithArt } from '../../components/Art'
+import { Art, TitleWithArt } from '../../components/Art'
 import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
@@ -43,9 +43,7 @@ export default function ProgrammingHome() {
 
       <div className={timer.state ? 'card study-card is-running' : 'card study-card'}>
         <Link to="/programming/study" className="study-card-link">
-          <span className="module-icon">
-            <Icon name="clock" />
-          </span>
+          <Art name="stopwatch" size={44} className="row-art" />
           <span className="list-text">
             <span className="list-title">
               {timer.state ? (timer.paused ? 'Μελέτη σε παύση' : 'Μελέτη σε εξέλιξη') : 'Χρονόμετρο μελέτης'}

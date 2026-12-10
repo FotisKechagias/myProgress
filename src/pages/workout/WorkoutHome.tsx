@@ -24,6 +24,7 @@ import {
 } from '../../workout/model'
 import { clearSets } from '../../workout/sets'
 import { TitleWithArt } from '../../components/Art'
+import { Art } from '../../components/Art'
 
 export const WORKOUT_TIMER = 'stopwatch:workout'
 
@@ -81,9 +82,7 @@ export default function WorkoutHome() {
         <>
           <h2 className="section-title">Στόχος για την επόμενη</h2>
           <section className="card goal-card">
-            <span className="goal-icon">
-              <Icon name="target" size={22} />
-            </span>
+            <Art name="target" size={40} className="row-art" />
             <p>{goalText(last)}</p>
           </section>
         </>
@@ -99,7 +98,10 @@ export default function WorkoutHome() {
                   <span className="list-title">{exerciseLabel(r.exercise, exercises)}</span>
                   <span className="list-meta">{relativeDayLabel(r.date)}</span>
                 </span>
-                <span className="list-value">🏆 {r.reps}</span>
+                <span className="list-value record-value">
+                  <Art name="trophy" size={20} />
+                  {r.reps}
+                </span>
                 <Icon name="chevronRight" size={18} className="chevron" />
               </Link>
             ))}

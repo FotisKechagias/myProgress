@@ -21,7 +21,7 @@ import {
 } from '../lib/date'
 import { formatHM, formatHoursLong } from '../lib/duration'
 import { getGoals } from '../lib/goals'
-import { average, formatScore, journalBetween, moodFace } from '../lib/journal'
+import { average, formatScore, journalBetween, moodArt } from '../lib/journal'
 import { mondayKey, nextMondayKey } from '../lib/priorities'
 import { chaptersText, monthRange, timesText, totalsBetween, weekRange } from '../lib/summary'
 import type { ModuleId } from '../modules'
@@ -208,7 +208,10 @@ function WeekMood({ from, journal }: { from: Date; journal: Awaited<ReturnType<t
           {days.map((key, i) => (
             <span key={key} className="week-mood-day">
               <span className="week-mood-face" aria-label={byDate.get(key)?.mood ? undefined : 'Χωρίς απάντηση'}>
-                {moodFace(byDate.get(key)?.mood) ?? '·'}
+                {(() => {
+                  const art = moodArt(byDate.get(key)?.mood)
+                  return art ? <Art name={art} size={28} /> : '·'
+                })()}
               </span>
               <span className="week-mood-name">{WEEKDAYS_SHORT[i]}</span>
             </span>

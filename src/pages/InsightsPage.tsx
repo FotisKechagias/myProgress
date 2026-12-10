@@ -1,12 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
 import { toKey } from '../lib/date'
 import { MOOD_DAYS_NEEDED, WINDOW_DAYS, loadInsights } from '../lib/insights'
-import { accentStyle } from '../modules'
 import { TitleWithArt } from '../components/Art'
+import { Art } from '../components/Art'
 
 /** Apps → Μοτίβα: what goes together with a better mood or more energy, and when the money goes. */
 export default function InsightsPage() {
@@ -41,12 +40,7 @@ export default function InsightsPage() {
         <section className="card list-card section-gap">
           {data.insights.map((i) => (
             <div key={i.id} className="list-row insight-row">
-              <span
-                className="module-icon module-icon--sm"
-                style={i.module ? accentStyle(i.module) : ({ '--accent': 'var(--c-week)' } as CSSProperties)}
-              >
-                <Icon name={i.icon} size={18} />
-              </span>
+              <Art name={i.art} size={32} className="row-art" />
               <span className="list-text">
                 <span className="list-title insight-title">{i.title}</span>
                 <span className="list-meta">{i.text}</span>

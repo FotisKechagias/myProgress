@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { ENERGY, MOODS, getJournalDay, saveJournalDay, type JournalDay } from '../lib/journal'
+import { Art } from './Art'
 
 /** The day close's "how was the day": mood (faces), energy (1–5) and what went well. Saved as you go. */
 export default function MoodCard({ date }: { date: string }) {
@@ -38,7 +39,7 @@ export default function MoodCard({ date }: { date: string }) {
             className={day?.mood === m.value ? 'mood-face is-on' : 'mood-face'}
             onClick={() => pick('mood', m.value)}
           >
-            {m.face}
+            <Art name={m.art} size={36} />
           </button>
         ))}
       </div>

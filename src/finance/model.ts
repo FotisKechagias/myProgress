@@ -1,3 +1,4 @@
+import type { ArtName } from '../components/artNames'
 import type { IconName } from '../components/iconNames'
 import type { NamedItem } from '../lib/namedList'
 
@@ -55,22 +56,24 @@ export interface CategoryInfo {
   id: ExpenseCategory
   label: string
   icon: IconName
+  /** Its 3D picture (public/art). */
+  art: ArtName
   color: string
 }
 
 export const EXPENSE_CATEGORIES: CategoryInfo[] = [
-  { id: 'fixed', label: 'Πάγια', icon: 'repeat', color: 'var(--cat-fixed)' },
-  { id: 'entertainment', label: 'Ψυχαγωγία', icon: 'ticket', color: 'var(--cat-entertainment)' },
-  { id: 'coffee', label: 'Καφές', icon: 'coffee', color: 'var(--cat-coffee)' },
-  { id: 'food', label: 'Φαγητό', icon: 'utensils', color: 'var(--cat-food)' },
-  { id: 'supermarket', label: 'Σούπερ μάρκετ', icon: 'cart', color: 'var(--cat-supermarket)' },
-  { id: 'other', label: 'Άλλα έξοδα', icon: 'dots', color: 'var(--cat-other)' },
+  { id: 'fixed', label: 'Πάγια', icon: 'repeat', art: 'receipt', color: 'var(--cat-fixed)' },
+  { id: 'entertainment', label: 'Ψυχαγωγία', icon: 'ticket', art: 'tickets', color: 'var(--cat-entertainment)' },
+  { id: 'coffee', label: 'Καφές', icon: 'coffee', art: 'coffee', color: 'var(--cat-coffee)' },
+  { id: 'food', label: 'Φαγητό', icon: 'utensils', art: 'food', color: 'var(--cat-food)' },
+  { id: 'supermarket', label: 'Σούπερ μάρκετ', icon: 'cart', art: 'cart', color: 'var(--cat-supermarket)' },
+  { id: 'other', label: 'Άλλα έξοδα', icon: 'dots', art: 'package', color: 'var(--cat-other)' },
 ]
 
 /** For choosing a category (new expense, limits): everyday ones first, fixed expenses last. */
 export const CATEGORY_ORDER: ExpenseCategory[] = ['coffee', 'food', 'supermarket', 'entertainment', 'other', 'fixed']
 
-const INCOME_INFO = { label: 'Έσοδο', icon: 'banknote' as IconName, color: 'var(--pos)' }
+const INCOME_INFO = { label: 'Έσοδο', icon: 'banknote' as IconName, art: 'euro' as ArtName, color: 'var(--pos)' }
 
 export const accountLabel = (id: AccountId, accounts: Account[]) => accounts.find((a) => a.id === id)?.label ?? id
 
