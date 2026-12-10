@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Link } from 'react-router'
 import { Icon } from '../components/Icon'
 import AccountSettings from '../components/AccountSettings'
 import LockSettings from '../components/LockSettings'
@@ -9,6 +10,7 @@ import { LAST_BACKUP_KEY, getMeta, setMeta } from '../db'
 import { BackupFileError, createBackupFile, deliverBackupFile, restoreFromFile } from '../lib/backup'
 import { formatDateTime } from '../lib/date'
 import { isStoragePersisted, requestPersistentStorage, storageUsage } from '../lib/storage'
+import { getSiri } from '../siri/client'
 import { getSession } from '../sync/session'
 
 interface Message {
@@ -23,6 +25,8 @@ function formatBytes(bytes: number) {
 
 export default function Settings() {
   const lastBackup = useLiveQuery(() => getMeta<string>(LAST_BACKUP_KEY), [])
+  const signedIn = useLiveQuery(async () => !!(await getSession()), [])
+  const siriOn = useLiveQuery(async () => !!(await getSiri()), [])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<Message | null>(null)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
@@ -105,6 +109,20 @@ export default function Settings() {
       <h2 className="group-title">Λογαριασμός</h2>
       <AccountSettings />
 
+      <h2 className="group-title">Siri</h2>
+      <section className="card list-card">
+        <Link to="/settings/siri" className="list-row">
+          <span className="module-icon module-icon--sm siri-icon">
+            <Icon name="mic" size={18} />
+          </span>
+          <span className="list-text">
+            <span className="list-title">Siri και Συντομεύσεις</span>
+            <span className="list-meta">{siriOn ? 'Ενεργή' : '«Hey Siri, Ξόδεψα» → «καφές 3,50»'}</span>
+          </span>
+          <Icon name="chevronRight" size={18} className="chevron" />
+        </Link>
+      </section>
+
       <h2 className="group-title">Ειδοποιήσεις</h2>
       <NotificationSettings />
 
@@ -114,8 +132,9 @@ export default function Settings() {
       <h2 className="group-title">Αντίγραφο ασφαλείας</h2>
       <section className="card">
         <p className="card-text">
-          Τα δεδομένα σου υπάρχουν μόνο σε αυτή τη συσκευή. Κάνε εξαγωγή κάθε λίγες μέρες και κράτα το αρχείο στα
-          Αρχεία ή στο iCloud Drive.
+          {signedIn
+            ? 'Τα δεδομένα σου συγχρονίζονται με τον λογαριασμό σου. Ένα αρχείο είναι επιπλέον ασφάλεια: κάνε εξαγωγή πού και πού και κράτα το στα Αρχεία ή στο iCloud Drive.'
+            : 'Τα δεδομένα σου υπάρχουν μόνο σε αυτή τη συσκευή. Κάνε εξαγωγή κάθε λίγες μέρες και κράτα το αρχείο στα Αρχεία ή στο iCloud Drive.'}
         </p>
         <div className="row">
           <span className="row-label">Τελευταία εξαγωγή</span>

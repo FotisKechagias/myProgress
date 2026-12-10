@@ -26,8 +26,10 @@ export const SYNC_STATE_KEY = 'syncState'
 export const FIRST_DATA_KEY = 'firstDataAt'
 /** The sets of a workout in progress (workout/sets.ts). */
 export const WORKOUT_SETS_KEY = 'workoutSets'
+/** This phone's key for Siri's shortcuts (siri/client.ts). */
+export const SIRI_KEY = 'siriKey'
 /** Settings that belong to this phone only: never put in backups, kept when restoring one. */
-export const DEVICE_ONLY_KEYS = [PUSH_DEVICE_KEY, PUSH_SYNC_KEY, SYNC_SESSION_KEY, SYNC_STATE_KEY]
+export const DEVICE_ONLY_KEYS = [PUSH_DEVICE_KEY, PUSH_SYNC_KEY, SYNC_SESSION_KEY, SYNC_STATE_KEY, SIRI_KEY]
 
 /** Settings that the sync leaves on this phone (backups still have those not in DEVICE_ONLY_KEYS). */
 const LOCAL_KEYS = [...DEVICE_ONLY_KEYS, LAST_BACKUP_KEY, FIRST_DATA_KEY, WORKOUT_SETS_KEY]

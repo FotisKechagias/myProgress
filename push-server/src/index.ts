@@ -1,7 +1,9 @@
 import type { DeviceUpdate, PushMessage, Rule, SubscriptionJSON } from '../../src/push/protocol'
 import { AuthError, SESSION_TTL_S, bearer, emailAllowed, newSessionToken, verifyGoogleIdToken, type Session } from './auth'
+import { QUICK_ACTIONS, QuickError, quick, revokeQuickKey, saveQuickKey, type QuickAction } from './quick'
 import { dueRules } from './schedule'
 import { SyncError, pullItems, pushItems } from './sync'
+import { isText, isTimeZone, sha256 } from './util'
 import { sendPush, type VapidKeys } from './webpush'
 
 export interface Env {
@@ -63,14 +65,8 @@ async function saveState(env: Env, state: State): Promise<void> {
   await env.STORE.put(STATE_KEY, JSON.stringify(state))
 }
 
-async function sha256(text: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
-  return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
-
 // ---------- validation ----------
 
-const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max
 const isInt = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max
 const isTime = (v: unknown): v is string => typeof v === 'string' && TIME.test(v)
 const isWeekdays = (v: unknown) => v === undefined || (Array.isArray(v) && v.length <= 7 && v.every((d) => isInt(d, 0, 6)))
@@ -110,16 +106,6 @@ function isSubscription(value: unknown): value is SubscriptionJSON {
   try {
     const url = new URL(s.endpoint)
     return url.protocol === 'https:' && PUSH_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`))
-  } catch {
-    return false
-  }
-}
-
-function isTimeZone(value: unknown): value is string {
-  if (!isText(value, 64)) return false
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: value })
-    return true
   } catch {
     return false
   }
@@ -266,6 +252,40 @@ async function handleSync(action: string, request: Request, env: Env): Promise<R
   throw new HttpError(404, 'not found')
 }
 
+// ---------- Siri (quick.ts) ----------
+
+async function handleQuickKey(action: string, request: Request, env: Env): Promise<{ status: number; data: unknown }> {
+  if (request.method !== 'POST') throw new HttpError(404, 'not found')
+  const body = await readBody(request)
+  if (action === 'revoke') {
+    await revokeQuickKey(env.STORE, body)
+    return { status: 200, data: { ok: true } }
+  }
+  const { session: signedIn } = await session(request, env)
+  try {
+    return { status: 200, data: await saveQuickKey(env.STORE, signedIn.sub, body) }
+  } catch (err) {
+    if (err instanceof QuickError) throw new HttpError(400, err.message)
+    throw err
+  }
+}
+
+const QUICK_PATH = new RegExp(`^/q/([A-Za-z0-9_-]{43})/(${QUICK_ACTIONS.join('|')})$`)
+
+/** A shortcut's request: plain text back, for Siri to say (and for Settings → Siri, to try a phrase). */
+async function handleQuick(key: string, action: QuickAction, request: Request, env: Env, cors: Record<string, string>) {
+  const reply = (status: number, text: string) =>
+    new Response(text, { status, headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } })
+  if (request.method !== 'POST') return reply(405, 'Η συντόμευση χρειάζεται Μέθοδο POST.')
+  try {
+    const { status, text } = await quick(env, key, action, request)
+    return reply(status, text)
+  } catch (err) {
+    console.error(err)
+    return reply(500, 'Κάτι πήγε στραβά στον server. Δοκίμασε ξανά.')
+  }
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     const cors = corsHeaders(request, env)
@@ -274,17 +294,23 @@ export default {
     const { pathname } = new URL(request.url)
     if (request.method === 'GET' && pathname === '/') return json({ ok: true, service: 'myProgress push' }, 200, cors)
 
+    const shortcut = QUICK_PATH.exec(pathname)
+    if (shortcut) return handleQuick(shortcut[1], shortcut[2] as QuickAction, request, env, cors)
+
     const auth = /^\/auth\/(google|me|logout)$/.exec(pathname)
+    const quickKey = /^\/quick\/(key|revoke)$/.exec(pathname)
     const sync = /^\/sync\/(pull|push)$/.exec(pathname)
     const match = /^\/devices\/([A-Za-z0-9-]{8,64})(?:\/(test|delete))?$/.exec(pathname)
-    if (!auth && !sync && (!match || request.method !== 'POST')) return json({ error: 'not found' }, 404, cors)
+    if (!auth && !sync && !quickKey && (!match || request.method !== 'POST')) return json({ error: 'not found' }, 404, cors)
 
     try {
       const answer = auth
         ? await handleAuth(auth[1], request, env)
         : sync
           ? await handleSync(sync[1], request, env)
-          : await handleDevice(match![1], match![2] ?? 'update', request, env)
+          : quickKey
+            ? await handleQuickKey(quickKey[1], request, env)
+            : await handleDevice(match![1], match![2] ?? 'update', request, env)
       if (answer instanceof Response) {
         // A pull is JSON text already.
         const headers = new Headers(cors)

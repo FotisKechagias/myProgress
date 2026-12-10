@@ -20,6 +20,7 @@ import HideApps from './pages/HideApps'
 import Home from './pages/Home'
 import ModulePlaceholder from './pages/ModulePlaceholder'
 import Settings from './pages/Settings'
+import SiriPage from './pages/SiriPage'
 import Welcome from './pages/Welcome'
 import EventFormPage from './pages/calendar/EventForm'
 import DietHome from './pages/diet/DietHome'
@@ -206,6 +207,7 @@ export default function App() {
         <Route path="/apps" element={<AppsPage />} />
         <Route path="/apps/hide" element={<HideApps />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/settings/siri" element={<SiriPage />} />
         <Route path="/day-close" element={<DayClose />} />
         <Route path="/summary/:period" element={<SummaryPage />} />
 

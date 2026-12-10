@@ -1,0 +1,212 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import worker, { type Env } from '../src/index'
+import { localNow, mondayOf } from '../src/quick'
+import type { PullResponse } from '../../src/sync/protocol'
+import { testD1 } from './d1'
+
+const ORIGIN = 'https://fotiskechagias.github.io'
+const TOKEN = 'a'.repeat(43)
+// 00:30 on 7 December in Athens, still the 6th in UTC: "today" is the phone's day.
+const NOW = Date.UTC(2026, 11, 6, 22, 30)
+
+async function sha256(text: string) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+  return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+let env: Env & { DB: ReturnType<typeof testD1> }
+let store: Map<string, string>
+
+beforeEach(async () => {
+  store = new Map()
+  store.set(`session:${await sha256(TOKEN)}`, JSON.stringify({ sub: 'alice-sub', createdAt: 0 }))
+  env = {
+    STORE: {
+      async get(key: string, type?: string) {
+        const v = store.get(key)
+        return v === undefined ? null : type === 'json' ? JSON.parse(v) : v
+      },
+      async put(key: string, value: string) {
+        store.set(key, value)
+      },
+      async delete(key: string) {
+        store.delete(key)
+      },
+    },
+    DB: testD1(),
+    ALLOWED_ORIGINS: ORIGIN,
+  } as unknown as typeof env
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+})
+
+afterEach(() => vi.useRealTimers())
+
+const call = (path: string, init: { method?: string; body?: string; type?: string; token?: string } = {}) =>
+  worker.fetch(
+    new Request(`https://push.test${path}`, {
+      method: init.method ?? 'POST',
+      headers: {
+        Origin: ORIGIN,
+        ...(init.type ? { 'Content-Type': init.type } : {}),
+        ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
+      },
+      body: init.body,
+    }) as never,
+    env,
+    {} as never,
+  )
+
+async function newKey(body: Record<string, unknown> = {}) {
+  const res = await call('/quick/key', {
+    body: JSON.stringify({ tz: 'Europe/Athens', account: 'revolut', ...body }),
+    type: 'application/json',
+    token: TOKEN,
+  })
+  expect(res.status).toBe(200)
+  return ((await res.json()) as { key: string }).key
+}
+
+const say = async (key: string, action: string, text?: string, type = 'text/plain') => {
+  const res = await call(`/q/${key}/${action}`, { body: text, type })
+  return { status: res.status, text: await res.text(), type: res.headers.get('Content-Type') }
+}
+
+async function rows(table: string) {
+  const res = await call('/sync/pull?since=0', { method: 'GET', token: TOKEN })
+  const page = (await res.json()) as PullResponse
+  return page.items.filter((i) => i.t === table).map((i) => i.d as Record<string, unknown>)
+}
+
+const pushRow = (t: string, k: unknown, d: unknown) =>
+  call('/sync/push?n=1', { body: JSON.stringify([{ t, k: JSON.stringify(k), u: 1, d }]), token: TOKEN })
+
+describe('the Siri key', () => {
+  it('is made for a signed-in phone, and kept only as a hash', async () => {
+    expect((await call('/quick/key', { body: '{"tz":"Europe/Athens","account":"revolut"}', type: 'application/json' })).status).toBe(401)
+    const key = await newKey()
+    expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    const saved = [...store.entries()].find(([k]) => k.startsWith('quick:'))!
+    expect(saved[0]).toBe(`quick:${await sha256(key)}`)
+    expect(JSON.parse(saved[1])).toEqual({ sub: 'alice-sub', tz: 'Europe/Athens', account: 'revolut', createdAt: NOW })
+    expect((await call('/quick/key', { body: '{"tz":"Mars/Base","account":"x"}', type: 'application/json', token: TOKEN })).status).toBe(400)
+  })
+
+  it('keeps its key when settings change; a new key ends the old one; revoke ends it', async () => {
+    const key = await newKey()
+    expect(await newKey({ key, account: 'cash' })).toBe(key)
+    expect(JSON.parse(store.get(`quick:${await sha256(key)}`)!).account).toBe('cash')
+    const renewed = await newKey({ key, renew: true })
+    expect(renewed).not.toBe(key)
+    expect((await say(key, 'water')).status).toBe(401)
+    expect((await say(renewed, 'water')).status).toBe(200)
+    // Another account signing in on this phone: a new key, and the old one ends.
+    store.set(`session:${await sha256('b'.repeat(43))}`, JSON.stringify({ sub: 'bob-sub', createdAt: 0 }))
+    const bobs = await call('/quick/key', {
+      body: JSON.stringify({ tz: 'Europe/Athens', account: 'cash', key: renewed }),
+      type: 'application/json',
+      token: 'b'.repeat(43),
+    })
+    const bobKey = ((await bobs.json()) as { key: string }).key
+    expect(bobKey).not.toBe(renewed)
+    expect((await say(renewed, 'water')).status).toBe(401)
+    expect((await say(bobKey, 'water')).status).toBe(200)
+    await call('/quick/revoke', { body: JSON.stringify({ key: bobKey }), type: 'application/json' })
+    const gone = await say(bobKey, 'water')
+    expect(gone.status).toBe(401)
+    expect(gone.text).toContain('Ρυθμίσεις → Siri')
+  })
+})
+
+describe('what Siri hears', () => {
+  it('an expense: the category, the account named or the usual one, the phone’s day and time', async () => {
+    const key = await newKey()
+    let reply = await say(key, 'expense', 'φρέντο 3,50 μετρητά')
+    expect(reply).toEqual({ status: 200, text: 'Φρέντο, 3,50 € από Μετρητά. Σήμερα 3,50 €.', type: 'text/plain; charset=utf-8' })
+    reply = await say(key, 'expense', JSON.stringify({ text: 'σούπερ μάρκετ 20' }), 'application/json')
+    expect(reply.text).toBe('Σούπερ μάρκετ, 20 € από Revolut. Σήμερα 23,50 €.')
+    reply = await say(key, 'expense', 'text=%CF%83%CE%B9%CE%BD%CE%B5%CE%BC%CE%AC+9', 'application/x-www-form-urlencoded')
+    expect(reply.text).toBe('Σινεμά, 9 € από Revolut. Σήμερα 32,50 €.')
+
+    const list = await rows('transactions')
+    expect(list).toHaveLength(3)
+    expect(list[0]).toMatchObject({ kind: 'expense', category: 'coffee', amount: 350, account: 'cash', note: 'Φρέντο', date: '2026-12-07', time: '00:30', createdAt: NOW })
+    expect(list[1]).not.toHaveProperty('note')
+    expect(typeof list[0].id).toBe('string')
+  })
+
+  it("uses the user's own accounts, from the synced data", async () => {
+    const key = await newKey({ account: 'u-1' })
+    await pushRow('meta', 'financeAccounts', { key: 'financeAccounts', value: [{ id: 'u-1', label: 'Εθνική' }, { id: 'cash', label: 'Μετρητά' }, { id: 'old', label: 'Παλιά', hidden: true }] })
+    expect((await say(key, 'expense', 'καφές 2')).text).toBe('Καφές, 2 € από Εθνική. Σήμερα 2 €.')
+    expect((await say(key, 'expense', 'καφές 2 μετρητά')).text).toContain('από Μετρητά')
+  })
+
+  it('a glass of water, against the goal in the settings', async () => {
+    const key = await newKey()
+    expect((await say(key, 'water')).text).toBe('Ένα ποτήρι νερό. Σήμερα 1 από 8.')
+    await pushRow('meta', 'notificationPrefs', { key: 'notificationPrefs', value: { water: { goal: 2 } } })
+    expect((await say(key, 'water')).text).toBe('Ένα ποτήρι νερό. Σήμερα 2, ο στόχος των 2 έγινε.')
+    expect(await rows('waterLogs')).toEqual([
+      expect.objectContaining({ date: '2026-12-07', time: '00:30', drank: true }),
+      expect.objectContaining({ date: '2026-12-07', drank: true }),
+    ])
+  })
+
+  it('field service adds up in the day and the month', async () => {
+    const key = await newKey()
+    await pushRow('service', '2026-12-01', { date: '2026-12-01', minutes: 120, updatedAt: 1 })
+    await pushRow('service', '2026-11-30', { date: '2026-11-30', minutes: 600, updatedAt: 1 })
+    expect((await say(key, 'service', '1 ώρα')).text).toBe('Έργο σήμερα: 1 ώρα. Τον μήνα: 3 ώρες.')
+    expect((await say(key, 'service', 'και 15 λεπτά')).text).toBe('Έργο σήμερα: 1 ώρα και 15 λεπτά. Τον μήνα: 3 ώρες και 15 λεπτά.')
+    expect((await rows('service')).find((d) => d.date === '2026-12-07')).toMatchObject({ minutes: 75, updatedAt: NOW })
+  })
+
+  it('study, with what was studied', async () => {
+    const key = await newKey()
+    expect((await say(key, 'study', 'React 45 λεπτά')).text).toBe('Μελέτη 45 λεπτά, React. Αυτή την εβδομάδα: 45 λεπτά.')
+    expect(await rows('studySessions')).toEqual([
+      expect.objectContaining({ date: '2026-12-07', duration: 2700, note: 'React', startedAt: NOW - 45 * 60_000 }),
+    ])
+  })
+
+  it('says what it did not understand, and writes nothing', async () => {
+    const key = await newKey()
+    expect((await say(key, 'expense', 'καφές')).text).toBe('Δεν άκουσα ποσό. Πες για παράδειγμα «καφές 3,50».')
+    expect((await say(key, 'service', 'πολύ')).text).toBe('Δεν άκουσα πόση ώρα. Πες για παράδειγμα «1 ώρα και 30 λεπτά».')
+    expect(await rows('transactions')).toEqual([])
+    expect(await rows('service')).toEqual([])
+  })
+
+  it('a try (?dry=1) answers the same and writes nothing', async () => {
+    const key = await newKey()
+    const res = await call(`/q/${key}/expense?dry=1`, { body: 'καφές 3,50', type: 'text/plain' })
+    expect(await res.text()).toBe('Δοκιμή, δεν γράφτηκε: Καφές, 3,50 € από Revolut.')
+    expect((await (await call(`/q/${key}/water?dry=1`)).text())).toBe('Δοκιμή, δεν γράφτηκε: Ένα ποτήρι νερό. Σήμερα 1 από 8.')
+    expect(await rows('transactions')).toEqual([])
+    expect(await rows('waterLogs')).toEqual([])
+  })
+
+  it('needs POST and a known key', async () => {
+    const key = await newKey()
+    expect((await call(`/q/${key}/water`, { method: 'GET' })).status).toBe(405)
+    expect((await say('z'.repeat(43), 'water')).status).toBe(401)
+    expect((await call(`/q/${key}/delete`)).status).toBe(404)
+  })
+
+  it('answers the app too (to try a phrase), from its own address only', async () => {
+    const key = await newKey()
+    const res = await call(`/q/${key}/water?dry=1`)
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN)
+  })
+})
+
+describe('dates', () => {
+  it("the phone's day, and its week's Monday", () => {
+    expect(localNow('Europe/Athens', NOW)).toEqual({ date: '2026-12-07', time: '00:30' })
+    expect(localNow('America/New_York', NOW)).toEqual({ date: '2026-12-06', time: '17:30' })
+    expect(mondayOf('2026-12-07')).toBe('2026-12-07')
+    expect(mondayOf('2026-12-06')).toBe('2026-11-30')
+    expect(mondayOf('2026-12-10')).toBe('2026-12-07')
+  })
+})

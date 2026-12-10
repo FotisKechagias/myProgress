@@ -1,6 +1,7 @@
 // This phone's session with the worker, after signing in with Google. Device-only: never in a backup.
 import { SYNC_SESSION_KEY, SYNC_STATE_KEY, db, getMeta, setMeta } from '../db'
 import { PUSH_SERVER_URL } from '../push/config'
+import { revokeSiri } from '../siri/client'
 import type { GoogleAnswer } from './google'
 
 export interface SyncSession {
@@ -62,8 +63,14 @@ export async function finishGoogleSignIn(answer: GoogleAnswer): Promise<SignInRe
   return result
 }
 
-/** Forgets the session and how far the sync came: signing in again (maybe another account) starts over. */
-const forget = () => db.meta.bulkDelete([SYNC_SESSION_KEY, SYNC_STATE_KEY])
+/**
+ * Forgets the session and how far the sync came: signing in again (maybe another account) starts over.
+ * Siri's shortcuts stop too: they write to the account this phone is no longer signed in to.
+ */
+async function forget() {
+  await db.meta.bulkDelete([SYNC_SESSION_KEY, SYNC_STATE_KEY])
+  await revokeSiri()
+}
 
 /** The worker no longer knows this session (it expired or was removed): sign in again. */
 export async function expireSession(expired: SyncSession): Promise<void> {

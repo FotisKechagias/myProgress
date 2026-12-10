@@ -4865,3 +4865,53 @@ html.is-locked body > :not(.lock-screen) {
 .sync-pending {
   font-variant-numeric: tabular-nums;
 }
+
+/* Settings → Siri */
+.siri-icon {
+  color: #fff;
+  background: linear-gradient(140deg, #ff4f8b, #8b5cf6 55%, #22b8f0);
+}
+
+.siri-copy {
+  flex: none;
+  font-weight: 600;
+}
+
+.siri-copy.is-done {
+  color: var(--c-finance);
+}
+
+.siri-steps {
+  margin: 0;
+  padding: 4px 0 4px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  line-height: 1.45;
+}
+
+.siri-steps b {
+  font-weight: 650;
+}
+
+.siri-try {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.siri-try .field {
+  flex: 1;
+}
+
+.siri-try .btn {
+  flex: none;
+  width: auto;
+  min-height: 50px;
+  padding-inline: 20px;
+}
+
+.siri-steps + .card-text {
+  margin-top: 12px;
+}
