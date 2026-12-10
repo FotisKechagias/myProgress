@@ -25,6 +25,7 @@ import {
   toMonthKey,
 } from '../../lib/date'
 import { accentStyle } from '../../modules'
+import { Art } from '../../components/Art'
 
 type View = 'weeks' | 'months'
 
@@ -86,9 +87,7 @@ export default function History() {
 
       {periods && periods.length === 0 && (
         <section className="card empty section-gap">
-          <span className="empty-icon">
-            <Icon name="archive" size={26} />
-          </span>
+          <Art name="memo" size={64} className="empty-art" />
           <p className="empty-title">Δεν υπάρχουν ακόμα κινήσεις</p>
         </section>
       )}

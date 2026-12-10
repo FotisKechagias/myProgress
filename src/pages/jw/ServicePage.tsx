@@ -23,6 +23,7 @@ import {
 import { formatHM } from '../../lib/duration'
 import { daysLeftInMonth, getGoals, setGoal } from '../../lib/goals'
 import { accentStyle } from '../../modules'
+import { TitleWithArt } from '../../components/Art'
 
 const QUICK = [15, 30, 45, 60]
 
@@ -60,7 +61,7 @@ export default function ServicePage() {
   return (
     <main className="page" style={accentStyle('jw')}>
       <TopBar back="/jw" backLabel="JW" />
-      <h1 className="large-title">Έργο</h1>
+      <TitleWithArt title="Έργο" art="service" />
 
       {current !== undefined && (
         <ServiceForm

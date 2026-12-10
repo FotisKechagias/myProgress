@@ -7,6 +7,8 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate } from "react-router";
+import { Art } from "../components/Art";
+import type { ArtName } from "../components/artNames";
 import { eventStyle } from "../components/EventCard";
 import { saveFrequent } from "../components/FrequentExpenses";
 import { Icon } from "../components/Icon";
@@ -46,19 +48,17 @@ import { WORKOUT_TIMER } from "./workout/WorkoutHome";
 const WATER_STYLE = { "--accent": "var(--water)" } as CSSProperties;
 
 function Head({
-  icon,
+  art,
   label,
   streak,
 }: {
-  icon: IconName;
+  art: ArtName;
   label: string;
   streak?: Streak;
 }) {
   return (
     <span className="widget-head">
-      <span className="widget-icon">
-        <Icon name={icon} size={14} />
-      </span>
+      <Art name={art} size={22} className="widget-art" />
       <span className="widget-head-label">{label}</span>
       {streak && <StreakBadge streak={streak} />}
     </span>
@@ -155,7 +155,7 @@ export default function TodayWidgets({ now }: { now: Date }) {
       {show("jw") && (
         <Tile
           module="jw"
-          icon="clock"
+          art="service"
           label="Έργο"
           to="/jw/service?ask=1"
           value={
@@ -184,7 +184,7 @@ export default function TodayWidgets({ now }: { now: Date }) {
       {show("workout") && (
         <Tile
           module="workout"
-          icon="dumbbell"
+          art="workout"
           label="Γυμναστική"
           to={workout.state ? "/workout/timer" : "/workout"}
           onClick={idleWorkout ? () => void startWorkout() : undefined}
@@ -217,7 +217,7 @@ export default function TodayWidgets({ now }: { now: Date }) {
       {show("finance") && (
         <Tile
           module="finance"
-          icon="wallet"
+          art="wallet"
           label="Χρήματα"
           to={data.balance === null ? "/finance/balances" : "/finance"}
           value={
@@ -255,7 +255,7 @@ function Reading({ data, todayKey }: { data: Today; todayKey: string }) {
         style={style}
       >
         <span className="widget-main">
-          <Head icon="book" label="Ανάγνωση Γραφής" />
+          <Head art="book" label="Ανάγνωση Γραφής" />
           <span className="widget-title">Φτιάξε πρόγραμμα</span>
         </span>
         <Icon name="chevronRight" size={18} className="chevron" />
@@ -285,7 +285,7 @@ function Reading({ data, todayKey }: { data: Today; todayKey: string }) {
     <section className="widget widget--row" style={style}>
       <Link to="/jw/reading" state={FROM_HOME} className="widget-main">
         <Head
-          icon="book"
+          art="book"
           label="Ανάγνωση Γραφής"
           streak={data.streaks.reading}
         />
@@ -331,7 +331,7 @@ function Meals({ data, hour }: { data: Today; hour: number }) {
         className="widget"
         style={accentStyle("diet")}
       >
-        <Head icon="bowl" label="Φαγητό σήμερα" />
+        <Head art="meal" label="Φαγητό σήμερα" />
         <span className="widget-text">
           Δεν έχεις πρόγραμμα φαγητού για σήμερα.
         </span>
@@ -346,7 +346,7 @@ function Meals({ data, hour }: { data: Today; hour: number }) {
       className="widget"
       style={accentStyle("diet")}
     >
-      <Head icon="bowl" label="Φαγητό σήμερα" />
+      <Head art="meal" label="Φαγητό σήμερα" />
       <ul className="widget-meals">
         {data.meals.map((m) => (
           <li
@@ -372,7 +372,7 @@ function Water({ data, span }: { data: Today; span: number }) {
       style={spanStyle(WATER_STYLE, span)}
     >
       <Link to="/diet/water" state={FROM_HOME} className="widget-main">
-        <Head icon="drop" label="Νερό" streak={data.streaks.water} />
+        <Head art="water" label="Νερό" streak={data.streaks.water} />
         <span className="widget-value">
           <Roll value={data.waterYes}>{data.waterYes}</Roll>
           {data.waterGoal > 0 && <small>από {data.waterGoal}</small>}
@@ -431,7 +431,7 @@ function Money({
   return (
     <section className="widget widget--half" style={spanStyle("finance", span)}>
       <Link to="/finance" state={FROM_HOME} className="widget-main">
-        <Head icon="wallet" label="Έξοδα σήμερα" />
+        <Head art="expense" label="Έξοδα σήμερα" />
         <span className="widget-value">
           <Roll value={data.spent}>{formatMoney(data.spent)}</Roll>
         </span>
@@ -464,7 +464,7 @@ function Money({
 
 interface TileProps {
   module: ModuleId;
-  icon: IconName;
+  art: ArtName;
   label: string;
   to: string;
   value: ReactNode;
@@ -483,7 +483,7 @@ interface TileProps {
 
 function Tile({
   module,
-  icon,
+  art,
   label,
   to,
   value,
@@ -498,9 +498,7 @@ function Tile({
   const content = (
     <>
       <span className="widget-tile-top">
-        <span className="widget-icon">
-          <Icon name={icon} size={14} />
-        </span>
+        <Art name={art} size={28} className="widget-art widget-art--tile" />
         <span className="widget-tile-marks">
           {streak && <StreakBadge streak={streak} />}
           {live ? (
@@ -606,7 +604,7 @@ function Agenda({
     <section className="widget widget--agenda" style={accentStyle("calendar")}>
       <div className="widget-agenda-head">
         <Link to={day} state={FROM_HOME} className="widget-main">
-          <Head icon="calendar" label="Ημερολόγιο σήμερα" />
+          <Head art="calendar" label="Ημερολόγιο σήμερα" />
         </Link>
         {more > 0 && <span className="widget-more">+{more}</span>}
         <Link

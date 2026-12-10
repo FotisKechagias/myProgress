@@ -11,6 +11,7 @@ import { getHiddenModules } from '../lib/hiddenModules'
 import { loadTotals, milestoneText, milestonesReached, nextMilestones } from '../lib/milestones'
 import { daysText, loadStreaks, type HabitId } from '../lib/streaks'
 import { accentStyle, type ModuleId } from '../modules'
+import { TitleWithArt } from '../components/Art'
 
 const HABITS: { id: HabitId; module: ModuleId; icon: IconName; name: string; style?: CSSProperties }[] = [
   { id: 'reading', module: 'jw', icon: 'book', name: 'Ανάγνωση Γραφής' },
@@ -63,7 +64,7 @@ export default function GoalsPage() {
   return (
     <main className="page">
       <TopBar back="/apps" backLabel="Εφαρμογές" />
-      <h1 className="large-title">Στόχοι</h1>
+      <TitleWithArt title="Στόχοι" art="target" />
 
       {(show('workout') || show('programming')) && (
         <>

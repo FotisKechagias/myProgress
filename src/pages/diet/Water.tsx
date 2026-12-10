@@ -12,6 +12,7 @@ import { WEEKDAYS_SHORT, addDays, fromKey, toKey } from '../../lib/date'
 import { deleteWithUndo } from '../../lib/undo'
 import { accentStyle } from '../../modules'
 import { getPrefs } from '../../push/rules'
+import { TitleWithArt } from '../../components/Art'
 
 /**
  * Tapping the water notification opens `?drank=1`: that tap is the «yes», with "Αναίρεση" in case it was not.
@@ -72,7 +73,7 @@ export default function Water() {
           )
         }
       />
-      <h1 className="large-title">Νερό</h1>
+      <TitleWithArt title="Νερό" art="water" />
 
       <WaterCard />
 

@@ -7,6 +7,7 @@ import { getBalances, setBalances, type Balances } from '../../finance/data'
 import { centsToInput, parseMoney, type Account, type AccountId } from '../../finance/model'
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
+import { TitleWithArt } from '../../components/Art'
 
 export default function BalancesPage() {
   const balances = useLiveQuery(getBalances, [])
@@ -38,7 +39,7 @@ function BalancesForm({ initial, accounts }: { initial: Balances; accounts: Acco
   return (
     <main className="page" style={accentStyle('finance')}>
       <TopBar back="/finance" backLabel="Άκυρο" />
-      <h1 className="large-title">Υπόλοιπα</h1>
+      <TitleWithArt title="Υπόλοιπα" art="bank" />
       <p className="page-intro">
         Γράψε πόσα χρήματα έχεις τώρα σε κάθε λογαριασμό. Από εκεί και πέρα ενημερώνονται μόνα τους με κάθε έξοδο ή
         έσοδο. Αν κάποια στιγμή δεν συμφωνούν με την τράπεζα, διόρθωσέ τα εδώ.

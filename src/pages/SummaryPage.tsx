@@ -2,7 +2,6 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Icon } from '../components/Icon'
-import type { IconName } from '../components/iconNames'
 import PrioritiesCard from '../components/PrioritiesCard'
 import TopBar from '../components/TopBar'
 import { formatMoney } from '../finance/model'
@@ -25,7 +24,10 @@ import { getGoals } from '../lib/goals'
 import { average, formatScore, journalBetween, moodFace } from '../lib/journal'
 import { mondayKey, nextMondayKey } from '../lib/priorities'
 import { chaptersText, monthRange, timesText, totalsBetween, weekRange } from '../lib/summary'
-import { accentStyle, type ModuleId } from '../modules'
+import type { ModuleId } from '../modules'
+import { TitleWithArt } from '../components/Art'
+import { Art } from '../components/Art'
+import type { ArtName } from '../components/artNames'
 
 const join = (...parts: (string | false | 0 | undefined)[]) => parts.filter(Boolean).join(' · ') || undefined
 
@@ -61,12 +63,10 @@ export default function SummaryPage() {
   // From Friday, the week's review comes with planning the next one.
   const planNext = thisWeek && [5, 6, 0].includes(now.getDay())
 
-  const row = (to: string, module: ModuleId, icon: IconName, label: string, value: string, meta?: string): ReactNode =>
+  const row = (to: string, module: ModuleId, art: ArtName, label: string, value: string, meta?: string): ReactNode =>
     t.hidden.includes(module) ? null : (
       <Link key={label} to={to} className="list-row">
-        <span className="module-icon module-icon--sm" style={accentStyle(module)}>
-          <Icon name={icon} size={18} />
-        </span>
+        <Art name={art} size={30} className="row-art" />
         <span className="list-text">
           <span className="list-title">{label}</span>
           {meta && <span className="list-meta">{meta}</span>}
@@ -79,7 +79,7 @@ export default function SummaryPage() {
   const money = row(
     isMonth ? '/finance/history' : `/finance/week/${fromKeyStr}`,
     'finance',
-    'wallet',
+    'expense',
     'Έξοδα',
     formatMoney(t.expense),
     t.income ? `Έσοδα ${formatMoney(t.income)}` : undefined,
@@ -87,7 +87,7 @@ export default function SummaryPage() {
   const study = row(
     '/programming/study',
     'programming',
-    'code',
+    'laptop',
     'Μελέτη',
     t.studySeconds ? formatHM(t.studySeconds) : '—',
     join(
@@ -99,7 +99,7 @@ export default function SummaryPage() {
     ? row(
         '/jw/service',
         'jw',
-        'clock',
+        'service',
         'Έργο',
         `${decimalHours(t.serviceMinutes)} ώρες`,
         join(
@@ -107,12 +107,12 @@ export default function SummaryPage() {
           goals.jwMonthHours > 0 && `στόχος ${decimalHours(goals.jwMonthHours * 60)} ώρες`,
         ),
       )
-    : row('/jw/service', 'jw', 'clock', 'Έργο', t.serviceMinutes ? formatHM(t.serviceMinutes * 60) : '—')
+    : row('/jw/service', 'jw', 'service', 'Έργο', t.serviceMinutes ? formatHM(t.serviceMinutes * 60) : '—')
   const reading = row('/jw/reading', 'jw', 'book', 'Ανάγνωση Γραφής', chaptersText(t.chapters))
   const workout = row(
     '/workout',
     'workout',
-    'dumbbell',
+    'workout',
     'Γυμναστική',
     t.workouts ? timesText(t.workouts) : 'Καμία',
     t.workoutReps > 0 ? `${t.workoutReps.toLocaleString('el-GR')} επαναλήψεις` : undefined,
@@ -120,7 +120,7 @@ export default function SummaryPage() {
   const water = row(
     '/diet/water',
     'diet',
-    'drop',
+    'water',
     'Νερό',
     t.glasses === 1 ? '1 ποτήρι' : `${t.glasses} ποτήρια`,
     t.waterGoal > 0 && t.days > 0
@@ -134,7 +134,7 @@ export default function SummaryPage() {
   return (
     <main className="page">
       <TopBar back="/" backLabel="Αρχική" />
-      <h1 className="large-title">{isMonth ? 'Μήνας' : 'Εβδομάδα'}</h1>
+      <TitleWithArt title={isMonth ? 'Μήνας' : 'Εβδομάδα'} art="summary" />
       <div className="period-nav">
         <button className="icon-btn" onClick={() => show(-1)} aria-label={isMonth ? 'Προηγούμενος μήνας' : 'Προηγούμενη εβδομάδα'}>
           <Icon name="chevronLeft" />

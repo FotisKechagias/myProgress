@@ -6,6 +6,7 @@ import TopBar from '../../components/TopBar'
 import { db } from '../../db'
 import { SLOTS, formatKcal } from '../../diet/model'
 import { accentStyle } from '../../modules'
+import { TitleWithArt } from '../../components/Art'
 
 export default function Meals() {
   const meals = useLiveQuery(() => db.meals.toArray(), [])
@@ -15,7 +16,7 @@ export default function Meals() {
   return (
     <main className="page" style={accentStyle('diet')}>
       <TopBar back="/diet" backLabel="Διατροφή" />
-      <h1 className="large-title">Γεύματα</h1>
+      <TitleWithArt title="Γεύματα" art="meal" />
 
       {meals.length === 0 && (
         <section className="card">

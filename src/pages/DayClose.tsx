@@ -20,6 +20,8 @@ import { accentStyle, type ModuleId } from '../modules'
 import { studyBetween, totalSeconds } from '../programming/study'
 import { totalReps } from '../workout/model'
 import { ServiceForm } from './jw/ServicePage'
+import { TitleWithArt } from '../components/Art'
+import { Art } from '../components/Art'
 
 /** The evening wrap-up: today's expenses, field service and water on one screen. */
 export default function DayClose() {
@@ -62,7 +64,7 @@ export default function DayClose() {
   return (
     <main className="page">
       <TopBar back="/" backLabel="Αρχική" />
-      <h1 className="large-title">Κλείσιμο ημέρας</h1>
+      <TitleWithArt title="Κλείσιμο ημέρας" art="moon" />
       <p className="page-subtitle">{formatWeekdayDayMonth(fromKey(todayKey)!)}</p>
 
       {show('finance') && (
@@ -135,9 +137,7 @@ export default function DayClose() {
           <section className="card list-card">
             {show('programming') && (
               <Link to="/programming/study" className="list-row">
-                <span className="module-icon module-icon--sm" style={accentStyle('programming')}>
-                  <Icon name="clock" size={18} />
-                </span>
+                <Art name="stopwatch" size={30} className="row-art" />
                 <span className="list-text">
                   <span className="list-title">Μελέτη</span>
                 </span>
@@ -147,9 +147,7 @@ export default function DayClose() {
             )}
             {show('workout') && (
               <Link to="/workout" className="list-row">
-                <span className="module-icon module-icon--sm" style={accentStyle('workout')}>
-                  <Icon name="dumbbell" size={18} />
-                </span>
+                <Art name="workout" size={30} className="row-art" />
                 <span className="list-text">
                   <span className="list-title">Γυμναστική</span>
                 </span>
@@ -159,9 +157,7 @@ export default function DayClose() {
             )}
             {show('jw') && data.reading.length > 0 && (
               <Link to="/jw/reading" className="list-row">
-                <span className="module-icon module-icon--sm" style={accentStyle('jw')}>
-                  <Icon name="book" size={18} />
-                </span>
+                <Art name="book" size={30} className="row-art" />
                 <span className="list-text">
                   <span className="list-title">Ανάγνωση Γραφής</span>
                   <span className="list-meta">{formatChapters(data.reading)}</span>

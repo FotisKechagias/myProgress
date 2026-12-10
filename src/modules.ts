@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import type { ArtName } from './components/artNames'
 import type { IconName } from './components/iconNames'
 
 export type ModuleId = 'finance' | 'diet' | 'workout' | 'programming' | 'jw' | 'notes' | 'calendar'
@@ -9,6 +10,8 @@ export interface AppModule {
   subtitle: string
   path: string
   icon: IconName
+  /** Its 3D picture (Apps, the section's title, the calendar). */
+  art: ArtName
   /** Build phase in which the listed features arrive. */
   phase: number
   planned: string[]
@@ -21,6 +24,7 @@ export const MODULES: AppModule[] = [
     subtitle: 'Έξοδα, έσοδα και υπόλοιπα',
     path: '/finance',
     icon: 'wallet',
+    art: 'wallet',
     phase: 2,
     planned: [
       'Έξοδα ανά κατηγορία: πάγια, ψυχαγωγία, καφές, σούπερ μάρκετ, άλλα έξοδα',
@@ -37,6 +41,7 @@ export const MODULES: AppModule[] = [
     subtitle: 'Γεύματα, πρόγραμμα και νερό',
     path: '/diet',
     icon: 'bowl',
+    art: 'salad',
     phase: 4,
     planned: [
       'Γεύματα με συνταγή, υλικά και θερμίδες',
@@ -51,6 +56,7 @@ export const MODULES: AppModule[] = [
     subtitle: 'Προπονήσεις και πρόοδος',
     path: '/workout',
     icon: 'dumbbell',
+    art: 'workout',
     phase: 5,
     planned: [
       'Χρονόμετρο προπόνησης',
@@ -64,6 +70,7 @@ export const MODULES: AppModule[] = [
     subtitle: 'Σημειώσεις και χρόνος μελέτης',
     path: '/programming',
     icon: 'code',
+    art: 'laptop',
     phase: 5,
     planned: [
       'Φάκελοι ανά γλώσσα, με υποφακέλους και αρχεία',
@@ -78,6 +85,7 @@ export const MODULES: AppModule[] = [
     subtitle: 'Έργο, ξεκινήματα, μελέτη, ομιλίες',
     path: '/jw',
     icon: 'book',
+    art: 'book',
     phase: 6,
     planned: [
       'Έργο: βραδινή ερώτηση για τα λεπτά, σύνολο που μηδενίζεται κάθε μήνα',
@@ -92,6 +100,7 @@ export const MODULES: AppModule[] = [
     subtitle: 'Σημειώσεις για ό,τι θέλεις',
     path: '/notebook',
     icon: 'notebook',
+    art: 'notebook',
     phase: 7,
     planned: ['Σημειώσεις με μορφοποίηση, λίστες και εικόνες', 'Φάκελοι και αναζήτηση'],
   },
@@ -101,6 +110,7 @@ export const MODULES: AppModule[] = [
     subtitle: 'Πρόγραμμα και ιστορικό ημέρας',
     path: '/calendar',
     icon: 'calendar',
+    art: 'calendar',
     phase: 3,
     planned: [
       'Σταθερά συμβάντα που επαναλαμβάνονται, με δικό σου όνομα',

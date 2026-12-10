@@ -6,6 +6,7 @@ import { relativeDayLabel, toKey } from '../lib/date'
 import { areaInfo } from './areas'
 import { createFolder, foldersOf, notesOf } from './data'
 import { firstTextLine, noteTitle, type Note, type NoteArea } from './model'
+import { Art } from '../components/Art'
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -81,9 +82,7 @@ export default function FolderView({ area, folderId, onNewFolder }: FolderViewPr
 
       {subfolders.length === 0 && notes.length === 0 && (
         <section className="card empty">
-          <span className="empty-icon">
-            <Icon name="folder" size={26} />
-          </span>
+          <Art name="memo" size={64} className="empty-art" />
           <p className="empty-title">Άδειος φάκελος</p>
           <p className="muted">
             {folderId

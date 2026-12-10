@@ -22,6 +22,7 @@ import {
   type ExpenseCategory,
   type Transaction,
 } from './model'
+import { Art } from '../components/Art'
 
 /** Sets `--accent` so icon tiles, bars and chips take the given colour. */
 export const tint = (color: string) => ({ '--accent': color }) as CSSProperties
@@ -213,9 +214,7 @@ export function PeriodSummary({ list, linkDays = true, budgets, previous, select
 
       {shown.length === 0 ? (
         <section className="card empty">
-          <span className="empty-icon">
-            <Icon name="wallet" size={26} />
-          </span>
+          <Art name="wallet" size={64} className="empty-art" />
           <p className="empty-title">Καμία κίνηση</p>
           <p className="muted">
             {selected ? 'Δεν υπάρχουν έξοδα σε αυτή την κατηγορία.' : 'Ό,τι έξοδο ή έσοδο περάσεις θα εμφανίζεται εδώ.'}

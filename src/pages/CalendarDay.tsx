@@ -10,6 +10,7 @@ import { addDays, formatDayMonthYear, formatWeekday, fromKey, toKey, toMonthKey 
 import { useNow } from '../lib/useNow'
 import { useSwipe } from '../lib/useSwipe'
 import { accentStyle, moduleById, type ModuleId } from '../modules'
+import { Art } from '../components/Art'
 
 /** After the day's events (as cards), what was recorded in each module. */
 const DAY_ORDER: ModuleId[] = ['finance', 'diet', 'workout', 'programming', 'jw']
@@ -83,9 +84,7 @@ export default function CalendarDay() {
       {groups.map(({ module, items }) => (
         <section key={module.id} className="card" style={accentStyle(module.id)}>
           <h2 className="day-group-title">
-            <span className="module-icon module-icon--sm">
-              <Icon name={module.icon} size={18} />
-            </span>
+            <Art name={module.art} size={26} className="row-art" />
             {module.title}
           </h2>
           <ul className="entry-list">
@@ -130,9 +129,7 @@ function EntryRow({ entry }: { entry: DayEntry }) {
 function EmptyDay() {
   return (
     <section className="card empty">
-      <span className="empty-icon">
-        <Icon name="calendar" size={26} />
-      </span>
+      <Art name="beach" size={64} className="empty-art" />
       <p className="empty-title">Δεν υπάρχουν καταχωρήσεις</p>
       <p className="muted">
         Εδώ θα βλέπεις μαζεμένα ό,τι έγινε αυτή τη μέρα: έξοδα, γεύματα, προπονήσεις, χρόνο μελέτης, λεπτά έργου και

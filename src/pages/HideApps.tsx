@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
 import { canHide, getHiddenModules, setModuleHidden } from '../lib/hiddenModules'
 import { MODULES, accentStyle, type ModuleId } from '../modules'
+import { Art } from '../components/Art'
 
 /** /apps/hide: a switch for each section; one that is off is gone from Εφαρμογές and the home page. */
 export default function HideApps() {
@@ -30,9 +30,7 @@ export function ModuleSwitches({ hidden }: { hidden: ModuleId[] }) {
         const on = !hidden.includes(m.id)
         return (
           <label key={m.id} className="list-row hide-row" style={accentStyle(m.id)}>
-            <span className="module-icon module-icon--sm">
-              <Icon name={m.icon} size={18} />
-            </span>
+            <Art name={m.art} size={30} className="row-art" />
             <span className="list-text">
               <span className="list-title">{m.title}</span>
               <span className="list-meta">{on ? m.subtitle : 'Κρυμμένη'}</span>

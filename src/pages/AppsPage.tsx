@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
+import { Art } from '../components/Art'
 import { Icon } from '../components/Icon'
 import MoreMenu from '../components/MoreMenu'
 import TopBar from '../components/TopBar'
@@ -35,9 +36,7 @@ export default function AppsPage() {
         <nav className="module-list" aria-label="Κατηγορίες">
           {shown.map((m) => (
             <Link key={m.id} to={m.path} className="module-btn" style={accentStyle(m.id)}>
-              <span className="module-icon">
-                <Icon name={m.icon} />
-              </span>
+              <Art name={m.art} size={46} className="module-art" />
               <span className="module-text">
                 <span className="module-title">{m.title}</span>
                 <span className="module-sub">{m.subtitle}</span>
@@ -60,9 +59,7 @@ export default function AppsPage() {
       {goals && (
         <nav className="module-list goals-link" aria-label="Πρόοδος">
           <Link to="/goals" className="module-btn" style={{ '--accent': 'var(--streak)' } as CSSProperties}>
-            <span className="module-icon">
-              <Icon name="flame" />
-            </span>
+            <Art name="target" size={46} className="module-art" />
             <span className="module-text">
               <span className="module-title">Στόχοι</span>
               <span className="module-sub">Εβδομάδα, σερί και ορόσημα</span>
@@ -70,9 +67,7 @@ export default function AppsPage() {
             <Icon name="chevronRight" size={20} className="chevron" />
           </Link>
           <Link to="/insights" className="module-btn" style={{ '--accent': 'var(--c-week)' } as CSSProperties}>
-            <span className="module-icon">
-              <Icon name="gauge" />
-            </span>
+            <Art name="chart" size={46} className="module-art" />
             <span className="module-text">
               <span className="module-title">Μοτίβα</span>
               <span className="module-sub">Τι πάει μαζί με καλή διάθεση</span>

@@ -8,6 +8,7 @@ import { CHEAT_LABEL, SLOTS, formatKcal } from '../../diet/model'
 import { caloriesOf, portions, shoppingList, totalAmount, weekDays, weekEntries, type ShoppingItem } from '../../diet/plan'
 import { addDays, formatWeekRange, fromKey, relativeDayLabel, startOfWeek, toKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
+import { Art } from '../../components/Art'
 
 const shoppingKey = (weekKey: string) => `shopping:${weekKey}`
 
@@ -77,9 +78,7 @@ export default function WeekPlan() {
 
       {entries.length === 0 && (
         <section className="card empty section-gap">
-          <span className="empty-icon">
-            <Icon name="calendar" size={26} />
-          </span>
+          <Art name="calendar" size={64} className="empty-art" />
           <p className="empty-title">Δεν υπάρχει πρόγραμμα για αυτή την εβδομάδα</p>
           <p className="muted">Φτιάξ' το με ένα πάτημα, ή διάλεξε γεύμα για κάθε μέρα παρακάτω.</p>
           <Link to={randomPath} className="btn btn-primary empty-action">

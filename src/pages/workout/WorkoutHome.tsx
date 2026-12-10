@@ -23,6 +23,7 @@ import {
   type WorkoutSession,
 } from '../../workout/model'
 import { clearSets } from '../../workout/sets'
+import { TitleWithArt } from '../../components/Art'
 
 export const WORKOUT_TIMER = 'stopwatch:workout'
 
@@ -57,7 +58,7 @@ export default function WorkoutHome() {
           />
         }
       />
-      <h1 className="large-title">Γυμναστική</h1>
+      <TitleWithArt title="Γυμναστική" art="workout" />
 
       {timer.state ? (
         <Link to="/workout/timer" className="card timer-banner">
