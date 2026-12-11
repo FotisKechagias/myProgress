@@ -6314,3 +6314,76 @@ body.has-tabbar:has(.home-page)::after {
     background: color-mix(in srgb, var(--fill) 24%, var(--surface));
   }
 }
+
+/* ---------- v0.45: Ρυθμίσεις as in the iPhone; flat main buttons ---------- */
+
+/* The explanation of a group: small grey text under its card, as in the iPhone's Settings. */
+.group-footer {
+  margin: 7px 16px 0;
+  color: var(--text-2);
+  font-size: calc(13px * var(--ts, 1));
+  line-height: 1.38;
+}
+
+/* A card that holds only its buttons. */
+.btn-stack--flush {
+  margin-top: 0;
+}
+
+/* In Ρυθμίσεις the buttons are tinted: none of them is the one thing to do on the page. */
+.settings-page .btn-primary {
+  background: color-mix(in srgb, var(--fill) 14%, var(--surface));
+  box-shadow: none;
+  color: var(--ink);
+}
+
+/* Main buttons: the colour, flat, as on iOS 26 (no gloss along the top). */
+.btn-primary {
+  background: var(--fill);
+  box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--fill) 80%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  .settings-page .btn-primary {
+    background: color-mix(in srgb, var(--fill) 24%, var(--surface));
+  }
+}
+
+/* Settings → Siri (v0.45): the example conversation, the way Messages shows one */
+.siri-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 14px;
+}
+
+.siri-bubble {
+  margin: 0;
+  max-width: 80%;
+  padding: 8px 14px;
+  border-radius: 19px;
+  align-self: flex-start;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: calc(16px * var(--ts, 1));
+  line-height: 1.3;
+}
+
+.siri-bubble--me {
+  align-self: flex-end;
+  background: var(--fill);
+  color: #fff;
+}
+
+.siri-bubble + .siri-bubble--me,
+.siri-bubble--me + .siri-bubble:not(.siri-bubble--me) {
+  margin-top: 4px;
+}
+
+.siri-start {
+  margin-top: 22px;
+}
+
+.settings-page > .message {
+  margin-top: 16px;
+}

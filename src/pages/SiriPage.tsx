@@ -37,7 +37,14 @@ const SHORTCUTS: Shortcut[] = [
   { action: 'expense', module: 'finance', icon: 'wallet', name: 'Ξόδεψα', asks: 'Τι ξόδεψες;', example: 'καφές 3,50' },
   { action: 'water', module: 'diet', icon: 'drop', name: 'Ήπια νερό' },
   { action: 'service', module: 'jw', icon: 'clock', name: 'Έργο', asks: 'Πόση ώρα;', example: 'μιάμιση ώρα' },
-  { action: 'study', module: 'programming', icon: 'code', name: 'Μελέτη', asks: 'Πόση ώρα και τι;', example: 'React 45 λεπτά' },
+  {
+    action: 'study',
+    module: 'programming',
+    icon: 'code',
+    name: 'Μελέτη',
+    asks: 'Πόση ώρα και τι;',
+    example: 'React 45 λεπτά',
+  },
 ]
 
 interface Message {
@@ -63,7 +70,8 @@ export default function SiriPage() {
     if (checked.current || !session || !setup || !navigator.onLine) return
     checked.current = true
     void saveSiri(session.token, setup.account).then((r) => {
-      if (r.ok && r.changed) setMessage({ kind: 'error', text: 'Η διεύθυνση άλλαξε. Βάλε τη νέα στις συντομεύσεις σου.' })
+      if (r.ok && r.changed)
+        setMessage({ kind: 'error', text: 'Η διεύθυνση άλλαξε. Βάλε τη νέα στις συντομεύσεις σου.' })
       else if (!r.ok && r.error === 'expired') void expireSession(session)
     })
   }, [session, setup])
@@ -90,7 +98,12 @@ export default function SiriPage() {
     run(() => saveSiri(s.token, pickAccount(accountChoices(accounts))), 'Έτοιμο. Φτιάξε τώρα τις συντομεύσεις.')
 
   function renew(s: SyncSession) {
-    if (!window.confirm('Νέα διεύθυνση; Οι συντομεύσεις που έχεις θα σταματήσουν να δουλεύουν, ώσπου να βάλεις σε αυτές τη νέα.')) return
+    if (
+      !window.confirm(
+        'Νέα διεύθυνση; Οι συντομεύσεις που έχεις θα σταματήσουν να δουλεύουν, ώσπου να βάλεις σε αυτές τη νέα.',
+      )
+    )
+      return
     void run(() => saveSiri(s.token, setup!.account, true), 'Νέα διεύθυνση. Βάλε τη στις συντομεύσεις σου.')
   }
 
@@ -118,12 +131,22 @@ export default function SiriPage() {
     setAnswer({ kind: reply.ok ? 'ok' : 'error', text: reply.text })
   }
 
+  const choices = accountChoices(accounts)
+  const from = choices.find((a) => a.id === pickAccount(choices, setup?.account))?.label
+  // What saying it sounds like, the way Messages shows a conversation; Siri's last line is what the server says.
   const intro = (
-    <p className="card-text">
-      Με την εφαρμογή Συντομεύσεις του iPhone λες «Hey Siri, Ξόδεψα», η Siri ρωτά «Τι ξόδεψες;» κι εσύ απαντάς «καφές
-      3,50». Γράφεται στον λογαριασμό σου και το βλέπεις εδώ με τον επόμενο συγχρονισμό. Το ίδιο για νερό, έργο και
-      μελέτη.
-    </p>
+    <>
+      <section className="card siri-demo" aria-label="Παράδειγμα">
+        <p className="siri-bubble siri-bubble--me">Hey Siri, Ξόδεψα</p>
+        <p className="siri-bubble">Τι ξόδεψες;</p>
+        <p className="siri-bubble siri-bubble--me">καφές 3,50</p>
+        <p className="siri-bubble">{from ? `καφές, 3,50 € από ${from}.` : 'καφές, 3,50 €.'}</p>
+      </section>
+      <p className="group-footer">
+        Με την εφαρμογή Συντομεύσεις του iPhone. Γράφεται στον λογαριασμό σου και το βλέπεις εδώ με τον επόμενο
+        συγχρονισμό. Το ίδιο για νερό, έργο και μελέτη.
+      </p>
+    </>
   )
   const status = message && (
     <p className={`message message--${message.kind}`} role="status">
@@ -132,7 +155,7 @@ export default function SiriPage() {
   )
 
   return (
-    <main className="page">
+    <main className="page settings-page">
       <TopBar
         back="/settings"
         backLabel="Ρυθμίσεις"
@@ -150,20 +173,21 @@ export default function SiriPage() {
       />
       <h1 className="large-title">Siri</h1>
 
+      {intro}
       {!session ? (
-        <section className="card">
-          {intro}
-          <p className="card-text">Η Siri γράφει στον λογαριασμό σου Google, γι’ αυτό χρειάζεται πρώτα σύνδεση.</p>
-          <div className="btn-stack">
-            <Link to="/settings" className="btn">
-              Σύνδεση στις Ρυθμίσεις
-            </Link>
-          </div>
-        </section>
+        <>
+          <section className="card siri-start">
+            <div className="btn-stack btn-stack--flush">
+              <Link to="/settings" className="btn">
+                Σύνδεση στις Ρυθμίσεις
+              </Link>
+            </div>
+          </section>
+          <p className="group-footer">Η Siri γράφει στον λογαριασμό σου Google, γι’ αυτό χρειάζεται πρώτα σύνδεση.</p>
+        </>
       ) : !setup ? (
-        <section className="card">
-          {intro}
-          <div className="btn-stack">
+        <section className="card siri-start">
+          <div className="btn-stack btn-stack--flush">
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void turnOn(session)}>
               <Icon name="mic" size={20} />
               Ενεργοποίηση
@@ -173,10 +197,7 @@ export default function SiriPage() {
         </section>
       ) : (
         <>
-          <section className="card">
-            {intro}
-            {status}
-          </section>
+          {status}
 
           <h2 className="group-title">Οι συντομεύσεις</h2>
           <section className="card list-card siri-list">
@@ -225,11 +246,11 @@ export default function SiriPage() {
               </li>
               <li>Δώσε στη συντόμευση το όνομα της λίστας, π.χ. «Ξόδεψα». Αυτό λες στη Siri.</li>
             </ol>
-            <p className="card-text">
-              Η διεύθυνση είναι σαν κλειδί: όποιος την έχει μπορεί να προσθέσει καταχωρίσεις (όχι να τις δει). Μην τη
-              στέλνεις σε άλλους.
-            </p>
           </section>
+          <p className="group-footer">
+            Η διεύθυνση είναι σαν κλειδί: όποιος την έχει μπορεί να προσθέσει καταχωρίσεις (όχι να τις δει). Μην τη
+            στέλνεις σε άλλους.
+          </p>
 
           {withFinance && (
             <>
@@ -239,7 +260,7 @@ export default function SiriPage() {
                   Ο λογαριασμός όταν δεν λες κάποιον. Αν πεις π.χ. «καφές 3,50 μετρητά», πάει στα Μετρητά.
                 </p>
                 <AccountPicker
-                  value={pickAccount(accountChoices(accounts), setup.account)}
+                  value={pickAccount(choices, setup.account)}
                   onChange={(id) => void run(() => saveSiri(session.token, id))}
                 />
                 <form className="siri-try" onSubmit={(e) => void tryPhrase(e)}>

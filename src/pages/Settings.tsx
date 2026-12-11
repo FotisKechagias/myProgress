@@ -44,7 +44,10 @@ export default function Settings() {
     const result = await deliverBackupFile(file)
     if (result === 'needs-tap') {
       setPendingFile(file)
-      setMessage({ kind: 'ok', text: 'Το αρχείο είναι έτοιμο. Πάτα «Αποθήκευση αρχείου».' })
+      setMessage({
+        kind: 'ok',
+        text: 'Το αρχείο είναι έτοιμο. Πάτα «Αποθήκευση αρχείου».',
+      })
       return
     }
     setPendingFile(null)
@@ -75,16 +78,20 @@ export default function Settings() {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    const everywhere = (await getSession())
-      ? ' Με τον συγχρονισμό, το ίδιο θα γίνει και στις άλλες συσκευές σου.'
-      : ''
-    if (!window.confirm(`Η εισαγωγή θα αντικαταστήσει όλα τα τωρινά δεδομένα με αυτά του αρχείου.${everywhere} Συνέχεια;`)) return
+    const everywhere = (await getSession()) ? ' Με τον συγχρονισμό, το ίδιο θα γίνει και στις άλλες συσκευές σου.' : ''
+    if (
+      !window.confirm(`Η εισαγωγή θα αντικαταστήσει όλα τα τωρινά δεδομένα με αυτά του αρχείου.${everywhere} Συνέχεια;`)
+    )
+      return
 
     setBusy(true)
     setMessage(null)
     try {
       await restoreFromFile(file)
-      setMessage({ kind: 'ok', text: 'Τα δεδομένα επαναφέρθηκαν από το αρχείο.' })
+      setMessage({
+        kind: 'ok',
+        text: 'Τα δεδομένα επαναφέρθηκαν από το αρχείο.',
+      })
     } catch (err) {
       setMessage({
         kind: 'error',
@@ -102,7 +109,7 @@ export default function Settings() {
   }
 
   return (
-    <main className="page">
+    <main className="page settings-page">
       <TopBar />
       <h1 className="large-title">Ρυθμίσεις</h1>
 
@@ -131,11 +138,6 @@ export default function Settings() {
 
       <h2 className="group-title">Αντίγραφο ασφαλείας</h2>
       <section className="card">
-        <p className="card-text">
-          {signedIn
-            ? 'Τα δεδομένα σου συγχρονίζονται με τον λογαριασμό σου. Ένα αρχείο είναι επιπλέον ασφάλεια: κάνε εξαγωγή πού και πού και κράτα το στα Αρχεία ή στο iCloud Drive.'
-            : 'Τα δεδομένα σου υπάρχουν μόνο σε αυτή τη συσκευή. Κάνε εξαγωγή κάθε λίγες μέρες και κράτα το αρχείο στα Αρχεία ή στο iCloud Drive.'}
-        </p>
         <div className="row">
           <span className="row-label">Τελευταία εξαγωγή</span>
           <span className="row-value">{lastBackup ? formatDateTime(new Date(lastBackup)) : 'Καμία ακόμα'}</span>
@@ -163,6 +165,11 @@ export default function Settings() {
           </p>
         )}
       </section>
+      <p className="group-footer">
+        {signedIn
+          ? 'Τα δεδομένα σου συγχρονίζονται με τον λογαριασμό σου. Ένα αρχείο είναι επιπλέον ασφάλεια: κάνε εξαγωγή πού και πού και κράτα το στα Αρχεία ή στο iCloud Drive.'
+          : 'Τα δεδομένα σου υπάρχουν μόνο σε αυτή τη συσκευή. Κάνε εξαγωγή κάθε λίγες μέρες και κράτα το αρχείο στα Αρχεία ή στο iCloud Drive.'}
+      </p>
 
       <h2 className="group-title">Αποθήκευση</h2>
       <section className="card">
@@ -176,15 +183,8 @@ export default function Settings() {
           <span className="row-label">Χώρος σε χρήση</span>
           <span className="row-value">{usage === null ? '—' : formatBytes(usage)}</span>
         </div>
-        {persisted === true && (
-          <p className="card-text">Η συσκευή δεν θα σβήσει μόνη της τα δεδομένα σου, ακόμα κι αν γεμίσει ο χώρος της.</p>
-        )}
         {persisted === false && (
           <>
-            <p className="card-text">
-              Αν γεμίσει ο χώρος, η συσκευή μπορεί να σβήσει μόνη της τα δεδομένα της εφαρμογής. Με την προστασία δεν το
-              κάνει.
-            </p>
             <div className="btn-stack">
               <button className="btn" onClick={handlePersist}>
                 <Icon name="shield" size={20} />
@@ -200,6 +200,13 @@ export default function Settings() {
           </>
         )}
       </section>
+      {persisted !== null && (
+        <p className="group-footer">
+          {persisted
+            ? 'Η συσκευή δεν θα σβήσει μόνη της τα δεδομένα σου, ακόμα κι αν γεμίσει ο χώρος της.'
+            : 'Αν γεμίσει ο χώρος, η συσκευή μπορεί να σβήσει μόνη της τα δεδομένα της εφαρμογής. Με την προστασία δεν το κάνει.'}
+        </p>
+      )}
 
       <h2 className="group-title">Εφαρμογή</h2>
       <section className="card">

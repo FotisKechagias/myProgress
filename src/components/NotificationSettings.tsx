@@ -137,7 +137,10 @@ export default function NotificationSettings() {
       await action()
       if (success) setMessage({ kind: 'ok', text: success })
     } catch (err) {
-      setMessage({ kind: 'error', text: err instanceof Error ? err.message : String(err) })
+      setMessage({
+        kind: 'error',
+        text: err instanceof Error ? err.message : String(err),
+      })
     } finally {
       setBusy(false)
     }
@@ -174,22 +177,24 @@ export default function NotificationSettings() {
 
   if (!device) {
     return (
-      <section className="card">
-        <p className="card-text">
+      <>
+        <section className="card">
+          <div className="btn-stack btn-stack--flush">
+            <button
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={() => void run(enableNotifications, 'Οι ειδοποιήσεις ενεργοποιήθηκαν.')}
+            >
+              <Icon name="bell" size={20} />
+              Ενεργοποίηση ειδοποιήσεων
+            </button>
+          </div>
+          {feedback}
+        </section>
+        <p className="group-footer">
           Η μέρα σου κάθε πρωί, κλείσιμο ημέρας το βράδυ, σύνοψη της εβδομάδας και ειδοποιήσεις για τα συμβάντα σου.
         </p>
-        <div className="btn-stack">
-          <button
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={() => void run(enableNotifications, 'Οι ειδοποιήσεις ενεργοποιήθηκαν.')}
-          >
-            <Icon name="bell" size={20} />
-            Ενεργοποίηση ειδοποιήσεων
-          </button>
-        </div>
-        {feedback}
-      </section>
+      </>
     )
   }
 
@@ -197,89 +202,91 @@ export default function NotificationSettings() {
   const problem = blocked || !!sync?.error
 
   return (
-    <section className="card">
-      <div className="row">
-        <span className="row-label">Κατάσταση</span>
-        <span className={problem ? 'row-value status-warn' : 'row-value status-ok'}>
-          {blocked ? 'Μπλοκαρισμένες' : sync?.error ? 'Χρειάζεται προσοχή' : 'Ενεργές'}
-        </span>
-      </div>
+    <>
+      <section className="card">
+        <div className="row">
+          <span className="row-label">Κατάσταση</span>
+          <span className={problem ? 'row-value status-warn' : 'row-value status-ok'}>
+            {blocked ? 'Μπλοκαρισμένες' : sync?.error ? 'Χρειάζεται προσοχή' : 'Ενεργές'}
+          </span>
+        </div>
 
-      <PrefRow
-        label="Η μέρα σου (πρωί): ημερολόγιο, ανάγνωση, προτεραιότητα"
-        pref={prefs.morning}
-        onChange={(morning) => savePrefs((p) => ({ ...p, morning }))}
-      />
-      <PrefRow
-        label="Κλείσιμο ημέρας (έξοδα, έργο, νερό)"
-        pref={prefs.dayClose}
-        onChange={(dayClose) => savePrefs((p) => ({ ...p, dayClose }))}
-      />
-      {prefs.dayClose.on ? (
-        <p className="card-text pref-note">Μία ειδοποίηση το βράδυ, αντί για χωριστές για τα έξοδα και το έργο.</p>
-      ) : (
         <PrefRow
-          label="Βραδινή υπενθύμιση για τα έξοδα"
-          pref={prefs.financeEvening}
-          onChange={(financeEvening) => savePrefs((p) => ({ ...p, financeEvening }))}
+          label="Η μέρα σου (πρωί): ημερολόγιο, ανάγνωση, προτεραιότητα"
+          pref={prefs.morning}
+          onChange={(morning) => savePrefs((p) => ({ ...p, morning }))}
         />
-      )}
-      <WaterRow pref={prefs.water} onChange={(water) => savePrefs((p) => ({ ...p, water }))} />
-      {!prefs.dayClose.on && (
         <PrefRow
-          label="Έργο: βραδινή ερώτηση για τα λεπτά"
-          pref={prefs.jwAsk}
-          onChange={(jwAsk) => savePrefs((p) => ({ ...p, jwAsk }))}
+          label="Κλείσιμο ημέρας (έξοδα, έργο, νερό)"
+          pref={prefs.dayClose}
+          onChange={(dayClose) => savePrefs((p) => ({ ...p, dayClose }))}
         />
-      )}
-      <PrefRow
-        label="Σύνοψη εβδομάδας (Κυριακή): έξοδα, μελέτη, έργο"
-        pref={prefs.weekSummary}
-        onChange={(weekSummary) => savePrefs((p) => ({ ...p, weekSummary }))}
-      />
-      <PrefRow
-        label="Σύνοψη μήνα (την 1η): έργο, μελέτη"
-        pref={prefs.monthSummary}
-        onChange={(monthSummary) => savePrefs((p) => ({ ...p, monthSummary }))}
-      />
-      <p className="card-text pref-note">Για τα συμβάντα του ημερολογίου, την υπενθύμιση τη διαλέγεις μέσα σε κάθε συμβάν.</p>
-
-      {blocked && (
-        <p className="message message--error">
-          Το iPhone μπλοκάρει τις ειδοποιήσεις. Άνοιξέ τες από Ρυθμίσεις iPhone → Ειδοποιήσεις → myProgress.
-        </p>
-      )}
-      {!blocked && sync?.error && (
-        <p className="message message--error">
-          {sync.error === LOST
-            ? 'Η σύνδεση για ειδοποιήσεις χάθηκε. Πάτα «Επανασύνδεση».'
-            : `Ο συγχρονισμός απέτυχε: ${sync.error}`}
-        </p>
-      )}
-
-      <div className="btn-stack">
-        {sync?.error && (
-          <button
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={() => void run(enableNotifications, 'Έγινε επανασύνδεση.')}
-          >
-            Επανασύνδεση
-          </button>
+        {prefs.dayClose.on ? (
+          <p className="card-text pref-note">Μία ειδοποίηση το βράδυ, αντί για χωριστές για τα έξοδα και το έργο.</p>
+        ) : (
+          <PrefRow
+            label="Βραδινή υπενθύμιση για τα έξοδα"
+            pref={prefs.financeEvening}
+            onChange={(financeEvening) => savePrefs((p) => ({ ...p, financeEvening }))}
+          />
         )}
-        <button
-          className="btn"
-          disabled={busy}
-          onClick={() => void run(sendTestNotification, 'Στάλθηκε. Θα έρθει σε λίγα δευτερόλεπτα.')}
-        >
-          <Icon name="bell" size={20} />
-          Δοκιμαστική ειδοποίηση
-        </button>
-        <button className="btn btn-danger" disabled={busy} onClick={() => void run(disableNotifications)}>
-          Απενεργοποίηση
-        </button>
-      </div>
-      {feedback}
-    </section>
+        <WaterRow pref={prefs.water} onChange={(water) => savePrefs((p) => ({ ...p, water }))} />
+        {!prefs.dayClose.on && (
+          <PrefRow
+            label="Έργο: βραδινή ερώτηση για τα λεπτά"
+            pref={prefs.jwAsk}
+            onChange={(jwAsk) => savePrefs((p) => ({ ...p, jwAsk }))}
+          />
+        )}
+        <PrefRow
+          label="Σύνοψη εβδομάδας (Κυριακή): έξοδα, μελέτη, έργο"
+          pref={prefs.weekSummary}
+          onChange={(weekSummary) => savePrefs((p) => ({ ...p, weekSummary }))}
+        />
+        <PrefRow
+          label="Σύνοψη μήνα (την 1η): έργο, μελέτη"
+          pref={prefs.monthSummary}
+          onChange={(monthSummary) => savePrefs((p) => ({ ...p, monthSummary }))}
+        />
+
+        {blocked && (
+          <p className="message message--error">
+            Το iPhone μπλοκάρει τις ειδοποιήσεις. Άνοιξέ τες από Ρυθμίσεις iPhone → Ειδοποιήσεις → myProgress.
+          </p>
+        )}
+        {!blocked && sync?.error && (
+          <p className="message message--error">
+            {sync.error === LOST
+              ? 'Η σύνδεση για ειδοποιήσεις χάθηκε. Πάτα «Επανασύνδεση».'
+              : `Ο συγχρονισμός απέτυχε: ${sync.error}`}
+          </p>
+        )}
+
+        <div className="btn-stack">
+          {sync?.error && (
+            <button
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={() => void run(enableNotifications, 'Έγινε επανασύνδεση.')}
+            >
+              Επανασύνδεση
+            </button>
+          )}
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={() => void run(sendTestNotification, 'Στάλθηκε. Θα έρθει σε λίγα δευτερόλεπτα.')}
+          >
+            <Icon name="bell" size={20} />
+            Δοκιμαστική ειδοποίηση
+          </button>
+          <button className="btn btn-danger" disabled={busy} onClick={() => void run(disableNotifications)}>
+            Απενεργοποίηση
+          </button>
+        </div>
+        {feedback}
+      </section>
+      <p className="group-footer">Για τα συμβάντα του ημερολογίου, την υπενθύμιση τη διαλέγεις μέσα σε κάθε συμβάν.</p>
+    </>
   )
 }
