@@ -1,6 +1,5 @@
 import type { ArtName } from '../components/artNames'
 import type { IconName } from '../components/iconNames'
-import type { PhotoName } from '../components/photos'
 import type { ModuleId } from '../modules'
 import type { NoteArea } from './model'
 
@@ -13,18 +12,15 @@ export interface AreaInfo {
   module: ModuleId
   icon: IconName
   art: ArtName
-  /** The photo at the top of its page. */
-  photo: PhotoName
 }
 
-const jwArea = (section: string, label: string, icon: IconName, art: ArtName, photo: PhotoName): AreaInfo => ({
+const jwArea = (section: string, label: string, icon: IconName, art: ArtName): AreaInfo => ({
   label,
   path: `/jw/${section}`,
   folderPath: (id) => `/jw/${section}/folder/${id}`,
   module: 'jw',
   icon,
   art,
-  photo,
 })
 
 export const AREAS: Record<NoteArea, AreaInfo> = {
@@ -35,7 +31,6 @@ export const AREAS: Record<NoteArea, AreaInfo> = {
     module: 'programming',
     icon: 'code',
     art: 'laptop',
-    photo: 'programming',
   },
   notebook: {
     label: 'Σημειωματάριο',
@@ -44,11 +39,10 @@ export const AREAS: Record<NoteArea, AreaInfo> = {
     module: 'notes',
     icon: 'notebook',
     art: 'notebook',
-    photo: 'notebook',
   },
-  'jw-starts': jwArea('starts', 'Ξεκινήματα', 'note', 'idea', 'jw-starts'),
-  'jw-study': jwArea('study', 'Προσωπική μελέτη', 'book', 'books', 'jw-study'),
-  'jw-talks': jwArea('talks', 'Δημόσιες ομιλίες', 'mic', 'mic', 'jw-talks'),
+  'jw-starts': jwArea('starts', 'Ξεκινήματα', 'note', 'idea'),
+  'jw-study': jwArea('study', 'Προσωπική μελέτη', 'book', 'books'),
+  'jw-talks': jwArea('talks', 'Δημόσιες ομιλίες', 'mic', 'mic'),
 }
 
 /** The JW note areas, by the section name used in their address (/jw/<section>). */

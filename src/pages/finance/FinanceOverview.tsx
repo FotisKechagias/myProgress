@@ -13,7 +13,6 @@ import { useAccounts } from '../../finance/useAccounts'
 import { addMonths, endOfMonth, formatMonthYear, fromMonthKey, startOfMonth, toKey, toMonthKey } from '../../lib/date'
 import { joinNames, visibleItems } from '../../lib/namedList'
 import { accentStyle } from '../../modules'
-import { PageHero } from '../../components/Art'
 
 export default function FinanceOverview() {
   const [params, setParams] = useSearchParams()
@@ -66,7 +65,7 @@ export default function FinanceOverview() {
           </>
         }
       />
-      <PageHero title="Οικονομικά" photo="finance" />
+      <h1 className="large-title">Οικονομικά</h1>
 
       {balances &&
         (balances.isSetUp ? (

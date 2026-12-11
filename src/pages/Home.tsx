@@ -7,6 +7,7 @@ import WeekChip from '../components/WeekChip'
 import { FIRST_DATA_KEY, LAST_BACKUP_KEY, getMeta, hasUserData, setMeta } from '../db'
 import { formatDayMonth, formatWeekday, toKey } from '../lib/date'
 import { DAY_CLOSE_FROM, isDayClosed } from '../lib/today'
+import { DENSEST, useHomeFit } from '../lib/useHomeFit'
 import { useNow } from '../lib/useNow'
 import { weekOnHome } from '../lib/priorities'
 import { isStandalone, readFlag, writeFlag } from '../lib/storage'
@@ -122,6 +123,8 @@ export default function Home() {
   const week = useLiveQuery(() => weekOnHome(new Date()), [todayKey])
   const evening = now.getHours() >= DAY_CLOSE_FROM
   const closed = useLiveQuery(() => (evening ? isDayClosed(todayKey) : true), [evening, todayKey])
+  const [page, setPage] = useState<HTMLElement | null>(null)
+  const density = useHomeFit(page)
   useEffect(() => {
     // Someone who used the app before this page existed never sees it.
     if (welcome === false && checkWelcome) writeFlag(WELCOME_FLAG, true)
@@ -130,7 +133,7 @@ export default function Home() {
   if (welcome) return <Navigate to="/welcome" replace />
 
   return (
-    <main className="page home-page">
+    <main className="page home-page" ref={setPage} data-density={density || undefined}>
       <header className="home-header">
         <div>
           <h1 className="large-title">{formatWeekday(now)}</h1>
@@ -153,7 +156,7 @@ export default function Home() {
       </header>
 
       {/* Every section is in the "Εφαρμογές" tab. */}
-      <TodayWidgets now={now} />
+      <TodayWidgets now={now} squeeze={density === DENSEST} />
     </main>
   )
 }

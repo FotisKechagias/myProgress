@@ -6,7 +6,6 @@ import AccountSettings from '../components/AccountSettings'
 import LockSettings from '../components/LockSettings'
 import NotificationSettings from '../components/NotificationSettings'
 import TopBar from '../components/TopBar'
-import WallpaperPicker from '../components/WallpaperPicker'
 import { LAST_BACKUP_KEY, getMeta, setMeta } from '../db'
 import { BackupFileError, createBackupFile, deliverBackupFile, restoreFromFile } from '../lib/backup'
 import { formatDateTime } from '../lib/date'
@@ -109,9 +108,6 @@ export default function Settings() {
 
       <h2 className="group-title">Λογαριασμός</h2>
       <AccountSettings />
-
-      <h2 className="group-title">Φόντο αρχικής</h2>
-      <WallpaperPicker />
 
       <h2 className="group-title">Siri</h2>
       <section className="card list-card">

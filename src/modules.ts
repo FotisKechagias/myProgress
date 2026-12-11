@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { ArtName } from './components/artNames'
 import type { IconName } from './components/iconNames'
-import type { PhotoName } from './components/photos'
 
 export type ModuleId = 'finance' | 'diet' | 'workout' | 'programming' | 'jw' | 'notes' | 'calendar'
 
@@ -13,8 +12,6 @@ export interface AppModule {
   icon: IconName
   /** Its coloured icon (lists, the calendar, the home screen). */
   art: ArtName
-  /** Its photo (Εφαρμογές, the top of its page). The calendar, a tab of its own, has none. */
-  photo?: PhotoName
   /** Build phase in which the listed features arrive. */
   phase: number
   planned: string[]
@@ -28,7 +25,6 @@ export const MODULES: AppModule[] = [
     path: '/finance',
     icon: 'wallet',
     art: 'wallet',
-    photo: 'finance',
     phase: 2,
     planned: [
       'Έξοδα ανά κατηγορία: πάγια, ψυχαγωγία, καφές, σούπερ μάρκετ, άλλα έξοδα',
@@ -46,7 +42,6 @@ export const MODULES: AppModule[] = [
     path: '/diet',
     icon: 'bowl',
     art: 'salad',
-    photo: 'diet',
     phase: 4,
     planned: [
       'Γεύματα με συνταγή, υλικά και θερμίδες',
@@ -62,7 +57,6 @@ export const MODULES: AppModule[] = [
     path: '/workout',
     icon: 'dumbbell',
     art: 'workout',
-    photo: 'workout',
     phase: 5,
     planned: [
       'Χρονόμετρο προπόνησης',
@@ -77,7 +71,6 @@ export const MODULES: AppModule[] = [
     path: '/programming',
     icon: 'code',
     art: 'laptop',
-    photo: 'programming',
     phase: 5,
     planned: [
       'Φάκελοι ανά γλώσσα, με υποφακέλους και αρχεία',
@@ -93,7 +86,6 @@ export const MODULES: AppModule[] = [
     path: '/jw',
     icon: 'book',
     art: 'book',
-    photo: 'jw',
     phase: 6,
     planned: [
       'Έργο: βραδινή ερώτηση για τα λεπτά, σύνολο που μηδενίζεται κάθε μήνα',
@@ -109,7 +101,6 @@ export const MODULES: AppModule[] = [
     path: '/notebook',
     icon: 'notebook',
     art: 'notebook',
-    photo: 'notebook',
     phase: 7,
     planned: ['Σημειώσεις με μορφοποίηση, λίστες και εικόνες', 'Φάκελοι και αναζήτηση'],
   },

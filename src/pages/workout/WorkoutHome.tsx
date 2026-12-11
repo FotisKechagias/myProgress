@@ -23,7 +23,7 @@ import {
   type WorkoutSession,
 } from '../../workout/model'
 import { clearSets } from '../../workout/sets'
-import { Art, PageHero } from '../../components/Art'
+import { Art } from '../../components/Art'
 
 export const WORKOUT_TIMER = 'stopwatch:workout'
 
@@ -58,7 +58,7 @@ export default function WorkoutHome() {
           />
         }
       />
-      <PageHero title="Γυμναστική" photo="workout" />
+      <h1 className="large-title">Γυμναστική</h1>
 
       {timer.state ? (
         <Link to="/workout/timer" className="card timer-banner">

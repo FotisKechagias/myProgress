@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Art, PageHero } from '../../components/Art'
+import { Art } from '../../components/Art'
 import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
@@ -39,7 +39,7 @@ export default function ProgrammingHome() {
         right={<MoreMenu items={[{ label: 'Νέος φάκελος', icon: 'folder', onClick: () => setNaming(true) }]} />}
       />
       {naming && <NewFolderSheet area={AREA} parentId={null} onClose={() => setNaming(false)} />}
-      <PageHero title="Προγραμματισμός" photo="programming" />
+      <h1 className="large-title">Προγραμματισμός</h1>
 
       <div className={timer.state ? 'card study-card is-running' : 'card study-card'}>
         <Link to="/programming/study" className="study-card-link">

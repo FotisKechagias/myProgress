@@ -123,7 +123,7 @@ function Roll({
 }
 
 /** The home page: what there is to do today, from every section, on one screen. */
-export default function TodayWidgets({ now }: { now: Date }) {
+export default function TodayWidgets({ now, squeeze = false }: { now: Date; squeeze?: boolean }) {
   const todayKey = toKey(now);
   const navigate = useNavigate();
   const data = useLiveQuery(() => loadToday(todayKey), [todayKey]);
@@ -230,7 +230,7 @@ export default function TodayWidgets({ now }: { now: Date }) {
           span={tile}
         />
       )}
-      <Agenda data={data} now={now} todayKey={todayKey} />
+      <Agenda data={data} now={now} todayKey={todayKey} squeeze={squeeze} />
     </div>
   );
 }
@@ -555,14 +555,19 @@ function Agenda({
   data,
   now,
   todayKey,
+  squeeze,
 }: {
   data: Today;
   now: Date;
   todayKey: string;
+  /** The home page is at its tightest step (useHomeFit) and still too tall: rows may go. */
+  squeeze: boolean;
 }) {
   const [max, setMax] = useState(AGENDA_ROWS);
   const [, setMeasure] = useState(0);
   const [count, setCount] = useState(data.events.length);
+  // Back to every row while the page tries its looser steps again.
+  if (!squeeze && max !== AGENDA_ROWS) setMax(AGENDA_ROWS);
   if (count !== data.events.length) {
     // Other events: measure again from five.
     setCount(data.events.length);
@@ -571,8 +576,9 @@ function Agenda({
   // Before the screen is painted: one row fewer while the page is taller than the screen.
   useLayoutEffect(() => {
     if (
+      squeeze &&
       max > 0 &&
-      document.documentElement.scrollHeight > window.innerHeight + 1
+      document.documentElement.scrollHeight > window.innerHeight
     )
       setMax(max - 1);
   });

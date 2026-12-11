@@ -1,7 +1,6 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties } from 'react'
 import { ART, type ArtName } from './artNames'
 import { Glyph } from './Icon'
-import { photoUrl, type PhotoName } from './photos'
 
 /**
  * A coloured icon: a white glyph on a tile of its colour, like the icons in the iPhone's Settings,
@@ -45,18 +44,3 @@ export function ArtBadge({ name, size = 40, style }: { name: ArtName; size?: num
   )
 }
 
-/**
- * The top of a section's page: its photo across the width, under the glass buttons of the top bar,
- * with the big title on it. The photo fades into the page's backdrop (the same photo, blurred).
- */
-export function PageHero({ title, photo, children }: { title: string; photo: PhotoName; children?: ReactNode }) {
-  return (
-    <header className="hero">
-      <img className="hero-img" src={photoUrl(photo)} alt="" width={780} height={500} decoding="async" />
-      <div className="hero-text">
-        <h1 className="large-title hero-title">{title}</h1>
-        {children}
-      </div>
-    </header>
-  )
-}

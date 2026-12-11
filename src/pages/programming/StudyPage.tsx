@@ -16,7 +16,6 @@ import { useStopwatch } from '../../lib/useStopwatch'
 import { accentStyle } from '../../modules'
 import { studyBetween, totalSeconds, type StudySession } from '../../programming/study'
 import { STUDY_TIMER } from './ProgrammingHome'
-import { PageHero } from '../../components/Art'
 
 export default function StudyPage() {
   const timer = useStopwatch(STUDY_TIMER)
@@ -64,7 +63,7 @@ export default function StudyPage() {
           )
         }
       />
-      <PageHero title="Μελέτη" photo="study" />
+      <h1 className="large-title">Μελέτη</h1>
 
       <section className="card study-timer">
         <span className="timer-status">{timer.state ? (timer.paused ? 'Σε παύση' : 'Μελετάς') : 'Έτοιμο'}</span>

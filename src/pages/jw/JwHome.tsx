@@ -10,7 +10,7 @@ import { formatHM } from '../../lib/duration'
 import { accentStyle } from '../../modules'
 import { JW_SECTIONS, areaInfo } from '../../notes/areas'
 import { ReadingCard } from './ReadingPage'
-import { Art, PageHero } from '../../components/Art'
+import { Art } from '../../components/Art'
 
 export default function JwHome() {
   const todayKey = toKey(new Date())
@@ -39,7 +39,7 @@ export default function JwHome() {
   return (
     <main className="page" style={accentStyle('jw')}>
       <TopBar back="/apps" backLabel="Εφαρμογές" />
-      <PageHero title="JW" photo="jw" />
+      <h1 className="large-title">JW</h1>
 
       <Link to="/jw/service" className="card service-card">
         <span className="balance-label">Έργο αυτόν τον μήνα</span>

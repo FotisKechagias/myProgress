@@ -25,7 +25,7 @@ import { average, formatScore, journalBetween, moodArt } from '../lib/journal'
 import { mondayKey, nextMondayKey } from '../lib/priorities'
 import { chaptersText, monthRange, timesText, totalsBetween, weekRange } from '../lib/summary'
 import type { ModuleId } from '../modules'
-import { Art, PageHero } from '../components/Art'
+import { Art } from '../components/Art'
 import type { ArtName } from '../components/artNames'
 
 const join = (...parts: (string | false | 0 | undefined)[]) => parts.filter(Boolean).join(' · ') || undefined
@@ -133,7 +133,7 @@ export default function SummaryPage() {
   return (
     <main className="page">
       <TopBar back="/" backLabel="Αρχική" />
-      <PageHero title={isMonth ? 'Μήνας' : 'Εβδομάδα'} photo="summary" />
+      <h1 className="large-title">{isMonth ? 'Μήνας' : 'Εβδομάδα'}</h1>
       <div className="period-nav">
         <button className="icon-btn" onClick={() => show(-1)} aria-label={isMonth ? 'Προηγούμενος μήνας' : 'Προηγούμενη εβδομάδα'}>
           <Icon name="chevronLeft" />

@@ -20,7 +20,7 @@ import { accentStyle, type ModuleId } from '../modules'
 import { studyBetween, totalSeconds } from '../programming/study'
 import { totalReps } from '../workout/model'
 import { ServiceForm } from './jw/ServicePage'
-import { Art, ArtBadge, PageHero } from '../components/Art'
+import { Art, ArtBadge } from '../components/Art'
 
 /** The evening wrap-up: today's expenses, field service and water on one screen. */
 export default function DayClose() {
@@ -63,9 +63,8 @@ export default function DayClose() {
   return (
     <main className="page">
       <TopBar back="/" backLabel="Αρχική" />
-      <PageHero title="Κλείσιμο ημέρας" photo="dayclose">
-        <p className="hero-lead">{formatWeekdayDayMonth(fromKey(todayKey)!)}</p>
-      </PageHero>
+      <h1 className="large-title">Κλείσιμο ημέρας</h1>
+      <p className="page-subtitle">{formatWeekdayDayMonth(fromKey(todayKey)!)}</p>
 
       {show('finance') && (
         <div style={accentStyle('finance')}>

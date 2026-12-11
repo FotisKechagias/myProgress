@@ -2,7 +2,6 @@ import { liveQuery } from 'dexie'
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router'
 import AppLock from './components/AppLock'
-import Backdrop from './components/Backdrop'
 import EdgeSwipeBack from './components/EdgeSwipeBack'
 import TabBar from './components/TabBar'
 import Toaster from './components/Toaster'
@@ -206,7 +205,6 @@ export default function App() {
   return (
     <AccountsProvider>
       <AppLock />
-      <Backdrop />
       <ScrollMemory />
       <Routes>
         <Route path="/" element={<Home />} />

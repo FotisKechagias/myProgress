@@ -5931,27 +5931,16 @@ button.week-chip-check:active {
   }
 }
 
-/* ---------- v0.42: glass where there is something behind it ---------- */
+/* ---------- v0.43: no photos — the plain background, solid cards, glass on what floats ---------- */
 
 /*
- * components/Backdrop marks <html data-backdrop>:
- *   plain  a section's page: the plain background, its photo at the top, solid cards, as in Apple's apps;
- *   soft   Εφαρμογές, Ημερολόγιο, Ρυθμίσεις: soft colour fields, the cards a little see-through;
- *   home   the home screen: its wallpaper, under widgets of real glass (see-through and blurred).
- * What floats (the buttons at the top, the tab bar, menus, sheets, messages) is glass everywhere.
+ * As in Apple's own apps: the content on the system background, in solid cards; glass only for what
+ * floats over it (the buttons at the top, the tab bar, menus, sheets, messages), so it shows the page
+ * scrolling under it.
  */
 :root {
-  --surface-solid: #ffffff;
-  --see-through: rgba(255, 255, 255, 0.72);
-  --widget-glass: rgba(255, 255, 255, 0.6);
-  --veil: linear-gradient(rgba(242, 243, 247, 0.4), rgba(242, 243, 247, 0.6));
-  /* The home screen: the wallpaper clearer, a little light at the top for the date. */
-  --veil-home: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1) 24%, rgba(255, 255, 255, 0.06));
-  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 0.5px rgba(255, 255, 255, 0.5);
-  --lift: 0 1px 2px rgba(20, 24, 50, 0.04), 0 10px 26px -16px rgba(20, 24, 50, 0.26);
-  --card-blur: blur(24px) saturate(1.8);
-  --glass: rgba(255, 255, 255, 0.56);
-  --glass-strong: rgba(255, 255, 255, 0.8);
+  --glass: rgba(255, 255, 255, 0.62);
+  --glass-strong: rgba(255, 255, 255, 0.84);
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08) 55%, rgba(255, 255, 255, 0.2));
   --glass-ring:
     inset 0 1px 0.5px rgba(255, 255, 255, 1), inset 0 -1px 0.5px rgba(255, 255, 255, 0.45),
@@ -5960,15 +5949,8 @@ button.week-chip-check:active {
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface-solid: #1c1c1e;
-    --see-through: rgba(30, 30, 33, 0.68);
-    --widget-glass: rgba(36, 36, 40, 0.54);
-    --veil: linear-gradient(rgba(0, 0, 0, 0.52), rgba(0, 0, 0, 0.66));
-    --veil-home: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.3) 24%, rgba(0, 0, 0, 0.36));
-    --rim: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
-    --lift: 0 12px 30px -16px rgba(0, 0, 0, 0.8);
-    --glass: rgba(48, 48, 52, 0.56);
-    --glass-strong: rgba(48, 48, 52, 0.82);
+    --glass: rgba(48, 48, 52, 0.6);
+    --glass-strong: rgba(48, 48, 52, 0.84);
     --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, 0.05));
     --glass-ring:
       inset 0 1px 0.5px rgba(255, 255, 255, 0.24), inset 0 -1px 0.5px rgba(255, 255, 255, 0.06),
@@ -5976,70 +5958,17 @@ button.week-chip-check:active {
   }
 }
 
-/* "Reduce transparency" on the iPhone: solid everywhere. */
+/* "Reduce transparency" on the iPhone: solid. */
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --see-through: var(--surface-solid);
-    --widget-glass: var(--surface-solid);
-    --glass: var(--surface-solid);
-    --glass-strong: var(--surface-solid);
+    --glass: var(--surface);
+    --glass-strong: var(--surface);
   }
 }
 
-/* The plain background is the page's (html); the backdrop, when there is one, lies over it. */
-body {
-  background: transparent;
-}
-
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: var(--bg) center / cover no-repeat;
-  pointer-events: none;
-}
-
-.backdrop::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--veil);
-}
-
-.backdrop.is-home::after {
-  background: var(--veil-home);
-}
-
-/* No wash of colour at the top any more: the photo, the colour fields or the plain background say it. */
+/* No wash of colour at the top of the pages: the plain background, as in Apple's apps. */
 .page::before {
   content: none;
-}
-
-html[data-backdrop='soft'] .page.is-swiping,
-html[data-backdrop='home'] .page.is-swiping {
-  background: transparent;
-}
-
-/* On the colour fields the cards let them through a little; no blur (a smooth field needs none). */
-html[data-backdrop='soft'] .page {
-  --surface: var(--see-through);
-}
-
-html[data-backdrop='soft'] .page :is(.card, .freq-chip, .cal-free, .cal-recorded, .switch-row, .book-tile):not(.card *) {
-  border-color: transparent;
-  box-shadow: var(--rim), var(--lift);
-}
-
-/* The home screen: widgets of glass over the wallpaper, as on the iPhone's own home screen. */
-html[data-backdrop='home'] .page {
-  --surface: var(--widget-glass);
-}
-
-html[data-backdrop='home'] .widget {
-  border-color: transparent;
-  -webkit-backdrop-filter: var(--card-blur);
-  backdrop-filter: var(--card-blur);
-  box-shadow: var(--rim), var(--lift);
 }
 
 /* The big numbers (money, field service): the section's colour, deeper towards the corner. */
@@ -6092,20 +6021,9 @@ html[data-backdrop='home'] .widget {
   }
 }
 
-.topbar::before {
-  transition: opacity 0.2s ease;
-}
-
-/* Over the colour fields the top bar only blurs, without a band of grey. */
-html[data-backdrop='soft'] .topbar::before {
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 46%, transparent), transparent);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
 /*
  * At the bottom the page fades out behind the tab bar (iOS 26's scroll edge), so what scrolls under the
- * glass doesn't show through it as a band of colour.
+ * glass doesn't show through it as a band of colour. The home page doesn't scroll: none there.
  */
 body.has-tabbar::after {
   content: '';
@@ -6119,284 +6037,167 @@ body.has-tabbar::after {
   pointer-events: none;
 }
 
-html[data-backdrop='soft'] body.has-tabbar::after {
-  background: linear-gradient(to top, color-mix(in srgb, var(--bg) 50%, transparent) 24%, transparent);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  -webkit-mask-image: linear-gradient(to top, #000 50%, transparent);
-  mask-image: linear-gradient(to top, #000 50%, transparent);
-}
-
-html[data-backdrop='home'] body.has-tabbar::after {
+body.has-tabbar:has(.home-page)::after {
   content: none;
 }
 
-/* ---------- A section's page opens on its photo; the page comes up over it like a sheet ---------- */
+/* ---------- The welcome: the sections' icons in a row under the title ---------- */
 
-.hero {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  height: calc(env(safe-area-inset-top) + 52px + 190px);
-  margin: 0 calc(-1 * max(var(--gutter), env(safe-area-inset-right))) 6px
-    calc(-1 * max(var(--gutter), env(safe-area-inset-left)));
-  padding: 0 max(var(--gutter), env(safe-area-inset-right)) 40px max(var(--gutter), env(safe-area-inset-left));
+.welcome-title.large-title {
+  margin-bottom: 6px;
 }
 
-/* Up under the top bar (and the status bar), so its glass buttons float on the photo. */
-.topbar + .hero {
-  margin-top: calc(-1 * (env(safe-area-inset-top) + 52px));
-}
-
-.hero-img,
-.hero::after {
-  position: absolute;
-  inset: 0;
-}
-
-.hero-img {
-  z-index: -3;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  background: var(--surface-2);
-}
-
-/* A little darker at the very top for the status bar, and where the title is. */
-.hero::after {
-  content: '';
-  z-index: -2;
-  background: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.24),
-    rgba(0, 0, 0, 0) 30%,
-    rgba(0, 0, 0, 0.06) 50%,
-    rgba(0, 0, 0, 0.48) calc(100% - 22px)
-  );
-}
-
-/* The page's rounded top edge, over the photo. */
-.hero::before {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  z-index: -1;
-  height: 23px;
-  border-radius: 22px 22px 0 0;
-  background: var(--bg);
-}
-
-.hero-title.large-title {
-  margin: 0;
-  color: #fff;
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.3);
-}
-
-.hero-lead {
-  margin: 6px 0 0;
-  color: rgba(255, 255, 255, 0.94);
-  font-size: calc(16px * var(--ts, 1));
-  line-height: 1.35;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.4);
-}
-
-/* The photo's title fades under the top bar like the plain one does. */
-@supports (animation-timeline: view()) {
-  .hero-title.large-title {
-    animation: title-under linear both;
-    animation-timeline: view(block 52px 0px);
-    animation-range: exit 0% exit 100%;
-  }
-}
-
-/* On the photo the top bar shows its blur only once the title has gone under it. */
-.page:has(> .hero) .topbar:not(:has(.topbar-title.is-shown))::before {
-  opacity: 0;
-}
-
-.hero + .section-title,
-.hero + .group-title,
-.hero + .section-head {
-  margin-top: 4px;
-}
-
-/* The welcome has no top bar: the photo starts at the top of the screen. */
-.welcome-page {
-  padding-top: calc(env(safe-area-inset-top) + 8px);
-}
-
-.welcome-page > .hero {
-  height: calc(env(safe-area-inset-top) + 8px + 280px);
-  margin-top: calc(-1 * (env(safe-area-inset-top) + 8px));
+.welcome-lead {
+  margin: 0 0 18px;
+  color: var(--text-2);
+  font-size: calc(17px * var(--ts, 1));
+  line-height: 1.4;
 }
 
 .welcome-icons {
   display: flex;
-  justify-content: center;
   gap: 10px;
-  margin: 2px 0 18px;
+  margin: 0 0 18px;
 }
 
-/* ---------- Εφαρμογές: each section a photo, its name on a strip of glass ---------- */
+/* ---------- v0.43: the home page always fits on the screen ---------- */
 
-.app-cards {
-  display: grid;
-  gap: 12px;
+/* Like the iPhone's own widgets, the home grows less with a bigger Text Size (lib/textSize: --ts-home). */
+.home-page {
+  --ts: var(--ts-home, 1);
 }
 
-.app-cards--pair {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Nothing may be wider than the screen: it would let the whole page slide sideways. */
+.page {
+  overflow-x: clip;
 }
 
-.app-card {
-  position: relative;
-  isolation: isolate;
-  display: block;
-  height: 142px;
-  overflow: hidden;
-  border-radius: 26px;
-  box-shadow: var(--lift);
-  color: var(--text);
-  transition: transform 0.15s ease;
-}
-
-.app-card:active {
-  transform: scale(0.98);
-}
-
-.app-card-img {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.app-card-glass {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  left: 8px;
-  display: flex;
+/* The header: the day on the left, the one thing for now on the right, which gives way when space is short. */
+.home-page .home-header {
   align-items: center;
-  gap: 11px;
-  min-height: 58px;
-  padding: 9px 12px 9px 10px;
-  border-radius: 19px;
-  background: var(--glass-sheen), var(--glass);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow:
-    var(--glass-ring),
-    0 8px 18px -10px rgba(0, 0, 0, 0.35);
+  gap: 10px;
 }
 
-.app-card .module-text {
-  flex: 1;
+.home-page .home-header .large-title {
+  font-size: 34px;
+}
+
+.home-header > :last-child:not(:first-child) {
+  flex: 0 1 auto;
   min-width: 0;
 }
 
-.app-card .module-title {
-  display: block;
-  font-weight: 700;
+.week-chip {
+  max-width: none;
+  margin-top: 0;
+  padding: 5px 5px 5px 11px;
 }
 
-.app-card .module-sub {
-  display: block;
-  overflow: hidden;
-  color: var(--text-2);
-  font-size: calc(13px * var(--ts, 1));
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.week-chip-text {
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
-.app-card .chevron {
-  flex: none;
-  color: var(--text-3);
+.week-chip-check {
+  width: 32px;
+  height: 32px;
 }
 
-.app-cards--pair .app-card {
-  height: 156px;
-}
-
-.app-cards--pair .app-card-glass {
-  gap: 9px;
-  padding-right: 10px;
-}
-
-.app-cards--pair .module-sub {
+/* A pill that does not fit on one line takes two, instead of pushing the page wider. */
+.home-header .backup-pill {
+  min-width: 0;
+  padding-block: 6px;
+  line-height: 1.15;
   white-space: normal;
 }
 
-.app-cards--pair .chevron {
-  display: none;
-}
-
-/* ---------- Ρυθμίσεις → Φόντο ---------- */
-
-.wallpaper-card {
-  padding: 14px 0 12px;
-}
-
-.wallpapers {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding: 3px 14px;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-}
-
-.wallpapers::-webkit-scrollbar {
-  display: none;
-}
-
-.wallpaper {
+.home-header .backup-pill svg {
   flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+}
+
+/*
+ * The steps of lib/useHomeFit, while the page would be taller than the screen: 1 less air, 2 tight.
+ * After 2, rows of the agenda go (TodayWidgets).
+ */
+.home-page[data-density] .home-header {
+  padding-top: 0;
+  margin-bottom: 8px;
+}
+
+.home-page[data-density] .today-grid {
   gap: 6px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-2);
-  font: inherit;
-  font-size: calc(12px * var(--ts, 1));
-  font-weight: 600;
-  scroll-snap-align: start;
 }
 
-.wallpaper-thumb {
-  display: grid;
-  place-items: center;
-  width: 58px;
-  height: 112px;
-  border-radius: 14px;
-  background: var(--bg) center / cover no-repeat;
-  box-shadow: inset 0 0 0 1px var(--border);
+.home-page[data-density] .widget {
+  gap: 4px;
+  padding-top: 9px;
+  padding-bottom: 9px;
 }
 
-.wallpaper.is-on {
-  color: var(--text);
+.home-page[data-density] .widget--tile {
+  gap: 1px;
+  padding-top: 8px;
+  padding-bottom: 8px;
 }
 
-.wallpaper.is-on .wallpaper-thumb {
-  box-shadow:
-    0 0 0 2px var(--surface-solid),
-    0 0 0 4px var(--link);
+.home-page[data-density] .widget-actions {
+  margin-top: 0;
 }
 
-.wallpaper-thumb svg {
-  width: 24px;
-  height: 24px;
-  padding: 4px;
-  border-radius: 50%;
-  background: var(--link);
-  color: #fff;
+.home-page[data-density] .widget-btn {
+  min-height: 36px;
+}
+
+.home-page[data-density] .widget-check {
+  width: 44px;
+  height: 44px;
+}
+
+.home-page[data-density='2'] .home-header .large-title {
+  font-size: 30px;
+}
+
+.home-page[data-density='2'] .today-grid {
+  gap: 5px;
+}
+
+.home-page[data-density='2'] .widget {
+  gap: 3px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+.home-page[data-density='2'] .widget--tile {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+.home-page[data-density='2'] .widget-btn {
+  min-height: 32px;
+}
+
+.home-page[data-density='2'] .widget-check {
+  width: 40px;
+  height: 40px;
+}
+
+.home-page[data-density='2'] .widget-meals {
+  gap: 0;
+}
+
+.home-page[data-density='2'] .widget-meals li {
+  line-height: 1.22;
+}
+
+.home-page[data-density='2'] .widget-value {
+  font-size: calc(22px * var(--ts, 1));
+}
+
+.home-page[data-density='2'] .widget--tile .widget-value {
+  font-size: calc(18px * var(--ts, 1));
+}
+
+.home-page[data-density='2'] .water-glasses {
+  height: 4px;
+  margin: 0;
 }

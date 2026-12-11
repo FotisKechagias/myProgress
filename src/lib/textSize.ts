@@ -1,3 +1,6 @@
+/** The most the home page grows: one step above the default Text Size (19 pt for 17). */
+const HOME_MAX = 1.12
+
 /**
  * Follows the iPhone's "Text Size" setting: Safari exposes it through the `-apple-system-body` font
  * (17 px at the default size). Every font size in index.css is multiplied by --ts.
@@ -15,4 +18,6 @@ export function applyTextSize(): void {
     if (Number.isFinite(size)) scale = Math.min(1.35, Math.max(1, size / 17))
   }
   document.documentElement.style.setProperty('--ts', String(scale))
+  // The home page is one screen of widgets: like the iPhone's own widgets, it grows less with the text.
+  document.documentElement.style.setProperty('--ts-home', String(Math.min(scale, HOME_MAX)))
 }
