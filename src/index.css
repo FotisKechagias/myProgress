@@ -6201,3 +6201,116 @@ body.has-tabbar:has(.home-page)::after {
   height: 4px;
   margin: 0;
 }
+
+/* ---------- v0.44: a calm home — colour where it says something ---------- */
+
+/*
+ * Plain cards. Each section's colour is in its icon, its progress (water, goals, events) and its
+ * button, not washed across the card: six sections on one screen no longer shout at once.
+ */
+.today-grid .widget {
+  background: var(--surface);
+}
+
+/* The buttons on the widgets: tinted, as on iOS 26. Filled is kept for what is done. */
+.today-grid .widget-btn {
+  background: color-mix(in srgb, var(--fill) 14%, var(--surface));
+  color: var(--ink);
+}
+
+.today-grid .widget-btn:active {
+  background: color-mix(in srgb, var(--fill) 24%, var(--surface));
+}
+
+/* "Διάβασα τα σημερινά": a tinted circle to tick; ticked, it fills (like a reminder done). */
+.today-grid .widget-check {
+  background: color-mix(in srgb, var(--fill) 14%, var(--surface));
+  box-shadow: none;
+  color: var(--ink);
+}
+
+.today-grid .widget-check.is-done {
+  background: var(--fill);
+  color: #fff;
+}
+
+/* The week's priority next to the day: a plain chip, its tick the same way round. */
+.week-chip {
+  background: var(--surface);
+}
+
+.week-chip-check {
+  background: color-mix(in srgb, var(--fill) 14%, var(--surface));
+  color: var(--ink);
+}
+
+.week-chip-check.is-done {
+  background: var(--fill);
+  color: #fff;
+}
+
+/* The date under the day in the app's own colour, as the Calendar app does with its red. */
+.home-page .home-date {
+  color: var(--link);
+}
+
+/* ---------- Εφαρμογές: one grouped list, as in the iPhone's Settings ---------- */
+
+.module-list {
+  gap: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.module-btn,
+.module-btn:active {
+  position: relative;
+  min-height: 66px;
+  padding: 11px 14px;
+  gap: 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+
+.module-btn:active {
+  background: var(--pressed);
+}
+
+/* The line between two rows starts after the icon. */
+.module-btn + .module-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 68px;
+  border-top: 0.5px solid var(--hairline);
+}
+
+.module-btn .module-title {
+  font-family: var(--font-text);
+  font-size: calc(17px * var(--ts, 1));
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.module-btn .chevron {
+  color: var(--text-3);
+}
+
+.goals-link {
+  margin-top: 22px;
+}
+
+/* In dark mode the tint needs a little more to read as a button on the black. */
+@media (prefers-color-scheme: dark) {
+  .today-grid .widget-btn,
+  .today-grid .widget-check:not(.is-done),
+  .week-chip-check:not(.is-done) {
+    background: color-mix(in srgb, var(--fill) 24%, var(--surface));
+  }
+}

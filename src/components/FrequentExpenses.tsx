@@ -6,6 +6,7 @@ import { useAccounts } from '../finance/useAccounts'
 import { nowTime } from '../lib/date'
 import { showToast } from '../lib/toast'
 import { ArtBadge } from './Art'
+import { haptic } from '../lib/haptics'
 
 interface Props {
   /** 'YYYY-MM-DD' the expense is saved on. */
@@ -17,6 +18,7 @@ interface Props {
 
 /** Saves a frequent expense again, with "Αναίρεση" in the message. */
 export async function saveFrequent(f: FrequentExpense, date: string, time = nowTime()): Promise<void> {
+  haptic()
   const id = newId()
   await saveTransaction({
     id,

@@ -41,6 +41,7 @@ import {
 import { formatDayMonth, formatDayMonthYear, fromKey, toKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
 import { Art } from '../../components/Art'
+import { haptic } from '../../lib/haptics'
 
 /** How many of the missed chapters are shown as buttons; the rest are in the books. */
 const CATCH_UP_SHOWN = 24
@@ -149,7 +150,7 @@ function TodayButton({ status, read }: { status: PlanStatus; read: Set<number> }
     )
   }
   return (
-    <button type="button" className="btn btn-primary" onClick={() => void setRead(status.today, true)}>
+    <button type="button" className="btn btn-primary" onClick={() => (haptic(), void setRead(status.today, true))}>
       <Icon name="check" size={20} />
       Διάβασα τα σημερινά
     </button>

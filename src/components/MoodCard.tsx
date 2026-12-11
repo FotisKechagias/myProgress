@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { ENERGY, MOODS, getJournalDay, saveJournalDay, type JournalDay } from '../lib/journal'
 import { Art } from './Art'
+import { haptic } from '../lib/haptics'
 
 /** The day close's "how was the day": mood (faces), energy (1–5) and what went well. Saved as you go. */
 export default function MoodCard({ date }: { date: string }) {
@@ -21,8 +22,10 @@ export default function MoodCard({ date }: { date: string }) {
   useEffect(() => flush, [])
 
   if (day === undefined) return null
-  const pick = (field: 'mood' | 'energy', value: number) =>
+  const pick = (field: 'mood' | 'energy', value: number) => {
+    haptic()
     void saveJournalDay(date, { [field]: day?.[field] === value ? undefined : value } as Partial<JournalDay>)
+  }
   const mood = MOODS.find((m) => m.value === day?.mood)
   const energy = ENERGY.find((e) => e.value === day?.energy)
 

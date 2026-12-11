@@ -44,6 +44,7 @@ import { useStopwatch } from "../lib/useStopwatch";
 import { accentStyle, type ModuleId } from "../modules";
 import { clearSets } from "../workout/sets";
 import { WORKOUT_TIMER } from "./workout/WorkoutHome";
+import { haptic } from "../lib/haptics";
 
 const WATER_STYLE = { "--accent": "var(--water)" } as CSSProperties;
 
@@ -274,6 +275,7 @@ function Reading({ data, todayKey }: { data: Today; todayKey: string }) {
         : `Έμειναν ${formatCount(s.behind.length)} κεφάλαια`;
 
   async function markRead() {
+    haptic();
     await setRead(unread, true);
     showToast(`📖 ${formatChapters(unread)} ✓`, {
       label: "Αναίρεση",

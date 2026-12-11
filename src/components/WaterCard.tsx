@@ -5,6 +5,7 @@ import { countYes, goalReached, logWater, nextReminder, remindersPerDay, waterLo
 import { toKey } from '../lib/date'
 import { showToast } from '../lib/toast'
 import { getPrefs } from '../push/rules'
+import { haptic } from '../lib/haptics'
 
 const R = 30
 const CIRCLE = 2 * Math.PI * R
@@ -13,6 +14,7 @@ const RECENT_MS = 15 * 60_000
 
 /** Records a water answer, with "Αναίρεση" in the message. */
 export async function answerWater(drank: boolean): Promise<void> {
+  if (drank) haptic()
   const id = await logWater(drank)
   showToast(drank ? '💧 Γράφτηκε «ναι»' : 'Γράφτηκε «όχι»', {
     label: 'Αναίρεση',

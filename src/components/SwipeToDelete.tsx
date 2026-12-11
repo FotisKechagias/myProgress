@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { haptic } from '../lib/haptics'
 
 /** Width of the "Διαγραφή" button once the row stays open. */
 const ACTION = 92
@@ -89,6 +90,7 @@ export default function SwipeToDelete({ onDelete, children }: { onDelete: () => 
       e.stopPropagation()
       const width = el!.clientWidth
       if (-offset > width * FULL) {
+        haptic()
         move(-width, true)
         closeOpenRow = null
         setTimeout(() => del.current(), 220)

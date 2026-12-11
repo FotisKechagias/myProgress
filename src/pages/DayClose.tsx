@@ -21,6 +21,7 @@ import { studyBetween, totalSeconds } from '../programming/study'
 import { totalReps } from '../workout/model'
 import { ServiceForm } from './jw/ServicePage'
 import { Art, ArtBadge } from '../components/Art'
+import { haptic } from '../lib/haptics'
 
 /** The evening wrap-up: today's expenses, field service and water on one screen. */
 export default function DayClose() {
@@ -55,6 +56,7 @@ export default function DayClose() {
   const show = (id: ModuleId) => !data.hidden.includes(id)
 
   function finish() {
+    haptic()
     void setMeta(DAY_CLOSED_KEY, todayKey)
     showToast('Καληνύχτα! 🌙')
     void navigate('/')

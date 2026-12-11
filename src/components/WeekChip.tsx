@@ -4,6 +4,7 @@ import { setPriorityDone, type weekOnHome } from '../lib/priorities'
 import { showToast } from '../lib/toast'
 import { Icon } from './Icon'
 import { FROM_HOME } from './TopBar'
+import { haptic } from '../lib/haptics'
 
 const STYLE = { '--accent': 'var(--c-week)' } as CSSProperties
 type Week = NonNullable<Awaited<ReturnType<typeof weekOnHome>>>
@@ -33,6 +34,7 @@ export default function WeekChip({ week }: { week: Week }) {
   const text = next >= 0 ? week.list[next].text : 'Έγιναν όλες'
 
   function markDone() {
+    haptic()
     void setPriorityDone(week.monday, next, true)
     showToast(`🎯 ${text} ✓`, { label: 'Αναίρεση', run: () => void setPriorityDone(week.monday, next, false) })
   }
