@@ -21,6 +21,7 @@ import {
 } from '../lib/date'
 import { formatHM, formatHoursLong } from '../lib/duration'
 import { getGoals } from '../lib/goals'
+import { loadInsights } from '../lib/insights'
 import { average, formatScore, journalBetween, moodArt } from '../lib/journal'
 import { mondayKey, nextMondayKey } from '../lib/priorities'
 import { chaptersText, monthRange, timesText, totalsBetween, weekRange } from '../lib/summary'
@@ -56,7 +57,9 @@ export default function SummaryPage() {
   const latest = isMonth ? from >= startOfMonth(now) : fromKeyStr >= mondayKey(now)
   const show = (step: number) =>
     navigate(
-      isMonth ? `/summary/month?m=${toMonthKey(addMonths(from, step))}` : `/summary/week?d=${toKey(addDays(from, step * 7))}`,
+      isMonth
+        ? `/summary/month?m=${toMonthKey(addMonths(from, step))}`
+        : `/summary/week?d=${toKey(addDays(from, step * 7))}`,
       { replace: true },
     )
   // From Friday, the week's review comes with planning the next one.
@@ -126,16 +129,20 @@ export default function SummaryPage() {
       ? `Στόχος ${t.waterGoal}: ${t.waterGoalDays} από ${t.days} ${t.days === 1 ? 'μέρα' : 'μέρες'}`
       : undefined,
   )
-  const rows = (isMonth ? [service, reading, study, money, workout, water] : [money, study, service, reading, workout, water]).filter(
-    Boolean,
-  )
+  const rows = (
+    isMonth ? [service, reading, study, money, workout, water] : [money, study, service, reading, workout, water]
+  ).filter(Boolean)
 
   return (
     <main className="page">
       <TopBar back="/" backLabel="Αρχική" />
       <h1 className="large-title">{isMonth ? 'Μήνας' : 'Εβδομάδα'}</h1>
       <div className="period-nav">
-        <button className="icon-btn" onClick={() => show(-1)} aria-label={isMonth ? 'Προηγούμενος μήνας' : 'Προηγούμενη εβδομάδα'}>
+        <button
+          className="icon-btn"
+          onClick={() => show(-1)}
+          aria-label={isMonth ? 'Προηγούμενος μήνας' : 'Προηγούμενη εβδομάδα'}
+        >
           <Icon name="chevronLeft" />
         </button>
         <h2>{isMonth ? formatMonthYear(from) : formatWeekRange(from)}</h2>
@@ -160,7 +167,8 @@ export default function SummaryPage() {
       {planNext && (
         <>
           <h2 className="section-title">
-            Η επόμενη εβδομάδα <span className="section-meta">από {formatDayMonthNumeric(fromKey(nextMondayKey(now))!)}</span>
+            Η επόμενη εβδομάδα{' '}
+            <span className="section-meta">από {formatDayMonthNumeric(fromKey(nextMondayKey(now))!)}</span>
           </h2>
           <PrioritiesCard monday={nextMondayKey(now)} label="Προτεραιότητες της επόμενης εβδομάδας" />
         </>
@@ -191,6 +199,8 @@ function WeekMood({ from, journal }: { from: Date; journal: Awaited<ReturnType<t
   const mood = average(journal.map((d) => d.mood))
   const energy = average(journal.map((d) => d.energy))
   const notes = journal.filter((d) => d.note)
+  // The strongest pattern of the last weeks, so the summary says more than this week alone.
+  const top = useLiveQuery(async () => (await loadInsights(toKey(new Date()))).insights[0] ?? null, [])
   return (
     <>
       <h2 className="section-title">
@@ -226,12 +236,25 @@ function WeekMood({ from, journal }: { from: Date; journal: Awaited<ReturnType<t
             ))}
           </ul>
         ) : (
-          mood === null && <p className="card-text">Γράψε πώς ήταν η μέρα στο Κλείσιμο ημέρας, για να τη βλέπεις εδώ.</p>
+          mood === null && (
+            <p className="card-text">Γράψε πώς ήταν η μέρα στο Κλείσιμο ημέρας, για να τη βλέπεις εδώ.</p>
+          )
         )}
-        <Link to="/insights" className="text-btn week-insights">
-          Μοτίβα
-          <Icon name="chevronRight" size={16} />
-        </Link>
+        {top ? (
+          <Link to="/insights" className="week-insight">
+            <Art name={top.art} size={30} />
+            <span className="week-insight-text">
+              <span className="week-insight-label">Μοτίβο</span>
+              <span className="week-insight-title">{top.title}</span>
+            </span>
+            <Icon name="chevronRight" size={16} />
+          </Link>
+        ) : (
+          <Link to="/insights" className="text-btn week-insights">
+            Μοτίβα
+            <Icon name="chevronRight" size={16} />
+          </Link>
+        )}
       </section>
     </>
   )
