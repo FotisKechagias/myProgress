@@ -1,49 +1,27 @@
+import { useLayoutEffect } from 'react'
 import { useLocation } from 'react-router'
 import { useWallpaper } from '../lib/wallpaper'
-import { backdropUrl, wallpaperUrl, type PhotoName } from './photos'
+import { wallpaperUrl } from './photos'
 
-/** Each section's pages (forms included) stand on its photo, blurred; the first match wins. */
-const SECTIONS: [RegExp, PhotoName][] = [
-  [/^\/finance/, 'finance'],
-  [/^\/diet\/water/, 'water'],
-  [/^\/diet\/meals/, 'meals'],
-  [/^\/diet/, 'diet'],
-  [/^\/workout/, 'workout'],
-  [/^\/programming\/study/, 'study'],
-  [/^\/programming/, 'programming'],
-  [/^\/jw\/service/, 'service'],
-  [/^\/jw\/reading/, 'reading'],
-  [/^\/jw\/starts/, 'jw-starts'],
-  [/^\/jw\/study/, 'jw-study'],
-  [/^\/jw\/talks/, 'jw-talks'],
-  [/^\/jw/, 'jw'],
-  [/^\/notebook/, 'notebook'],
-  [/^\/goals/, 'goals'],
-  [/^\/insights/, 'insights'],
-  [/^\/summary/, 'summary'],
-  [/^\/day-close/, 'dayclose'],
-  [/^\/welcome/, 'welcome'],
-]
-
-export const sectionPhoto = (path: string) => SECTIONS.find(([re]) => re.test(path))?.[1]
+/** The tab bar's own pages, on soft colours; the sections' pages stay plain, as in Apple's apps. */
+const SOFT = /^\/(apps|calendar|settings)(\/|$)/
 
 /**
- * What the glass stands on, behind every page: the section's photo, blurred and veiled,
- * or elsewhere the home screen's wallpaper (clearer on the home screen itself, as on the iPhone).
+ * What the page stands on. The home screen: its wallpaper, under widgets of glass (as on the iPhone's
+ * home screen). Εφαρμογές, Ημερολόγιο, Ρυθμίσεις: soft colour fields. Everything else: the plain
+ * background, its photo at the top. `<html data-backdrop>` tells the CSS which (cards are glass only
+ * where there is something behind them).
  */
 export default function Backdrop() {
   const { pathname } = useLocation()
   const wallpaper = useWallpaper()
-  const photo = sectionPhoto(pathname)
-  const home = pathname === '/'
-  const url = photo ? backdropUrl(photo) : wallpaper === 'none' ? null : wallpaperUrl(wallpaper)
-  const kind = photo ? 'is-section' : home ? 'is-home' : 'is-wallpaper'
+  const kind = pathname === '/' ? (wallpaper === 'none' ? 'plain' : 'home') : SOFT.test(pathname) ? 'soft' : 'plain'
+  useLayoutEffect(() => {
+    document.documentElement.dataset.backdrop = kind
+  }, [kind])
+  if (kind === 'plain') return null
+  const url = wallpaperUrl(kind === 'home' && wallpaper !== 'none' ? wallpaper : 'aurora')
   return (
-    <div
-      key={url ?? 'none'}
-      className={`backdrop ${kind}`}
-      style={url ? { backgroundImage: `url("${url}")` } : undefined}
-      aria-hidden="true"
-    />
+    <div key={url} className={`backdrop is-${kind}`} style={{ backgroundImage: `url("${url}")` }} aria-hidden="true" />
   )
 }

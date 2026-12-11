@@ -110,7 +110,7 @@ export default function Settings() {
       <h2 className="group-title">Λογαριασμός</h2>
       <AccountSettings />
 
-      <h2 className="group-title">Φόντο</h2>
+      <h2 className="group-title">Φόντο αρχικής</h2>
       <WallpaperPicker />
 
       <h2 className="group-title">Siri</h2>

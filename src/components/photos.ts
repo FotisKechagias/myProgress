@@ -1,5 +1,5 @@
 // The app's photos (public/img: CC0 photos from StockSnap, see public/img/CREDITS.txt).
-// Each has a header version (<name>.webp, 780 × 500) and a blurred one for the page's backdrop (<name>-bg.webp).
+// Each is a page header (<name>.webp, 780 × 500); the wallpapers are wall-<id>.webp.
 
 export type PhotoName =
   | 'finance'
@@ -59,5 +59,4 @@ export type WallpaperId = (typeof WALLPAPERS)[number]['id']
 
 const base = () => `${import.meta.env.BASE_URL}img/`
 export const photoUrl = (name: PhotoName) => `${base()}${name}.webp`
-export const backdropUrl = (name: PhotoName) => `${base()}${name}-bg.webp`
 export const wallpaperUrl = (id: Exclude<WallpaperId, 'none'>) => `${base()}wall-${id}.webp`

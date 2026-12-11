@@ -37,12 +37,11 @@ describe('icons', () => {
 })
 
 describe('photos', () => {
-  it('has a header and a backdrop for every photo, and a file for every wallpaper', () => {
-    for (const p of PHOTOS) {
-      expect(images[p], p).toBeDefined()
-      expect(images[`${p}-bg`], p).toBeDefined()
-    }
+  it('has a file for every photo and every wallpaper, and no other', () => {
+    for (const p of PHOTOS) expect(images[p], p).toBeDefined()
     for (const w of WALLPAPERS) if (w.id !== 'none') expect(images[`wall-${w.id}`], w.id).toBeDefined()
+    const used = new Set<string>([...PHOTOS, ...WALLPAPERS.map((w) => `wall-${w.id}`)])
+    for (const name of Object.keys(images)) expect(used.has(name), name).toBe(true)
   })
 
   it('gives every section and note area its photo', () => {
@@ -53,7 +52,7 @@ describe('photos', () => {
   it('keeps them small', () => {
     for (const [name, url] of Object.entries(images)) {
       expect(url, name).toMatch(/^data:image\/webp;base64,/)
-      expect(bytes(url), name).toBeLessThan(name.endsWith('-bg') ? 2_000 : 60_000)
+      expect(bytes(url), name).toBeLessThan(60_000)
     }
     const total = Object.values(images).reduce((sum, url) => sum + bytes(url), 0)
     expect(total).toBeLessThan(700_000)

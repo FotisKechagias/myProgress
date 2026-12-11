@@ -5555,26 +5555,28 @@ html.is-locked body > :not(.lock-screen) {
 .energy-row {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  gap: 4px;
   min-height: 44px;
 }
 
+/* Five bars rising like a phone's signal; the whole column is the button. */
 .energy-step {
   display: flex;
   flex: 1;
   align-items: flex-end;
+  justify-content: center;
   height: 44px;
 }
 
 .energy-step > span {
-  flex: 1;
-  border-radius: 7px;
-  background: var(--surface-2);
+  flex: 0 1 30px;
+  border-radius: 6px;
+  background: var(--fill-quiet);
   transition: background-color 0.15s ease;
 }
 
 .energy-step.is-fill > span {
-  background: var(--c-week);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--c-week) 78%, white), var(--c-week));
 }
 
 .energy-step:active > span {
@@ -5815,16 +5817,8 @@ button.week-chip-check:active {
   place-items: center;
   border-radius: 24%;
   color: #fff;
-  background: linear-gradient(
-    160deg,
-    color-mix(in oklab, var(--art) 76%, white),
-    var(--art) 58%,
-    color-mix(in oklab, var(--art) 86%, black)
-  );
-  box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.42),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.1),
-    0 3px 8px -4px color-mix(in srgb, var(--art) 80%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--art) 80%, white), var(--art));
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.05);
   user-select: none;
   -webkit-user-select: none;
   pointer-events: none;
@@ -5833,7 +5827,6 @@ button.week-chip-check:active {
 .art > svg {
   display: block;
   color: #fff;
-  filter: drop-shadow(0 1px 0.5px rgba(0, 0, 0, 0.14));
 }
 
 /* The glyph alone, in its colour (moods, a record's trophy). */
@@ -5860,7 +5853,6 @@ button.week-chip-check:active {
 
 .art.empty-art > svg {
   color: var(--art);
-  filter: none;
 }
 
 .inline-art {
@@ -5897,15 +5889,23 @@ button.week-chip-check:active {
   place-items: center;
   border-radius: 50%;
   color: #fff;
-  background: linear-gradient(160deg, color-mix(in oklab, var(--art) 76%, white), var(--art) 60%, color-mix(in oklab, var(--art) 88%, black));
-  box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.4),
-    0 3px 8px -4px color-mix(in srgb, var(--art) 80%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--art) 80%, white), var(--art));
 }
 
 .art-badge > svg {
   color: #fff;
-  filter: drop-shadow(0 1px 0.5px rgba(0, 0, 0, 0.14));
+}
+
+/* In dark mode the section and category colours are lightened for text; a white glyph needs them deep. */
+@media (prefers-color-scheme: dark) {
+  .art:not(.art--plain, .empty-art),
+  .art-badge {
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--art) 84%, black),
+      color-mix(in oklab, var(--art) 66%, black)
+    );
+  }
 }
 
 /* With the round badge the chip needs a little more room for "3,60 € · Μετρητά". */
@@ -5917,51 +5917,58 @@ button.week-chip-check:active {
 /* The other square icons (Siri in Ρυθμίσεις, setup hints) as the same solid tiles. */
 .module-icon {
   color: #fff;
-  background: linear-gradient(
-    160deg,
-    color-mix(in oklab, var(--tile, var(--accent)) 76%, white),
-    var(--tile, var(--accent)) 58%,
-    color-mix(in oklab, var(--tile, var(--accent)) 86%, black)
-  );
-  box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.4),
-    0 3px 8px -4px var(--tile, var(--accent));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tile, var(--accent)) 80%, white), var(--tile, var(--accent)));
+  box-shadow: none;
 }
 
-/* ---------- v0.41: Liquid Glass for real: the glass stands on a photo, so it shows ---------- */
+@media (prefers-color-scheme: dark) {
+  .module-icon {
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--tile, var(--accent)) 84%, black),
+      color-mix(in oklab, var(--tile, var(--accent)) 66%, black)
+    );
+  }
+}
+
+/* ---------- v0.42: glass where there is something behind it ---------- */
 
 /*
- * Behind every page (components/Backdrop): its section's photo, blurred and veiled; elsewhere the home
- * screen's wallpaper. The cards, widgets and controls are glass over it: translucent, blurred, with a
- * bright rim on top, as in iOS 26.
+ * components/Backdrop marks <html data-backdrop>:
+ *   plain  a section's page: the plain background, its photo at the top, solid cards, as in Apple's apps;
+ *   soft   Εφαρμογές, Ημερολόγιο, Ρυθμίσεις: soft colour fields, the cards a little see-through;
+ *   home   the home screen: its wallpaper, under widgets of real glass (see-through and blurred).
+ * What floats (the buttons at the top, the tab bar, menus, sheets, messages) is glass everywhere.
  */
 :root {
-  --surface: rgba(255, 255, 255, 0.62);
   --surface-solid: #ffffff;
+  --see-through: rgba(255, 255, 255, 0.72);
+  --widget-glass: rgba(255, 255, 255, 0.6);
   --veil: linear-gradient(rgba(242, 243, 247, 0.4), rgba(242, 243, 247, 0.6));
   /* The home screen: the wallpaper clearer, a little light at the top for the date. */
   --veil-home: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1) 24%, rgba(255, 255, 255, 0.06));
-  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.42);
-  --lift: 0 1px 2px rgba(20, 24, 50, 0.05), 0 12px 30px -16px rgba(20, 24, 50, 0.3);
-  --card-blur: blur(22px) saturate(1.7);
-  --glass: rgba(255, 255, 255, 0.52);
-  --glass-strong: rgba(255, 255, 255, 0.78);
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 0.5px rgba(255, 255, 255, 0.5);
+  --lift: 0 1px 2px rgba(20, 24, 50, 0.04), 0 10px 26px -16px rgba(20, 24, 50, 0.26);
+  --card-blur: blur(24px) saturate(1.8);
+  --glass: rgba(255, 255, 255, 0.56);
+  --glass-strong: rgba(255, 255, 255, 0.8);
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08) 55%, rgba(255, 255, 255, 0.2));
   --glass-ring:
     inset 0 1px 0.5px rgba(255, 255, 255, 1), inset 0 -1px 0.5px rgba(255, 255, 255, 0.45),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.6);
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface: rgba(36, 36, 40, 0.56);
     --surface-solid: #1c1c1e;
+    --see-through: rgba(30, 30, 33, 0.68);
+    --widget-glass: rgba(36, 36, 40, 0.54);
     --veil: linear-gradient(rgba(0, 0, 0, 0.52), rgba(0, 0, 0, 0.66));
     --veil-home: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.3) 24%, rgba(0, 0, 0, 0.36));
-    --rim: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+    --rim: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
     --lift: 0 12px 30px -16px rgba(0, 0, 0, 0.8);
-    --glass: rgba(48, 48, 52, 0.5);
-    --glass-strong: rgba(48, 48, 52, 0.8);
+    --glass: rgba(48, 48, 52, 0.56);
+    --glass-strong: rgba(48, 48, 52, 0.82);
     --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, 0.05));
     --glass-ring:
       inset 0 1px 0.5px rgba(255, 255, 255, 0.24), inset 0 -1px 0.5px rgba(255, 255, 255, 0.06),
@@ -5969,15 +5976,17 @@ button.week-chip-check:active {
   }
 }
 
-/* "Reduce transparency" on the iPhone: solid cards. */
+/* "Reduce transparency" on the iPhone: solid everywhere. */
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --surface: var(--surface-solid);
+    --see-through: var(--surface-solid);
+    --widget-glass: var(--surface-solid);
     --glass: var(--surface-solid);
     --glass-strong: var(--surface-solid);
   }
 }
 
+/* The plain background is the page's (html); the backdrop, when there is one, lies over it. */
 body {
   background: transparent;
 }
@@ -6001,55 +6010,47 @@ body {
   background: var(--veil-home);
 }
 
-/* The soft colour wash at the top of each page gives way to the photo. */
+/* No wash of colour at the top any more: the photo, the colour fields or the plain background say it. */
 .page::before {
   content: none;
 }
 
-.page.is-swiping {
+html[data-backdrop='soft'] .page.is-swiping,
+html[data-backdrop='home'] .page.is-swiping {
   background: transparent;
 }
 
-.card,
-.widget,
-.freq-chip,
-.cat-chip,
-.cal-free,
-.cal-recorded,
-.switch-row,
-.amount-field,
-.book-tile {
+/* On the colour fields the cards let them through a little; no blur (a smooth field needs none). */
+html[data-backdrop='soft'] .page {
+  --surface: var(--see-through);
+}
+
+html[data-backdrop='soft'] .page :is(.card, .freq-chip, .cal-free, .cal-recorded, .switch-row, .book-tile):not(.card *) {
+  border-color: transparent;
+  box-shadow: var(--rim), var(--lift);
+}
+
+/* The home screen: widgets of glass over the wallpaper, as on the iPhone's own home screen. */
+html[data-backdrop='home'] .page {
+  --surface: var(--widget-glass);
+}
+
+html[data-backdrop='home'] .widget {
   border-color: transparent;
   -webkit-backdrop-filter: var(--card-blur);
   backdrop-filter: var(--card-blur);
   box-shadow: var(--rim), var(--lift);
 }
 
-/* Inside a card, fields are a shade of grey on the glass, as in iOS. */
-.card .input,
-.card .amount-field,
-.card .switch-row {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-
-/* The big numbers (money, field service): tinted glass in the section's colour. */
+/* The big numbers (money, field service): the section's colour, deeper towards the corner. */
 .balance-card,
 .service-card {
   background:
-    radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.26), transparent 55%),
-    linear-gradient(
-      140deg,
-      color-mix(in srgb, var(--fill) 90%, transparent),
-      color-mix(in srgb, color-mix(in oklab, var(--fill) 70%, #0b1030) 92%, transparent)
-    );
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  backdrop-filter: blur(20px) saturate(1.6);
+    radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.2), transparent 55%),
+    linear-gradient(140deg, var(--fill), color-mix(in oklab, var(--fill) 72%, #0b1030));
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.45),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    0 18px 36px -18px color-mix(in srgb, var(--fill) 85%, transparent);
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.35),
+    0 14px 30px -18px color-mix(in srgb, var(--fill) 80%, transparent);
 }
 
 .balance-account {
@@ -6058,15 +6059,14 @@ body {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
-/* Main buttons: the colour with a highlight along the top edge, like a drop of glass. */
+/* Main buttons: the colour with a highlight along the top edge. */
 .btn-primary {
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 52%),
-    linear-gradient(180deg, color-mix(in srgb, var(--fill), white 6%), var(--fill));
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 52%),
+    var(--fill);
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.45),
-    inset 0 -1px 0.5px rgba(0, 0, 0, 0.12),
-    0 10px 20px -10px color-mix(in srgb, var(--fill) 90%, transparent);
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.4),
+    0 8px 18px -10px color-mix(in srgb, var(--fill) 85%, transparent);
 }
 
 /* The tab bar: a floating capsule of clear glass, the selected tab a lens of light in it. */
@@ -6092,15 +6092,46 @@ body {
   }
 }
 
-/* Under the top bar the page blurs away, without a band of grey over the photo. */
 .topbar::before {
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 46%, transparent), transparent);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   transition: opacity 0.2s ease;
 }
 
-/* ---------- A section's page opens on its photo ---------- */
+/* Over the colour fields the top bar only blurs, without a band of grey. */
+html[data-backdrop='soft'] .topbar::before {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 46%, transparent), transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+/*
+ * At the bottom the page fades out behind the tab bar (iOS 26's scroll edge), so what scrolls under the
+ * glass doesn't show through it as a band of colour.
+ */
+body.has-tabbar::after {
+  content: '';
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 7;
+  height: calc(max(12px, calc(env(safe-area-inset-bottom) - 8px)) + 92px);
+  background: linear-gradient(to top, var(--bg) 24%, color-mix(in srgb, var(--bg) 70%, transparent) 55%, transparent);
+  pointer-events: none;
+}
+
+html[data-backdrop='soft'] body.has-tabbar::after {
+  background: linear-gradient(to top, color-mix(in srgb, var(--bg) 50%, transparent) 24%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(to top, #000 50%, transparent);
+  mask-image: linear-gradient(to top, #000 50%, transparent);
+}
+
+html[data-backdrop='home'] body.has-tabbar::after {
+  content: none;
+}
+
+/* ---------- A section's page opens on its photo; the page comes up over it like a sheet ---------- */
 
 .hero {
   position: relative;
@@ -6108,10 +6139,10 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  height: calc(env(safe-area-inset-top) + 52px + 178px);
-  margin: 0 calc(-1 * max(var(--gutter), env(safe-area-inset-right))) 14px
+  height: calc(env(safe-area-inset-top) + 52px + 190px);
+  margin: 0 calc(-1 * max(var(--gutter), env(safe-area-inset-right))) 6px
     calc(-1 * max(var(--gutter), env(safe-area-inset-left)));
-  padding: 0 max(var(--gutter), env(safe-area-inset-right)) 30px max(var(--gutter), env(safe-area-inset-left));
+  padding: 0 max(var(--gutter), env(safe-area-inset-right)) 40px max(var(--gutter), env(safe-area-inset-left));
 }
 
 /* Up under the top bar (and the status bar), so its glass buttons float on the photo. */
@@ -6123,33 +6154,46 @@ body {
 .hero::after {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent);
 }
 
 .hero-img {
+  z-index: -3;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  background: var(--surface-2);
 }
 
-/* Darker where the title is, and a little at the very top for the status bar. */
+/* A little darker at the very top for the status bar, and where the title is. */
 .hero::after {
   content: '';
+  z-index: -2;
   background: linear-gradient(
     to bottom,
-    rgba(0, 0, 0, 0.22),
-    rgba(0, 0, 0, 0) 32%,
-    rgba(0, 0, 0, 0.08) 50%,
-    rgba(0, 0, 0, 0.5) 92%
+    rgba(0, 0, 0, 0.24),
+    rgba(0, 0, 0, 0) 30%,
+    rgba(0, 0, 0, 0.06) 50%,
+    rgba(0, 0, 0, 0.48) calc(100% - 22px)
   );
+}
+
+/* The page's rounded top edge, over the photo. */
+.hero::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  z-index: -1;
+  height: 23px;
+  border-radius: 22px 22px 0 0;
+  background: var(--bg);
 }
 
 .hero-title.large-title {
   margin: 0;
   color: #fff;
-  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.32);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.3);
 }
 
 .hero-lead {
@@ -6186,7 +6230,7 @@ body {
 }
 
 .welcome-page > .hero {
-  height: calc(env(safe-area-inset-top) + 8px + 268px);
+  height: calc(env(safe-area-inset-top) + 8px + 280px);
   margin-top: calc(-1 * (env(safe-area-inset-top) + 8px));
 }
 
@@ -6355,12 +6399,4 @@ body {
   border-radius: 50%;
   background: var(--link);
   color: #fff;
-}
-
-/* A search field on the page (not in a card): glass, like the cards around it. */
-.search-field .input {
-  background: var(--surface);
-  -webkit-backdrop-filter: var(--card-blur);
-  backdrop-filter: var(--card-blur);
-  box-shadow: var(--rim);
 }
