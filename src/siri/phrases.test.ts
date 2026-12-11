@@ -7,6 +7,9 @@ import {
   formatMinutes,
   parseDuration,
   parseExpense,
+  parseSentence,
+  sentenceText,
+  type SentenceItem,
   type SpokenAccount,
 } from './phrases'
 
@@ -91,5 +94,63 @@ describe('words', () => {
   it("the app's category names and accounts, the same as in the finance section", () => {
     expect(Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.id, c.label]))).toEqual(CATEGORY_NAMES)
     expect(DEFAULT_SPOKEN_ACCOUNTS).toEqual(DEFAULT_ACCOUNTS)
+  })
+})
+
+describe('a whole sentence', () => {
+  const brief = (item: SentenceItem) => {
+    switch (item.kind) {
+      case 'expense':
+        return `expense ${item.expense.amount} ${item.expense.category}${item.expense.note ? ` ${item.expense.note}` : ''}${item.expense.account ? ` @${item.expense.account}` : ''}`
+      case 'water':
+        return `water ${item.glasses}`
+      case 'service':
+        return `service ${item.minutes}`
+      case 'study':
+        return `study ${item.minutes}${item.note ? ` ${item.note}` : ''}`
+      default:
+        return `? ${item.said}`
+    }
+  }
+  const parse = (text: string) => {
+    const s = parseSentence(text, accounts)
+    return { daysAgo: s.daysAgo, items: s.items.map(brief) }
+  }
+
+  it('splits at "και", commas and "+", and finds the day', () => {
+    expect(parse('χθες καφές 3,50 και 1 ώρα έργο')).toEqual({ daysAgo: 1, items: ['expense 350 coffee', 'service 60'] })
+    expect(parse('Σήμερα φρέντο 3,5 μετρητά, 2 ποτήρια νερό και μελέτη React 45 λεπτά')).toEqual({
+      daysAgo: 0,
+      items: ['expense 350 coffee Φρέντο @cash', 'water 2', 'study 45 React'],
+    })
+    expect(parse('προχθές σουβλάκι 4 + μπίρα 5')).toEqual({
+      daysAgo: 2,
+      items: ['expense 400 food Σουβλάκι', 'expense 500 entertainment Μπίρα'],
+    })
+    expect(parse('νερό')).toEqual({ daysAgo: 0, items: ['water 1'] })
+  })
+
+  it('keeps "και" inside an amount or a time', () => {
+    expect(parse('έργο 1 ώρα και 30 λεπτά').items).toEqual(['service 90'])
+    expect(parse('1 ώρα και 30 λεπτά έργο και καφές 3 ευρώ και 50 λεπτά').items).toEqual([
+      'service 90',
+      'expense 350 coffee',
+    ])
+    expect(parse('καφές 3,50 και 1 ώρα και 30 λεπτά έργο').items).toEqual(['expense 350 coffee', 'service 90'])
+    expect(parse('καφές τρία και πενήντα').items).toEqual(['expense 350 coffee'])
+  })
+
+  it('water bought is an expense; what it cannot read is kept apart', () => {
+    expect(parse('νερό 0,50').items).toEqual(['expense 50 other Νερό'])
+    expect(parse('κάτι άσχετο και καφές 2').items).toEqual(['? κάτι άσχετο', 'expense 200 coffee'])
+    expect(parse('έργο').items).toEqual(['? έργο'])
+  })
+
+  it('says back what it wrote', () => {
+    const { items } = parseSentence('καφές 3,50 μετρητά, 2 νερά, έργο 1 ώρα, μελέτη React 45 λεπτά, κάτι', accounts)
+    const name = (id: string | undefined) => accounts.find((a) => a.id === (id ?? 'revolut'))!.label
+    expect(sentenceText(items, name)).toBe(
+      'Καφές 3,50 € από Μετρητά, 2 ποτήρια νερό, έργο 1 ώρα, μελέτη 45 λεπτά, React',
+    )
   })
 })

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import worker, { type Env } from '../src/index'
-import { localNow, mondayOf } from '../src/quick'
+import { localNow, mondayOf, shiftDate } from '../src/quick'
 import type { PullResponse } from '../../src/sync/protocol'
 import { testD1 } from './d1'
 
@@ -170,6 +170,25 @@ describe('what Siri hears', () => {
     ])
   })
 
+  it('a whole sentence: each entry on the day it says, and what it did not understand', async () => {
+    const key = await newKey()
+    await pushRow('service', '2026-12-06', { date: '2026-12-06', minutes: 30, updatedAt: 1 })
+    const reply = await say(key, 'sentence', 'χθες καφές 3,50 και 1 ώρα έργο, 2 ποτήρια νερό, μελέτη React 45 λεπτά, κάτι')
+    expect(reply.text).toBe(
+      'Έγραψα για χθες: Καφές 3,50 € από Revolut, έργο 1 ώρα, 2 ποτήρια νερό, μελέτη 45 λεπτά, React. Δεν κατάλαβα: «κάτι».',
+    )
+    expect(await rows('transactions')).toEqual([
+      expect.objectContaining({ kind: 'expense', category: 'coffee', amount: 350, account: 'revolut', date: '2026-12-06', time: '00:30' }),
+    ])
+    expect((await rows('service')).find((d) => d.date === '2026-12-06')).toMatchObject({ minutes: 90 })
+    expect((await rows('waterLogs')).map((w) => w.date)).toEqual(['2026-12-06', '2026-12-06'])
+    expect(await rows('studySessions')).toEqual([
+      expect.objectContaining({ date: '2026-12-06', duration: 2700, note: 'React', startedAt: NOW - 86_400_000 - 2700_000 }),
+    ])
+    expect((await say(key, 'sentence', 'κάτι άλλο')).text).toBe('Δεν κατάλαβα. Πες για παράδειγμα «καφές 3,50 και 1 ώρα έργο».')
+    expect((await say(key, 'sentence', 'νερό')).text).toBe('Έγραψα: ένα ποτήρι νερό.')
+  })
+
   it('says what it did not understand, and writes nothing', async () => {
     const key = await newKey()
     expect((await say(key, 'expense', 'καφές')).text).toBe('Δεν άκουσα ποσό. Πες για παράδειγμα «καφές 3,50».')
@@ -202,6 +221,12 @@ describe('what Siri hears', () => {
 })
 
 describe('dates', () => {
+  it('a date some days before or after', () => {
+    expect(shiftDate('2026-12-01', -1)).toBe('2026-11-30')
+    expect(shiftDate('2026-03-30', -2)).toBe('2026-03-28')
+    expect(shiftDate('2026-12-31', 1)).toBe('2027-01-01')
+  })
+
   it("the phone's day, and its week's Monday", () => {
     expect(localNow('Europe/Athens', NOW)).toEqual({ date: '2026-12-07', time: '00:30' })
     expect(localNow('America/New_York', NOW)).toEqual({ date: '2026-12-06', time: '17:30' })

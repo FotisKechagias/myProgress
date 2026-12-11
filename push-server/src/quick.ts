@@ -12,6 +12,8 @@ import {
   formatMinutes,
   parseDuration,
   parseExpense,
+  parseSentence,
+  sentenceText,
   type SpokenAccount,
 } from '../../src/siri/phrases'
 import { newSessionToken } from './auth'
@@ -26,7 +28,8 @@ export interface QuickKey {
   createdAt: number
 }
 
-export const QUICK_ACTIONS = ['expense', 'water', 'service', 'study'] as const
+/** `sentence`: several at once, "χθες καφές 3,50 και 1 ώρα έργο". */
+export const QUICK_ACTIONS = ['expense', 'water', 'service', 'study', 'sentence'] as const
 export type QuickAction = (typeof QUICK_ACTIONS)[number]
 
 const keyName = async (key: string) => `quick:${await sha256(key)}`
@@ -106,6 +109,13 @@ export function localNow(tz: string, now: number) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` }
 }
 
+/** 'YYYY-MM-DD', `days` after (or before) the date. */
+export function shiftDate(date: string, days: number): string {
+  const d = new Date(`${date}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
 /** 'YYYY-MM-DD' of the Monday of that date's week. */
 export function mondayOf(date: string): string {
   const d = new Date(`${date}T12:00:00Z`)
@@ -155,9 +165,52 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     dry ? Promise.resolve() : write(db, sub, tbl, rowKey, data, Math.max(now, after + 1))
   const said = (text: string) => ({ status: 200, text: dry ? `Δοκιμή, δεν γράφτηκε: ${text}` : text })
 
-  if (action === 'expense') {
+  const loadAccounts = async () => {
     const meta = (await readRow<{ value?: SpokenAccount[] }>(db, sub, 'meta', 'financeAccounts')).value
-    const accounts = (meta?.value?.length ? meta.value : DEFAULT_SPOKEN_ACCOUNTS).filter((a) => !a.hidden)
+    return (meta?.value?.length ? meta.value : DEFAULT_SPOKEN_ACCOUNTS).filter((a) => !a.hidden)
+  }
+
+  if (action === 'sentence') {
+    const accounts = await loadAccounts()
+    const usual = accounts.some((a) => a.id === record.account) ? record.account : (accounts[0]?.id ?? 'revolut')
+    const sentence = parseSentence(await spokenText(request), accounts)
+    const known = sentence.items.filter((i) => i.kind !== 'unknown')
+    if (known.length === 0) {
+      return { status: 200, text: 'Δεν κατάλαβα. Πες για παράδειγμα «καφές 3,50 και 1 ώρα έργο».' }
+    }
+    const day = shiftDate(date, -sentence.daysAgo)
+    const at = now - sentence.daysAgo * 86_400_000
+    let n = 0
+    for (const item of known) {
+      const id = crypto.randomUUID()
+      const createdAt = now + n++
+      if (item.kind === 'expense') {
+        const e = item.expense
+        const row = { id, kind: 'expense', category: e.category, amount: e.amount, account: e.account ?? usual, date: day, time }
+        await save('transactions', id, { ...row, ...(e.note ? { note: e.note } : {}), createdAt })
+      } else if (item.kind === 'water') {
+        for (let g = 0; g < item.glasses; g++) {
+          const glass = g === 0 ? id : crypto.randomUUID()
+          await save('waterLogs', glass, { id: glass, date: day, time, drank: true, createdAt: now + n++ })
+        }
+      } else if (item.kind === 'service') {
+        const before = await readRow<{ minutes?: number }>(db, sub, 'service', day)
+        const minutes = (before.value?.minutes ?? 0) + item.minutes
+        await save('service', day, { date: day, minutes, updatedAt: now }, before.updated)
+      } else if (item.kind === 'study') {
+        const duration = item.minutes * 60
+        await save('studySessions', id, { id, date: day, startedAt: at - duration * 1000, duration, note: item.note, createdAt })
+      }
+    }
+    const name = (id: string | undefined) => accounts.find((a) => a.id === (id ?? usual))?.label ?? id ?? usual
+    const when = sentence.daysAgo === 1 ? ' για χθες' : sentence.daysAgo === 2 ? ' για προχθές' : ''
+    const unknown = sentence.items.filter((i) => i.kind === 'unknown').map((i) => `«${i.said}»`)
+    const missed = unknown.length ? ` Δεν κατάλαβα: ${unknown.join(', ')}.` : ''
+    return said(`Έγραψα${when}: ${sentenceText(known, name)}.${missed}`)
+  }
+
+  if (action === 'expense') {
+    const accounts = await loadAccounts()
     const phrase = parseExpense(await spokenText(request), accounts)
     if (!phrase) return { status: 200, text: 'Δεν άκουσα ποσό. Πες για παράδειγμα «καφές 3,50».' }
     const account = phrase.account ?? (accounts.some((a) => a.id === record.account) ? record.account : (accounts[0]?.id ?? 'revolut'))

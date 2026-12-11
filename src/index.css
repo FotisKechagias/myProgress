@@ -6431,3 +6431,112 @@ body.has-tabbar:has(.home-page)::after {
   flex: none;
   color: var(--text-3);
 }
+
+/* v0.47: the tab bar and, beside it, a round + (as iOS 26 sets its search apart) for a quick entry */
+.tabbar-dock {
+  --tabbar-bottom: max(12px, calc(env(safe-area-inset-bottom) - 8px));
+  position: fixed;
+  left: 50%;
+  bottom: var(--tabbar-bottom);
+  z-index: 8;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: min(calc(100% - 32px), 440px);
+  transform: translateX(-50%);
+}
+
+.tabbar-dock .tabbar {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  transform: none;
+}
+
+/* Tab labels keep their size, as on the iPhone (Text Size changes the pages, not the tab bar). */
+.tabbar-dock .tab {
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.tabbar-quick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  border-radius: 999px;
+  color: var(--link);
+  background: var(--glass-sheen), var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(2.1) brightness(1.04);
+  backdrop-filter: blur(14px) saturate(2.1) brightness(1.04);
+  box-shadow:
+    var(--glass-ring),
+    0 16px 36px -14px rgba(16, 24, 40, 0.38);
+  transition: transform 0.25s var(--spring);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tabbar-quick:active {
+  transform: scale(0.92);
+}
+
+/* The quick entry page */
+.quick-card {
+  padding: 14px 16px;
+}
+
+.quick-input {
+  display: block;
+  width: 100%;
+  min-height: 84px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: calc(17px * var(--ts, 1));
+  line-height: 1.4;
+}
+
+.quick-input::placeholder {
+  color: var(--text-3);
+}
+
+.quick-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.quick-example {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-quiet);
+  color: var(--text);
+  font: inherit;
+  font-size: calc(14px * var(--ts, 1));
+}
+
+.quick-example:active {
+  background: var(--pressed);
+}
+
+.quick-row {
+  align-items: center;
+}
+
+.quick-row.is-left {
+  opacity: 0.55;
+}
+
+.quick-save {
+  width: 100%;
+  margin-top: 22px;
+}

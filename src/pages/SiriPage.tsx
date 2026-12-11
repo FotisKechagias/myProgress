@@ -24,7 +24,8 @@ import { expireSession, getSession, type SyncSession } from '../sync/session'
 
 interface Shortcut {
   action: SiriAction
-  module: ModuleId
+  /** None for the one that writes for several sections. */
+  module?: ModuleId
   icon: IconName
   /** The shortcut's name: what you say to Siri. */
   name: string
@@ -34,6 +35,7 @@ interface Shortcut {
 }
 
 const SHORTCUTS: Shortcut[] = [
+  { action: 'sentence', icon: 'pencil', name: 'Γράψε', asks: 'Τι να γράψω;', example: 'καφές 3,50 και 1 ώρα έργο' },
   { action: 'expense', module: 'finance', icon: 'wallet', name: 'Ξόδεψα', asks: 'Τι ξόδεψες;', example: 'καφές 3,50' },
   { action: 'water', module: 'diet', icon: 'drop', name: 'Ήπια νερό' },
   { action: 'service', module: 'jw', icon: 'clock', name: 'Έργο', asks: 'Πόση ώρα;', example: 'μιάμιση ώρα' },
@@ -77,7 +79,7 @@ export default function SiriPage() {
   }, [session, setup])
 
   if (session === undefined || setup === undefined || !hidden) return null
-  const shortcuts = SHORTCUTS.filter((s) => !hidden.includes(s.module))
+  const shortcuts = SHORTCUTS.filter((s) => !s.module || !hidden.includes(s.module))
   const withFinance = !hidden.includes('finance')
 
   /** `done` is said when it worked (nothing for a quiet change). */
@@ -144,7 +146,7 @@ export default function SiriPage() {
       </section>
       <p className="group-footer">
         Με την εφαρμογή Συντομεύσεις του iPhone. Γράφεται στον λογαριασμό σου και το βλέπεις εδώ με τον επόμενο
-        συγχρονισμό. Το ίδιο για νερό, έργο και μελέτη.
+        συγχρονισμό. Το ίδιο για νερό, έργο και μελέτη, ή όλα μαζί με «Γράψε».
       </p>
     </>
   )
@@ -203,7 +205,10 @@ export default function SiriPage() {
           <section className="card list-card siri-list">
             {shortcuts.map((s) => (
               <div key={s.action} className="list-row siri-row">
-                <span className="module-icon module-icon--sm" style={accentStyle(s.module)}>
+                <span
+                  className={s.module ? 'module-icon module-icon--sm' : 'module-icon module-icon--sm siri-icon'}
+                  style={s.module ? accentStyle(s.module) : undefined}
+                >
                   <Icon name={s.icon} size={18} />
                 </span>
                 <span className="list-text">

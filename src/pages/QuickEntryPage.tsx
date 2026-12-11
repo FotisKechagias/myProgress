@@ -1,0 +1,190 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState, type FormEvent } from 'react'
+import { Art } from '../components/Art'
+import type { ArtName } from '../components/artNames'
+import TopBar, { SaveButton } from '../components/TopBar'
+import { accountChoices, pickAccount } from '../finance/accounts'
+import { AccountPicker } from '../finance/components'
+import { accountLabel, categoryInfo, formatMoney, type AccountId } from '../finance/model'
+import { useAccounts } from '../finance/useAccounts'
+import { addDays, formatDayMonth } from '../lib/date'
+import { haptic } from '../lib/haptics'
+import { getHiddenModules } from '../lib/hiddenModules'
+import { ITEM_MODULE, entryCount, isWritable, writeSentence } from '../lib/quickEntry'
+import { readValue, writeValue } from '../lib/storage'
+import { showToast } from '../lib/toast'
+import { useGoBack } from '../lib/useGoBack'
+import type { ModuleId } from '../modules'
+import { formatMinutes, parseSentence, type SentenceItem } from '../siri/phrases'
+
+const LAST_ACCOUNT_KEY = 'lastAccount'
+const DAYS = ['Σήμερα', 'Χθες', 'Προχθές']
+
+/** Tapped to add to the sentence: what can be said, one per section. */
+const EXAMPLES: { text: string; module: ModuleId }[] = [
+  { text: 'καφές 3,50', module: 'finance' },
+  { text: '2 ποτήρια νερό', module: 'diet' },
+  { text: '1 ώρα έργο', module: 'jw' },
+  { text: 'μελέτη React 45 λεπτά', module: 'programming' },
+]
+const KIND_WORDS: Record<ModuleId, string> = {
+  finance: 'έξοδα',
+  diet: 'νερό',
+  jw: 'έργο',
+  programming: 'μελέτη',
+} as Record<ModuleId, string>
+
+interface Row {
+  art: ArtName
+  title: string
+  meta: string
+  /** Not written: not understood, or its section is hidden. */
+  left?: boolean
+}
+
+/** The + next to the tab bar: a whole sentence, typed or dictated, becomes its entries. */
+export default function QuickEntryPage() {
+  const hiddenList = useLiveQuery(getHiddenModules, [])
+  const accounts = useAccounts()
+  const [text, setText] = useState('')
+  const [picked, setPicked] = useState<AccountId>(() => readValue(LAST_ACCOUNT_KEY) ?? 'revolut')
+  const goBack = useGoBack('/')
+  if (!hiddenList) return null
+  const hidden = hiddenList
+
+  const choices = accountChoices(accounts)
+  const account = pickAccount(choices, picked)
+  const sentence = parseSentence(text, choices)
+  const writable = sentence.items.filter((i) => isWritable(i, hidden))
+  const count = entryCount(writable)
+  const needsAccount = writable.some((i) => i.kind === 'expense' && !i.expense.account)
+  const day = addDays(new Date(), -sentence.daysAgo)
+  const examples = EXAMPLES.filter((e) => !hidden.includes(e.module))
+  const kinds = examples.map((e) => KIND_WORDS[e.module])
+
+  function row(item: SentenceItem): Row {
+    if (item.kind === 'unknown')
+      return { art: 'idea', title: `«${item.said}»`, meta: 'Δεν το κατάλαβα, δεν θα γραφτεί.', left: true }
+    if (hidden.includes(ITEM_MODULE[item.kind])) {
+      return { art: 'idea', title: `«${item.said}»`, meta: 'Η ενότητα είναι κρυμμένη, δεν θα γραφτεί.', left: true }
+    }
+    switch (item.kind) {
+      case 'expense': {
+        const info = categoryInfo(item.expense.category)
+        return {
+          art: info.art,
+          title: item.expense.note ?? info.label,
+          meta: `${formatMoney(item.expense.amount)} · ${accountLabel(item.expense.account ?? account, choices)}`,
+        }
+      }
+      case 'water':
+        return { art: 'water', title: 'Νερό', meta: item.glasses === 1 ? '1 ποτήρι' : `${item.glasses} ποτήρια` }
+      case 'service':
+        return { art: 'service', title: 'Έργο', meta: formatMinutes(item.minutes) }
+      case 'study':
+        return {
+          art: 'laptop',
+          title: 'Μελέτη',
+          meta: [formatMinutes(item.minutes), item.note].filter(Boolean).join(' · '),
+        }
+    }
+  }
+
+  async function save(e?: FormEvent) {
+    e?.preventDefault()
+    if (count === 0) return
+    const undo = await writeSentence(sentence, account, hidden)
+    if (needsAccount) writeValue(LAST_ACCOUNT_KEY, account)
+    haptic()
+    showToast(count === 1 ? 'Γράφτηκε 1 καταχώριση' : `Γράφτηκαν ${count} καταχωρίσεις`, {
+      label: 'Αναίρεση',
+      run: () => void undo(),
+    })
+    goBack()
+  }
+
+  return (
+    <main className="page quick-page">
+      <TopBar back="/" backLabel="Άκυρο" right={<SaveButton form="quick-form" />} />
+      <h1 className="large-title">Καταχώριση</h1>
+
+      <form id="quick-form" onSubmit={(e) => void save(e)}>
+        <section className="card quick-card">
+          <textarea
+            className="quick-input"
+            aria-label="Τι να γραφτεί"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                void save()
+              }
+            }}
+            placeholder="π.χ. χθες καφές 3,50 και 1 ώρα έργο"
+            rows={3}
+            enterKeyHint="done"
+            autoFocus
+          />
+          {examples.length > 0 && (
+            <div className="quick-examples">
+              {examples.map((e) => (
+                <button
+                  key={e.text}
+                  type="button"
+                  className="quick-example"
+                  onClick={() => setText((t) => (t.trim() ? `${t.trim()} και ${e.text}` : e.text))}
+                >
+                  {e.text}
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+        <p className="group-footer">
+          Γράψε ή πάτα το μικρόφωνο του πληκτρολογίου. Χώρισε με «και» ή κόμμα. Καταλαβαίνει {kinds.join(', ')}, και
+          «χθες» ή «προχθές».
+        </p>
+      </form>
+
+      {sentence.items.length > 0 && (
+        <>
+          <h2 className="group-title">
+            Θα γραφτούν · {DAYS[sentence.daysAgo]}, {formatDayMonth(day)}
+          </h2>
+          <section className="card list-card">
+            {sentence.items.map((item, i) => {
+              const r = row(item)
+              return (
+                <div key={i} className={r.left ? 'list-row quick-row is-left' : 'list-row quick-row'}>
+                  <Art name={r.art} size={32} className="row-art" />
+                  <span className="list-text">
+                    <span className="list-title">{r.title}</span>
+                    <span className="list-meta">{r.meta}</span>
+                  </span>
+                </div>
+              )
+            })}
+          </section>
+          {needsAccount && (
+            <>
+              <h2 className="group-title">Λογαριασμός για τα έξοδα</h2>
+              <section className="card">
+                <AccountPicker value={account} onChange={setPicked} />
+              </section>
+              <p className="group-footer">Αν πεις λογαριασμό, π.χ. «καφές 3,50 μετρητά», πάει εκεί.</p>
+            </>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary quick-save"
+            disabled={count === 0}
+            onClick={() => void save()}
+          >
+            {count === 1 ? 'Καταχώριση' : count > 1 ? `Καταχώριση (${count})` : 'Τίποτα για καταχώριση'}
+          </button>
+        </>
+      )}
+    </main>
+  )
+}

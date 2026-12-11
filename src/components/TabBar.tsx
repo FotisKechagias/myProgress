@@ -51,27 +51,37 @@ export default function TabBar() {
   if (!visible) return null
   const active = activeTab(pathname)
   return (
-    <nav className="tabbar" aria-label="Κύριες οθόνες">
-      {/* The light behind the selected tab: it slides to the new one, like iOS 26's glass. */}
-      <span className="tab-pill" aria-hidden="true" style={{ '--tab-i': TABS.findIndex((t) => t.to === active) } as CSSProperties} />
-      {TABS.map((t) => (
-        <Link
-          key={t.to}
-          to={t.to}
-          className={active === t.to ? 'tab is-on' : 'tab'}
-          aria-current={active === t.to ? 'page' : undefined}
-          onClick={(e) => {
-            // Already on this tab's page: back to the top, as on the iPhone.
-            if (pathname === t.to) {
-              e.preventDefault()
-              window.scrollTo({ top: 0, behavior: 'smooth' })
-            }
-          }}
-        >
-          <Icon name={t.icon} size={23} />
-          <span>{t.label}</span>
-        </Link>
-      ))}
-    </nav>
+    <div className="tabbar-dock">
+      <nav className="tabbar" aria-label="Κύριες οθόνες">
+        {/* The light behind the selected tab: it slides to the new one, like iOS 26's glass. */}
+        <span
+          className="tab-pill"
+          aria-hidden="true"
+          style={{ '--tab-i': TABS.findIndex((t) => t.to === active) } as CSSProperties}
+        />
+        {TABS.map((t) => (
+          <Link
+            key={t.to}
+            to={t.to}
+            className={active === t.to ? 'tab is-on' : 'tab'}
+            aria-current={active === t.to ? 'page' : undefined}
+            onClick={(e) => {
+              // Already on this tab's page: back to the top, as on the iPhone.
+              if (pathname === t.to) {
+                e.preventDefault()
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }
+            }}
+          >
+            <Icon name={t.icon} size={23} />
+            <span>{t.label}</span>
+          </Link>
+        ))}
+      </nav>
+      {/* Beside the tabs, as iOS 26 sets its search apart: one sentence, typed or dictated, becomes entries. */}
+      <Link to="/quick" className="tabbar-quick" aria-label="Γρήγορη καταχώριση">
+        <Icon name="plus" size={28} />
+      </Link>
+    </div>
   )
 }

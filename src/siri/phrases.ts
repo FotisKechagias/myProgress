@@ -294,3 +294,120 @@ export function formatMinutes(total: number): string {
   if (!h) return mins
   return m ? `${hours} και ${mins}` : hours
 }
+
+// ---------- a whole sentence: "χθες καφές 3,50 και 1 ώρα έργο" ----------
+
+export type SentenceItem =
+  | { kind: 'expense'; said: string; expense: SpokenExpense }
+  | { kind: 'water'; said: string; glasses: number }
+  | { kind: 'service'; said: string; minutes: number }
+  | { kind: 'study'; said: string; minutes: number; note: string }
+  | { kind: 'unknown'; said: string }
+
+export interface Sentence {
+  /** 0 today, 1 yesterday, 2 the day before ("χθες", "προχθές", said anywhere). */
+  daysAgo: number
+  items: SentenceItem[]
+}
+
+const DAY_WORDS: Record<string, number> = { σημερα: 0, χθεσ: 1, χτεσ: 1, εχθεσ: 1, προχθεσ: 2, προχτεσ: 2 }
+type PieceKind = 'water' | 'service' | 'study' | 'other' | 'numbers'
+
+const isNumber = (t: Token) => /^\d+([.,:]\d+)?$/.test(t.norm)
+const hasMoney = (list: Token[]) => list.some((t) => isCurrency(t) || DECIMAL.test(t.norm))
+const isTimeWord = (t: Token) => HOUR.test(t.norm) || MINUTE.test(t.norm)
+
+function kindOf(piece: string): PieceKind {
+  const list = tokens(piece)
+  if (
+    list.length > 0 &&
+    list.every((t) => isNumber(t) || isCurrency(t) || CENT_WORDS.has(t.norm) || isTimeWord(t) || t.norm === 'και')
+  ) {
+    return 'numbers'
+  }
+  if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'service'
+  if (list.some((t) => t.norm.startsWith('μελετ'))) return 'study'
+  if (!hasMoney(list) && list.some((t) => t.norm.startsWith('νερ') || t.norm.startsWith('ποτηρ'))) return 'water'
+  return 'other'
+}
+
+/**
+ * Splits at "και", commas (not inside "3,50"), "+" and new lines. A part that is only numbers ("30 λεπτά",
+ * "50") finishes the part next to it that it fits: a time goes with έργο or μελέτη, money with an expense.
+ */
+function pieces(text: string): { text: string; kind: PieceKind }[] {
+  const raw = text
+    .split(/\s*(?:[;\n+]|,(?!\d)|\s(?:και|κι|επίσης)\s)\s*/iu)
+    .map((p) => p.trim())
+    .filter(Boolean)
+  const kinds = raw.map(kindOf)
+  const out: { text: string; kind: PieceKind }[] = []
+  raw.forEach((piece, i) => {
+    if (kinds[i] !== 'numbers') return void out.push({ text: piece, kind: kinds[i] })
+    const list = tokens(piece)
+    const prev = out[out.length - 1]
+    const next = i + 1 < raw.length && kinds[i + 1] !== 'numbers' ? i + 1 : -1
+    // "3 ευρώ και 50 λεπτά": cents, after an amount in euros.
+    const cents = !!prev && hasMoney(tokens(prev.text)) && list.some((t) => MINUTE.test(t.norm))
+    const time = !cents && list.some(isTimeWord)
+    const fits = (kind: PieceKind) => (time ? kind === 'service' || kind === 'study' : kind === 'other')
+    if (prev && (cents || fits(prev.kind))) prev.text += ` και ${piece}`
+    else if (next >= 0 && fits(kinds[next])) raw[next] = `${piece} και ${raw[next]}`
+    else if (prev) prev.text += ` και ${piece}`
+    else if (next >= 0) raw[next] = `${piece} και ${raw[next]}`
+    else out.push({ text: piece, kind: 'other' })
+  })
+  return out
+}
+
+/** "χθες καφές 3,50 και 1 ώρα έργο": the entries it says, in order, and the parts not understood. */
+export function parseSentence(text: string, accounts: SpokenAccount[]): Sentence {
+  let daysAgo = 0
+  const words = text
+    .trim()
+    .split(/\s+/)
+    .filter((w) => {
+      const n = normalize(w.replace(/[^\p{L}]/gu, ''))
+      if (!(n in DAY_WORDS)) return true
+      daysAgo = DAY_WORDS[n]
+      return false
+    })
+  const items = pieces(words.join(' ')).map(({ text: said, kind }): SentenceItem => {
+    if (kind === 'water') {
+      const n = tokens(said).find((t) => /^\d+$/.test(t.norm))
+      const glasses = n ? Number(n.norm) : 1
+      return glasses >= 1 && glasses <= 20 ? { kind, said, glasses } : { kind: 'unknown', said }
+    }
+    if (kind === 'service' || kind === 'study') {
+      const d = parseDuration(said)
+      if (!d) return { kind: 'unknown', said }
+      return kind === 'service' ? { kind, said, minutes: d.minutes } : { kind, said, minutes: d.minutes, note: d.rest }
+    }
+    const expense = parseExpense(said, accounts)
+    return expense ? { kind: 'expense', said, expense } : { kind: 'unknown', said }
+  })
+  return { daysAgo, items }
+}
+
+/** What a sentence wrote, for Siri to say: "Καφές 3,50 € από Revolut, έργο 1 ώρα". */
+export function sentenceText(items: SentenceItem[], accountName: (id: string | undefined) => string): string {
+  return items
+    .map((item) => {
+      switch (item.kind) {
+        case 'expense': {
+          const e = item.expense
+          return `${e.note ?? CATEGORY_NAMES[e.category]} ${formatEuros(e.amount)} από ${accountName(e.account)}`
+        }
+        case 'water':
+          return item.glasses === 1 ? 'ένα ποτήρι νερό' : `${item.glasses} ποτήρια νερό`
+        case 'service':
+          return `έργο ${formatMinutes(item.minutes)}`
+        case 'study':
+          return `μελέτη ${formatMinutes(item.minutes)}${item.note ? `, ${item.note}` : ''}`
+        default:
+          return ''
+      }
+    })
+    .filter(Boolean)
+    .join(', ')
+}
