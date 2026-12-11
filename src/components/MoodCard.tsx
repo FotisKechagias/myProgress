@@ -39,7 +39,7 @@ export default function MoodCard({ date }: { date: string }) {
             className={day?.mood === m.value ? 'mood-face is-on' : 'mood-face'}
             onClick={() => pick('mood', m.value)}
           >
-            <Art name={m.art} size={36} />
+            <Art name={m.art} size={34} plain />
           </button>
         ))}
       </div>

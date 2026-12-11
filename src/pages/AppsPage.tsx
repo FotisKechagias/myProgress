@@ -2,11 +2,30 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { Art } from '../components/Art'
+import type { ArtName } from '../components/artNames'
 import { Icon } from '../components/Icon'
 import MoreMenu from '../components/MoreMenu'
+import { photoUrl, type PhotoName } from '../components/photos'
 import TopBar from '../components/TopBar'
 import { getHiddenModules } from '../lib/hiddenModules'
 import { MODULES, accentStyle } from '../modules'
+
+/** A section as a photo card, its name on a strip of glass across the bottom of the photo. */
+function AppCard(props: { to: string; title: string; sub: string; art: ArtName; photo: PhotoName; style: CSSProperties }) {
+  return (
+    <Link to={props.to} className="app-card" style={props.style}>
+      <img className="app-card-img" src={photoUrl(props.photo)} alt="" width={780} height={500} decoding="async" />
+      <span className="app-card-glass">
+        <Art name={props.art} size={36} />
+        <span className="module-text">
+          <span className="module-title">{props.title}</span>
+          <span className="module-sub">{props.sub}</span>
+        </span>
+        <Icon name="chevronRight" size={18} className="chevron" />
+      </span>
+    </Link>
+  )
+}
 
 /** Every section of the app (the calendar has a tab of its own), apart from those the user hid. */
 export default function AppsPage() {
@@ -33,16 +52,17 @@ export default function AppsPage() {
       />
       <h1 className="large-title">Εφαρμογές</h1>
       {shown.length ? (
-        <nav className="module-list" aria-label="Κατηγορίες">
+        <nav className="app-cards" aria-label="Κατηγορίες">
           {shown.map((m) => (
-            <Link key={m.id} to={m.path} className="module-btn" style={accentStyle(m.id)}>
-              <Art name={m.art} size={46} className="module-art" />
-              <span className="module-text">
-                <span className="module-title">{m.title}</span>
-                <span className="module-sub">{m.subtitle}</span>
-              </span>
-              <Icon name="chevronRight" size={20} className="chevron" />
-            </Link>
+            <AppCard
+              key={m.id}
+              to={m.path}
+              title={m.title}
+              sub={m.subtitle}
+              art={m.art}
+              photo={m.photo ?? 'welcome'}
+              style={accentStyle(m.id)}
+            />
           ))}
         </nav>
       ) : (
@@ -57,23 +77,23 @@ export default function AppsPage() {
         </section>
       )}
       {goals && (
-        <nav className="module-list goals-link" aria-label="Πρόοδος">
-          <Link to="/goals" className="module-btn" style={{ '--accent': 'var(--streak)' } as CSSProperties}>
-            <Art name="target" size={46} className="module-art" />
-            <span className="module-text">
-              <span className="module-title">Στόχοι</span>
-              <span className="module-sub">Εβδομάδα, σερί και ορόσημα</span>
-            </span>
-            <Icon name="chevronRight" size={20} className="chevron" />
-          </Link>
-          <Link to="/insights" className="module-btn" style={{ '--accent': 'var(--c-week)' } as CSSProperties}>
-            <Art name="chart" size={46} className="module-art" />
-            <span className="module-text">
-              <span className="module-title">Μοτίβα</span>
-              <span className="module-sub">Τι πάει μαζί με καλή διάθεση</span>
-            </span>
-            <Icon name="chevronRight" size={20} className="chevron" />
-          </Link>
+        <nav className="app-cards app-cards--pair goals-link" aria-label="Πρόοδος">
+          <AppCard
+            to="/goals"
+            title="Στόχοι"
+            sub="Σερί και ορόσημα"
+            art="target"
+            photo="goals"
+            style={{ '--accent': 'var(--streak)' } as CSSProperties}
+          />
+          <AppCard
+            to="/insights"
+            title="Μοτίβα"
+            sub="Τι φέρνει καλή διάθεση"
+            art="chart"
+            photo="insights"
+            style={{ '--accent': 'var(--c-week)' } as CSSProperties}
+          />
         </nav>
       )}
     </main>

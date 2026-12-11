@@ -9,7 +9,7 @@ import { CHEAT_LABEL, SLOTS, formatKcal } from '../../diet/model'
 import { caloriesOf } from '../../diet/plan'
 import { startOfWeek, toKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
-import { TitleWithArt } from '../../components/Art'
+import { PageHero } from '../../components/Art'
 
 export default function DietHome() {
   const todayKey = toKey(new Date())
@@ -37,7 +37,7 @@ export default function DietHome() {
           />
         }
       />
-      <TitleWithArt title="Διατροφή" art="salad" />
+      <PageHero title="Διατροφή" photo="diet" />
 
       {meals.size === 0 && (
         <section className="card hint-card setup-card">

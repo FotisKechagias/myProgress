@@ -9,7 +9,7 @@ import { generateWeek, replaceWeek, weekEntries } from '../../diet/plan'
 import { formatWeekRange, fromKey, startOfWeek, toKey } from '../../lib/date'
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
-import { Art } from '../../components/Art'
+import { Icon } from '../../components/Icon'
 
 /** Meals the user unticked last time, remembered for next week. */
 const EXCLUDED_KEY = 'dietExcludedMeals'
@@ -137,7 +137,7 @@ function RandomPlanForm({ weekStart, meals, excluded: initiallyExcluded, hasPlan
           )}
 
           <button type="button" className="btn btn-primary" onClick={() => void create()}>
-            <Art name="dice" size={22} />
+            <Icon name="dice" size={20} />
             Δημιουργία προγράμματος
           </button>
         </div>

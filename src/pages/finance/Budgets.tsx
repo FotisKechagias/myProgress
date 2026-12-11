@@ -9,7 +9,6 @@ import { endOfMonth, startOfMonth, toKey } from '../../lib/date'
 import { showToast } from '../../lib/toast'
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
-import { TitleWithArt } from '../../components/Art'
 import { ArtBadge } from '../../components/Art'
 
 /** /finance/budgets: how much to spend per category each month. */
@@ -62,7 +61,7 @@ function BudgetsForm({
   return (
     <main className="page" style={accentStyle('finance')}>
       <TopBar back="/finance" backLabel="Άκυρο" right={<SaveButton form="budgets-form" />} />
-      <TitleWithArt title="Όρια μήνα" art="card" />
+      <h1 className="large-title">Όρια μήνα</h1>
       <p className="page-intro">
         Πόσα θέλεις να ξοδεύεις τον μήνα σε κάθε κατηγορία. Το «Κλείσιμο ημέρας» σε ειδοποιεί όταν φτάσεις το 80%.
       </p>

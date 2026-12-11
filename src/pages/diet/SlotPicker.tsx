@@ -8,7 +8,6 @@ import { setSlot, type SlotChoice } from '../../diet/plan'
 import { formatLongDate, fromKey } from '../../lib/date'
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
-import { Art } from '../../components/Art'
 
 /** Choose what to eat for one meal of one day. */
 export default function SlotPicker() {
@@ -51,7 +50,7 @@ export default function SlotPicker() {
           <button type="button" className="list-row pick-row" onClick={pickRandom}>
             <span className="list-text">
               <span className="list-title with-art">
-                <Art name="dice" size={22} />
+                <Icon name="dice" size={20} />
                 Τυχαίο
               </span>
             </span>

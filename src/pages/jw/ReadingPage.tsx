@@ -40,8 +40,7 @@ import {
 } from '../../jw/bible'
 import { formatDayMonth, formatDayMonthYear, fromKey, toKey } from '../../lib/date'
 import { accentStyle } from '../../modules'
-import { TitleWithArt } from '../../components/Art'
-import { Art } from '../../components/Art'
+import { Art, PageHero } from '../../components/Art'
 
 /** How many of the missed chapters are shown as buttons; the rest are in the books. */
 const CATCH_UP_SHOWN = 24
@@ -102,7 +101,7 @@ export default function ReadingPage() {
           )
         }
       />
-      <TitleWithArt title="Ανάγνωση Γραφής" art="books" />
+      <PageHero title="Ανάγνωση Γραφής" photo="reading" />
 
       {!plan || form ? (
         <>

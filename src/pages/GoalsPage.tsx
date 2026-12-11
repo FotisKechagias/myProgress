@@ -10,8 +10,7 @@ import { getHiddenModules } from '../lib/hiddenModules'
 import { loadTotals, milestoneText, milestonesReached, nextMilestones } from '../lib/milestones'
 import { daysText, loadStreaks, type HabitId } from '../lib/streaks'
 import { accentStyle, type ModuleId } from '../modules'
-import { TitleWithArt } from '../components/Art'
-import { Art } from '../components/Art'
+import { Art, PageHero } from '../components/Art'
 import type { ArtName } from '../components/artNames'
 
 const HABITS: { id: HabitId; module: ModuleId; art: ArtName; name: string }[] = [
@@ -65,7 +64,7 @@ export default function GoalsPage() {
   return (
     <main className="page">
       <TopBar back="/apps" backLabel="Εφαρμογές" />
-      <TitleWithArt title="Στόχοι" art="target" />
+      <PageHero title="Στόχοι" photo="goals" />
 
       {(show('workout') || show('programming')) && (
         <>

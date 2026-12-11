@@ -25,8 +25,7 @@ import { average, formatScore, journalBetween, moodArt } from '../lib/journal'
 import { mondayKey, nextMondayKey } from '../lib/priorities'
 import { chaptersText, monthRange, timesText, totalsBetween, weekRange } from '../lib/summary'
 import type { ModuleId } from '../modules'
-import { TitleWithArt } from '../components/Art'
-import { Art } from '../components/Art'
+import { Art, PageHero } from '../components/Art'
 import type { ArtName } from '../components/artNames'
 
 const join = (...parts: (string | false | 0 | undefined)[]) => parts.filter(Boolean).join(' · ') || undefined
@@ -134,7 +133,7 @@ export default function SummaryPage() {
   return (
     <main className="page">
       <TopBar back="/" backLabel="Αρχική" />
-      <TitleWithArt title={isMonth ? 'Μήνας' : 'Εβδομάδα'} art="summary" />
+      <PageHero title={isMonth ? 'Μήνας' : 'Εβδομάδα'} photo="summary" />
       <div className="period-nav">
         <button className="icon-btn" onClick={() => show(-1)} aria-label={isMonth ? 'Προηγούμενος μήνας' : 'Προηγούμενη εβδομάδα'}>
           <Icon name="chevronLeft" />
@@ -210,7 +209,7 @@ function WeekMood({ from, journal }: { from: Date; journal: Awaited<ReturnType<t
               <span className="week-mood-face" aria-label={byDate.get(key)?.mood ? undefined : 'Χωρίς απάντηση'}>
                 {(() => {
                   const art = moodArt(byDate.get(key)?.mood)
-                  return art ? <Art name={art} size={28} /> : '·'
+                  return art ? <Art name={art} size={26} plain /> : '·'
                 })()}
               </span>
               <span className="week-mood-name">{WEEKDAYS_SHORT[i]}</span>

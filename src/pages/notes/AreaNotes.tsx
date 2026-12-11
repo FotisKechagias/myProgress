@@ -8,7 +8,7 @@ import { areaInfo } from '../../notes/areas'
 import { notesOf, searchNotes } from '../../notes/data'
 import FolderView, { NewFolderSheet, NoteRow } from '../../notes/FolderView'
 import type { NoteArea } from '../../notes/model'
-import { TitleWithArt } from '../../components/Art'
+import { PageHero } from '../../components/Art'
 
 interface AreaNotesProps {
   area: NoteArea
@@ -34,7 +34,7 @@ export default function AreaNotes({ area, back, backLabel }: AreaNotesProps) {
         right={<MoreMenu items={[{ label: 'Νέος φάκελος', icon: 'folder', onClick: () => setNaming(true) }]} />}
       />
       {naming && <NewFolderSheet area={area} parentId={null} onClose={() => setNaming(false)} />}
-      <TitleWithArt title={info.label} art={info.art} />
+      <PageHero title={info.label} photo={info.photo} />
 
       <label className="search-field">
         <Icon name="search" size={18} />

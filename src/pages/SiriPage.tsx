@@ -21,7 +21,6 @@ import {
   type SiriResult,
 } from '../siri/client'
 import { expireSession, getSession, type SyncSession } from '../sync/session'
-import { TitleWithArt } from '../components/Art'
 
 interface Shortcut {
   action: SiriAction
@@ -149,7 +148,7 @@ export default function SiriPage() {
           )
         }
       />
-      <TitleWithArt title="Siri" art="phone" />
+      <h1 className="large-title">Siri</h1>
 
       {!session ? (
         <section className="card">

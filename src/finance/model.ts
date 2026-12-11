@@ -56,7 +56,7 @@ export interface CategoryInfo {
   id: ExpenseCategory
   label: string
   icon: IconName
-  /** Its 3D picture (public/art). */
+  /** Its coloured icon, on a round badge (components/artNames). */
   art: ArtName
   color: string
 }

@@ -13,7 +13,7 @@ import { useAccounts } from '../../finance/useAccounts'
 import { addMonths, endOfMonth, formatMonthYear, fromMonthKey, startOfMonth, toKey, toMonthKey } from '../../lib/date'
 import { joinNames, visibleItems } from '../../lib/namedList'
 import { accentStyle } from '../../modules'
-import { TitleWithArt } from '../../components/Art'
+import { PageHero } from '../../components/Art'
 
 export default function FinanceOverview() {
   const [params, setParams] = useSearchParams()
@@ -66,7 +66,7 @@ export default function FinanceOverview() {
           </>
         }
       />
-      <TitleWithArt title="Οικονομικά" art="wallet" />
+      <PageHero title="Οικονομικά" photo="finance" />
 
       {balances &&
         (balances.isSetUp ? (

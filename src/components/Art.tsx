@@ -1,43 +1,62 @@
-import type { CSSProperties } from 'react'
-import type { ArtName } from './artNames'
+import type { CSSProperties, ReactNode } from 'react'
+import { ART, type ArtName } from './artNames'
+import { Glyph } from './Icon'
+import { photoUrl, type PhotoName } from './photos'
 
 /**
- * A small 3D picture in place of a flat icon (public/art/*.webp, 160×160, shown at up to 80 points).
- * Decorative: the text next to it says what it is.
+ * A coloured icon: a white glyph on a tile of its colour, like the icons in the iPhone's Settings,
+ * or (plain) the glyph alone in its colour. Decorative: the text next to it says what it is.
  */
-export function Art({ name, size = 28, className }: { name: ArtName; size?: number; className?: string }) {
+export function Art({
+  name,
+  size = 28,
+  className,
+  plain,
+}: {
+  name: ArtName
+  size?: number
+  className?: string
+  plain?: boolean
+}) {
+  const { glyph, color } = ART[name]
+  const classes = (base: string) => (className ? `${base} ${className}` : base)
+  if (plain) return <Glyph name={glyph} size={size} className={classes('art art--plain')} style={{ color }} />
   return (
-    <img
-      src={`${import.meta.env.BASE_URL}art/${name}.webp`}
-      alt=""
+    <span
+      className={classes('art')}
+      style={{ '--art': color, width: size, height: size } as CSSProperties}
       aria-hidden="true"
-      width={size}
-      height={size}
-      className={className ? `art ${className}` : 'art'}
-      decoding="async"
-      draggable={false}
-    />
-  )
-}
-
-/**
- * A picture on a round tint of its colour (--accent, or the style given), like the category avatars in
- * Revolut: the light pictures (a cup, a receipt) stand out from a white card.
- */
-export function ArtBadge({ name, size = 40, style }: { name: ArtName; size?: number; style?: CSSProperties }) {
-  return (
-    <span className="art-badge" style={{ ...style, width: size, height: size }}>
-      <Art name={name} size={Math.round(size * 0.66)} />
+    >
+      <Glyph name={glyph} size={Math.round(size * 0.6)} />
     </span>
   )
 }
 
-/** A large title with its section's picture beside it. */
-export function TitleWithArt({ title, art }: { title: string; art: ArtName }) {
+/** A white glyph on a round badge of its colour (or of the --accent the style gives), like the categories in a bank app. */
+export function ArtBadge({ name, size = 40, style }: { name: ArtName; size?: number; style?: CSSProperties }) {
   return (
-    <div className="title-with-art">
-      <h1 className="large-title">{title}</h1>
-      <Art name={art} size={54} className="title-art" />
-    </div>
+    <span
+      className="art-badge"
+      style={{ '--art': ART[name].color, ...style, width: size, height: size } as CSSProperties}
+      aria-hidden="true"
+    >
+      <Glyph name={ART[name].glyph} size={Math.round(size * 0.55)} />
+    </span>
+  )
+}
+
+/**
+ * The top of a section's page: its photo across the width, under the glass buttons of the top bar,
+ * with the big title on it. The photo fades into the page's backdrop (the same photo, blurred).
+ */
+export function PageHero({ title, photo, children }: { title: string; photo: PhotoName; children?: ReactNode }) {
+  return (
+    <header className="hero">
+      <img className="hero-img" src={photoUrl(photo)} alt="" width={780} height={500} decoding="async" />
+      <div className="hero-text">
+        <h1 className="large-title hero-title">{title}</h1>
+        {children}
+      </div>
+    </header>
   )
 }

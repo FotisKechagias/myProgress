@@ -4,8 +4,7 @@ import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
 import { toKey } from '../lib/date'
 import { MOOD_DAYS_NEEDED, WINDOW_DAYS, loadInsights } from '../lib/insights'
-import { TitleWithArt } from '../components/Art'
-import { Art } from '../components/Art'
+import { Art, PageHero } from '../components/Art'
 
 /** Apps → Μοτίβα: what goes together with a better mood or more energy, and when the money goes. */
 export default function InsightsPage() {
@@ -17,7 +16,7 @@ export default function InsightsPage() {
   return (
     <main className="page">
       <TopBar back="/apps" backLabel="Εφαρμογές" />
-      <TitleWithArt title="Μοτίβα" art="chart" />
+      <PageHero title="Μοτίβα" photo="insights" />
       <p className="page-subtitle insights-subtitle">
         Από τις τελευταίες {WINDOW_DAYS} μέρες. Δείχνουν τι πάει μαζί, όχι απαραίτητα τι προκαλεί τι.
       </p>

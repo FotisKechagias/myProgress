@@ -23,8 +23,7 @@ import {
   type WorkoutSession,
 } from '../../workout/model'
 import { clearSets } from '../../workout/sets'
-import { TitleWithArt } from '../../components/Art'
-import { Art } from '../../components/Art'
+import { Art, PageHero } from '../../components/Art'
 
 export const WORKOUT_TIMER = 'stopwatch:workout'
 
@@ -59,7 +58,7 @@ export default function WorkoutHome() {
           />
         }
       />
-      <TitleWithArt title="Γυμναστική" art="workout" />
+      <PageHero title="Γυμναστική" photo="workout" />
 
       {timer.state ? (
         <Link to="/workout/timer" className="card timer-banner">
@@ -99,7 +98,7 @@ export default function WorkoutHome() {
                   <span className="list-meta">{relativeDayLabel(r.date)}</span>
                 </span>
                 <span className="list-value record-value">
-                  <Art name="trophy" size={20} />
+                  <Art name="trophy" size={18} plain />
                   {r.reps}
                 </span>
                 <Icon name="chevronRight" size={18} className="chevron" />

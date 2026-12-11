@@ -82,7 +82,7 @@ export default function WeekPlan() {
           <p className="empty-title">Δεν υπάρχει πρόγραμμα για αυτή την εβδομάδα</p>
           <p className="muted">Φτιάξ' το με ένα πάτημα, ή διάλεξε γεύμα για κάθε μέρα παρακάτω.</p>
           <Link to={randomPath} className="btn btn-primary empty-action">
-            <Art name="dice" size={22} />
+            <Icon name="dice" size={20} />
             Τυχαίο πρόγραμμα
           </Link>
         </section>

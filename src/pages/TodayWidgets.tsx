@@ -453,7 +453,7 @@ function Money({
             aria-label={`${f.note ?? info.label} ${formatMoney(f.amount)}, με ένα πάτημα`}
             onClick={() => void saveFrequent(f, todayKey)}
           >
-            <Art name={info.art} size={20} />
+            <Art name={info.art} size={22} className="btn-art" />
             {formatMoney(f.amount)}
           </button>
         )}

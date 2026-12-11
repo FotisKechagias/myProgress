@@ -68,7 +68,7 @@ export default function WorkoutView() {
       <section className={`card verdict-card verdict-${c.verdict}`}>
         <p>{c.message}</p>
         {recordNames.length > 0 && <p className="record-line">
-            <Art name="trophy" size={22} className="inline-art" />
+            <Art name="trophy" size={20} className="inline-art" plain />
             Νέο ρεκόρ: {recordNames.join(', ')}
           </p>}
       </section>
