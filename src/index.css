@@ -7076,3 +7076,12 @@ body.has-tabbar:has(.home-page)::after {
   font-size: calc(16px * var(--ts, 1));
   color: var(--text);
 }
+/* Οικονομικά: cash below zero, with a withdrawal or a correction (v1.1) */
+.cash-hint {
+  align-items: flex-start;
+  padding-right: 14px;
+}
+
+.cash-hint .action-row {
+  margin: 12px 0 0;
+}

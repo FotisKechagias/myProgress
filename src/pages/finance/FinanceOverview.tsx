@@ -41,6 +41,9 @@ export default function FinanceOverview() {
   const isCurrentMonth = toMonthKey(month) === toMonthKey(today)
   const budgetCount = Object.keys(budgets ?? {}).length
   const learnedCount = useLiveQuery(async () => Object.keys((await getMeta<object>(LEARNED_KEY)) ?? {}).length, [])
+  // Cash cannot be below zero: most likely a withdrawal that was not written.
+  const cash = balances?.byAccount.cash ?? 0
+  const cashShort = balances?.isSetUp && cash < 0 && visibleItems(accounts).some((a) => a.id === 'cash') ? cash : null
   // What the fixed ones still bring this month, and what that leaves.
   const pending = fixed ? pendingFixed(fixed, today) : []
   const coming = pending.slice(0, 3).map(
@@ -127,6 +130,26 @@ export default function FinanceOverview() {
             </div>
           </section>
         ))}
+
+      {balances?.isSetUp && cashShort !== null && (
+        <section className="card hint-card hint-card--warn cash-hint">
+          <span className="hint-icon">
+            <Icon name="banknote" size={20} />
+          </span>
+          <div className="hint-text">
+            <strong>Τα μετρητά βγαίνουν {formatMoney(cashShort)}</strong>
+            <p>Μήπως λείπει μια ανάληψη; Αλλιώς γράψε πόσα έχεις τώρα στο πορτοφόλι.</p>
+            <div className="action-row">
+              <Link to="/finance/new?kind=transfer&to=cash" className="btn btn-sm">
+                Ανάληψη
+              </Link>
+              <Link to="/finance/balances" className="btn btn-sm">
+                Διόρθωση
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       {balances?.isSetUp && pending.length > 0 && (
         <section className="card list-card">

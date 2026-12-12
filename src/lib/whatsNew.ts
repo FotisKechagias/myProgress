@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.1.0',
+    things: [
+      {
+        art: 'wallet',
+        title: 'Όταν τα μετρητά βγαίνουν αρνητικά',
+        text: 'Τα Οικονομικά το λένε, γιατί συνήθως λείπει μια ανάληψη: «Ανάληψη» τη γράφει από την τράπεζα στα μετρητά, «Διόρθωση» ανοίγει τα υπόλοιπα.',
+        to: '/finance',
+      },
+    ],
+  },
+  {
     version: '1.0.0',
     things: [
       {

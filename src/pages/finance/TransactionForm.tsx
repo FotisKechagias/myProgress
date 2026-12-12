@@ -143,17 +143,27 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
   const [category, setCategory] = useState<ExpenseCategory | null>(existing?.category ?? null)
   // Picked by hand here: kept for the note's first word, as on the + page (and with Siri).
   const [handPicked, setHandPicked] = useState(false)
-  const [picked, setAccount] = useState<AccountId>(existing?.account ?? lastUsedAccount())
+  // A withdrawal (?to=cash, from Οικονομικά) does not start from cash itself.
+  const toParam = params.get('to')
+  const [picked, setAccount] = useState<AccountId>(() => {
+    const last = existing?.account ?? lastUsedAccount()
+    return !existing && toParam === last ? '' : last
+  })
   const accounts = useAccounts()
   const account = pickAccount(accountChoices(accounts, existing?.account), picked)
   // A transfer goes to another account: cash first (the ATM), else the next one.
   const toChoices = accountChoices(accounts, existing?.toAccount)
   const [pickedTo, setToAccount] = useState<AccountId | null>(existing?.toAccount ?? null)
   const toAccount =
-    pickedTo ?? (toChoices.find((a) => a.id === 'cash' && a.id !== account) ?? toChoices.find((a) => a.id !== account))?.id ?? account
+    pickedTo ??
+    (toChoices.find((a) => a.id === (toParam ?? 'cash') && a.id !== account) ??
+      toChoices.find((a) => a.id === 'cash' && a.id !== account) ??
+      toChoices.find((a) => a.id !== account)
+    )?.id ??
+    account
   const [date, setDate] = useState(existing?.date ?? (dateParam && fromKey(dateParam) ? dateParam : toKey(new Date())))
   const [time, setTime] = useState(existing?.time ?? nowTime())
-  const [note, setNote] = useState(existing?.note ?? '')
+  const [note, setNote] = useState(existing?.note ?? (kindParam === 'transfer' && toParam === 'cash' ? 'Ανάληψη' : ''))
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const learned = useLiveQuery(async () => (await getMeta<LearnedWords>(LEARNED_KEY)) ?? {}, []) ?? {}
