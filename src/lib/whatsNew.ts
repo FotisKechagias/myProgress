@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.60.0',
+    things: [
+      {
+        art: 'laptop',
+        title: 'Σε τι πήγε ο χρόνος μελέτης',
+        text: 'Προγραμματισμός → Μελέτη: ώρες ανά θέμα τις τελευταίες 30 μέρες. Στο «Τέλος», τα πρόσφατα θέματα με ένα πάτημα.',
+        to: '/programming/study',
+      },
+    ],
+  },
+  {
     version: '0.59.0',
     things: [
       {

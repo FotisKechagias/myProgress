@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
 import { studyDayProvider } from './calendar'
-import { studyBetween, totalSeconds, type StudySession } from './study'
+import { recentTopics, studyBetween, topicOf, topicTimes, totalSeconds, type StudySession } from './study'
 
 const study = (id: string, date: string, duration: number, note = ''): StudySession => ({
   id,
@@ -39,5 +39,35 @@ describe('study sessions', () => {
       ['Μελέτη: Python: decorators', '1ώ 30′'],
       ['Μελέτη', '15′'],
     ])
+  })
+})
+describe('topics', () => {
+  const s = (note: string, minutes: number, startedAt: number): StudySession => ({
+    id: String(startedAt),
+    date: '2026-12-01',
+    startedAt,
+    duration: minutes * 60,
+    note,
+    createdAt: startedAt,
+  })
+
+  it('the topic is what comes before ":" or a dash, on the first line', () => {
+    expect(topicOf('Python: decorators και context managers')).toBe('Python')
+    expect(topicOf('React hooks')).toBe('React hooks')
+    expect(topicOf('TypeScript — generics')).toBe('TypeScript')
+    expect(topicOf('CSS grid - layouts\nκαι flexbox')).toBe('CSS grid')
+    expect(topicOf('e-commerce site')).toBe('e-commerce site')
+    expect(topicOf('  ')).toBeNull()
+  })
+
+  it('adds up the time per topic, most first, whatever the letters', () => {
+    const list = [s('Python: decorators', 60, 1), s('React hooks', 30, 2), s('python: asyncio', 45, 3), s('', 20, 4)]
+    expect(topicTimes(list)).toEqual([
+      { topic: 'python', seconds: 105 * 60, times: 2 },
+      { topic: 'React hooks', seconds: 30 * 60, times: 1 },
+      { topic: null, seconds: 20 * 60, times: 1 },
+    ])
+    expect(recentTopics(list)).toEqual(['python', 'React hooks'])
+    expect(recentTopics(list, 1)).toEqual(['python'])
   })
 })

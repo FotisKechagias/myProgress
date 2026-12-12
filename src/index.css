@@ -1706,6 +1706,19 @@ a.list-row:active {
   font-variant-numeric: tabular-nums;
 }
 
+.topics-card .cat-list {
+  gap: 14px;
+}
+
+.topics-more {
+  margin-top: 12px;
+  font-size: calc(14px * var(--ts, 1));
+}
+
+.topic-chips {
+  margin-bottom: 4px;
+}
+
 .cat-bar {
   height: 6px;
   border-radius: 3px;

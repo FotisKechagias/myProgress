@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Fragment, useState, type FormEvent } from 'react'
+import { Fragment, useRef, useState, type FormEvent } from 'react'
 import BarChart, { type BarDatum } from '../../components/BarChart'
 import GoalCard from '../../components/GoalCard'
 import { Icon } from '../../components/Icon'
@@ -14,7 +14,7 @@ import { daysLeftInWeek, getGoals, setGoal } from '../../lib/goals'
 import { deleteWithUndo } from '../../lib/undo'
 import { useStopwatch } from '../../lib/useStopwatch'
 import { accentStyle } from '../../modules'
-import { studyBetween, totalSeconds, type StudySession } from '../../programming/study'
+import { recentTopics, studyBetween, topicTimes, totalSeconds, type StudySession } from '../../programming/study'
 import { STUDY_TIMER } from './ProgrammingHome'
 
 export default function StudyPage() {
@@ -47,6 +47,9 @@ export default function StudyPage() {
   }
 
   const days = [...new Set(data.recent.map((s) => s.date))]
+  const monthAgo = toKey(addDays(fromKey(todayKey)!, -29))
+  const topics = topicTimes(data.recent.filter((s) => s.date >= monthAgo))
+  const most = topics[0]?.seconds ?? 1
 
   return (
     <main className="page" style={accentStyle('programming')}>
@@ -100,6 +103,7 @@ export default function StudyPage() {
         <FinishForm
           startedAt={timer.state.startedAt}
           seconds={elapsedSeconds(timer.state)}
+          topics={recentTopics(data.recent)}
           onDone={() => setFinishing(false)}
         />
       )}
@@ -130,6 +134,38 @@ export default function StudyPage() {
       <div className="section-gap">
         <BarChart title="Ώρες μελέτης ανά εβδομάδα" bars={weeklyBars(data.recent, todayKey)} />
       </div>
+
+      {topics.length > 0 && (
+        <section className="card section-gap topics-card">
+          <h2 className="card-title">Θέματα · 30 μέρες</h2>
+          <ul className="cat-list">
+            {topics.slice(0, 6).map((t) => (
+              <li key={t.topic ?? ''}>
+                <div className="cat-row">
+                  <span className="cat-body">
+                    <span className="cat-line">
+                      <span className={t.topic ? undefined : 'muted'}>{t.topic ?? 'Χωρίς θέμα'}</span>
+                      <span className="cat-amount">{formatHM(t.seconds)}</span>
+                    </span>
+                    <span className="cat-bar">
+                      <span style={{ width: `${(t.seconds / most) * 100}%` }} />
+                    </span>
+                    <span className="cat-meta">
+                      <span>{t.times === 1 ? '1 φορά' : `${t.times} φορές`}</span>
+                    </span>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {topics.length > 6 && (
+            <p className="muted topics-more">
+              και {topics.length - 6 === 1 ? '1 ακόμα θέμα' : `${topics.length - 6} ακόμα θέματα`},{' '}
+              {formatHM(topics.slice(6).reduce((sum, t) => sum + t.seconds, 0))}
+            </p>
+          )}
+        </section>
+      )}
 
       {days.length > 0 && <h2 className="section-title">Ιστορικό</h2>}
       {weeksOf(data.recent).map(({ monday, list }) => (
@@ -199,8 +235,17 @@ function SessionRow({ session: s, editing }: { session: StudySession; editing: b
   )
 }
 
-function FinishForm({ startedAt, seconds, onDone }: { startedAt: number; seconds: number; onDone: () => void }) {
+interface FinishFormProps {
+  startedAt: number
+  seconds: number
+  /** Recent topics, tapped to start the note with one. */
+  topics: string[]
+  onDone: () => void
+}
+
+function FinishForm({ startedAt, seconds, topics, onDone }: FinishFormProps) {
   const [note, setNote] = useState('')
+  const field = useRef<HTMLTextAreaElement>(null)
   const [duration, setDuration] = useState(formatClock(seconds))
   const [error, setError] = useState<string | null>(null)
 
@@ -228,9 +273,31 @@ function FinishForm({ startedAt, seconds, onDone }: { startedAt: number; seconds
 
   return (
     <form className="card form section-gap" onSubmit={save} noValidate>
-      <label className="field">
-        <span className="field-label">Τι έκανες;</span>
+      <div className="field">
+        <label className="field-label" htmlFor="study-note">
+          Τι έκανες;
+        </label>
+        {topics.length > 0 && (
+          <span className="quick-examples topic-chips">
+            {topics.map((t) => (
+              <button
+                key={t}
+                type="button"
+                className="quick-example"
+                onClick={(e) => {
+                  e.preventDefault()
+                  setNote(`${t}: `)
+                  field.current?.focus()
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </span>
+        )}
         <textarea
+          ref={field}
+          id="study-note"
           className="input"
           rows={3}
           value={note}
@@ -238,7 +305,7 @@ function FinishForm({ startedAt, seconds, onDone }: { startedAt: number; seconds
           placeholder="π.χ. Python: decorators και context managers"
           autoFocus
         />
-      </label>
+      </div>
       <label className="field">
         <span className="field-label">Διάρκεια</span>
         <input className="input" value={duration} onChange={(e) => setDuration(e.target.value)} />
