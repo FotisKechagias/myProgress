@@ -1,7 +1,8 @@
 // What is said to Siri, in words the app can store: "καφές 3,50", "1 ώρα και 30 λεπτά".
 // Shared by the app (Settings → Siri, to try a phrase) and the worker (push-server/src/quick.ts),
 // so nothing here may import the app's modules: the category names and the default accounts repeat
-// finance/model.ts (a test keeps them the same).
+// finance/model.ts (a test keeps them the same). jw/books.ts is the exception: plain data, no database.
+import { BOOKS, chapterIndex, dayChapters, daysBetween, formatChapters, type ReadingPlan } from '../jw/books'
 
 export type SpokenCategory = 'fixed' | 'entertainment' | 'coffee' | 'food' | 'supermarket' | 'other'
 
@@ -586,6 +587,116 @@ export function workoutText(w: SpokenWorkout): string {
   return [list, w.seconds > 0 && `σε ${workoutTime(w.seconds)}`].filter(Boolean).join(' ')
 }
 
+// ---------- Bible reading: "διάβασα τη Γραφή" (the day's reading of the plan), "διάβασα Γένεση 1-3" ----------
+
+export interface SpokenReading {
+  /** Numbers of the chapters in the whole Bible (jw/books.ts). */
+  chapters: number[]
+  /** The day's reading of the plan: its chapters come from the plan (resolveReading). */
+  plan: boolean
+}
+
+const READ_WORDS = /^(διαβασ|αναγνωσ|κεφαλαι|κεφ$)/
+const BIBLE_WORDS = /^(γραφ(η|ησ)$|βιβλ(οσ|ο|ου)$)/
+const ORDINALS: Record<string, string> = {
+  πρωτη: '1', πρωτο: '1', πρωτοσ: '1', α: '1', δευτερη: '2', δευτερο: '2', δευτεροσ: '2', β: '2', τριτη: '3', τριτο: '3', γ: '3',
+}
+
+/** Enough of each word of a book's name for its other endings: "Γένεση" → "γενεσ" (Γενέσεως, Γένεσης). */
+const nameStems = (name: string) =>
+  normalize(name)
+    .split(/\s+/)
+    .map((w) => (w.length >= 7 ? w.slice(0, -2) : w.length >= 5 ? w.slice(0, -1) : w))
+const BOOK_STEMS = BOOKS.map((b) => nameStems(b.name))
+
+/** The book named at `i` ("Γένεση", "1 Ιωάννη", "Πρώτη Κορινθίους"), longest name first. */
+function bookAt(list: Token[], i: number): { book: number; words: number } | null {
+  let best: { book: number; words: number } | null = null
+  BOOK_STEMS.forEach((own, book) => {
+    const fits = own.every((s, k) => {
+      const t = list[i + k]?.norm
+      return !!t && (k === 0 && /^\d$/.test(s) ? (ORDINALS[t] ?? t) === s : t.startsWith(s))
+    })
+    if (fits && (!best || own.length > best.words)) best = { book, words: own.length }
+  })
+  return best
+}
+
+const isChapterNumber = (t: Token | undefined) => !!t && /^\d{1,3}$/.test(t.norm)
+
+/** The chapters said after a book: "1", "1-3", "1 έως 3", "1 και 2", "κεφάλαιο 5". */
+function chaptersAfter(list: Token[], book: number, from: number): { chapters: number[]; end: number } {
+  const said: number[] = []
+  let k = from
+  if (/^κεφ/.test(list[k]?.norm ?? '')) k++
+  while (k < list.length) {
+    const t = list[k].norm
+    const dash = /^(\d{1,3})[-–](\d{1,3})$/.exec(t)
+    if (dash) {
+      for (let n = Number(dash[1]); n <= Number(dash[2]); n++) said.push(n)
+      k++
+    } else if (isChapterNumber(list[k]) && ['εωσ', 'μεχρι', 'ωσ'].includes(list[k + 1]?.norm ?? '') && isChapterNumber(list[k + 2])) {
+      for (let n = Number(t); n <= Number(list[k + 2].norm); n++) said.push(n)
+      k += 3
+    } else if (isChapterNumber(list[k])) {
+      said.push(Number(t))
+      k++
+    } else if (t === 'και' && isChapterNumber(list[k + 1]) && !bookAt(list, k + 1)) {
+      k++
+    } else break
+  }
+  const chapters = said.filter((n) => n >= 1 && n <= BOOKS[book].chapters).map((n) => chapterIndex(book, n))
+  return { chapters, end: k }
+}
+
+/** Read is said with a book ("διάβασα Γένεση 1") or with "Γραφή"/"Βίβλο" (the day's reading). */
+function isReading(list: Token[]): boolean {
+  if (hasMoney(list)) return false
+  if (list.some((t) => BIBLE_WORDS.test(t.norm))) return true
+  return list.some((t) => READ_WORDS.test(t.norm)) && list.some((_, i) => !!bookAt(list, i))
+}
+
+/** A part that goes on a reading: "… και Έξοδο 2". */
+const startsWithBook = (list: Token[]) => {
+  const at = bookAt(list, 0)
+  return !!at && isChapterNumber(list[at.words]) && !hasMoney(list)
+}
+
+/** `more`: a part after a reading ("… και Έξοδο 2"), which needs no "διάβασα". */
+export function parseReading(text: string, more = false): SpokenReading | null {
+  const list = tokens(text)
+  if (!isReading(list) && !(more && startsWithBook(list))) return null
+  const chapters: number[] = []
+  let named = false
+  for (let i = 0; i < list.length; i++) {
+    const at = bookAt(list, i)
+    if (!at) continue
+    named = true
+    const found = chaptersAfter(list, at.book, i + at.words)
+    chapters.push(...found.chapters)
+    i = found.end - 1
+  }
+  return { chapters: [...new Set(chapters)].sort((a, b) => a - b), plan: !named }
+}
+
+/** The day's reading, from the plan: the chapters of the sentence's day. No plan, no chapters. */
+export function resolveReading(sentence: Sentence, plan: ReadingPlan | null | undefined, today: string): Sentence {
+  const day = eventDate(null, today, sentence.daysAgo)!
+  return {
+    ...sentence,
+    items: sentence.items.map((item) =>
+      item.kind === 'bible' && item.reading.plan && plan
+        ? { ...item, reading: { plan: true, chapters: dayChapters(plan, daysBetween(plan.start, day)) } }
+        : item,
+    ),
+  }
+}
+
+const joinReadings = (a: SpokenReading, b: SpokenReading): SpokenReading => ({
+  chapters: [...new Set([...a.chapters, ...b.chapters])].sort((x, y) => x - y),
+  plan: a.plan && b.plan,
+})
+
 // ---------- a whole sentence: "χθες καφές 3,50 και 1 ώρα έργο" ----------
 
 export type SentenceItem =
@@ -597,6 +708,7 @@ export type SentenceItem =
   | { kind: 'study'; said: string; minutes: number; note: string }
   | { kind: 'event'; said: string; event: SpokenEvent }
   | { kind: 'workout'; said: string; workout: SpokenWorkout }
+  | { kind: 'bible'; said: string; reading: SpokenReading }
   | { kind: 'unknown'; said: string }
 
 export interface Sentence {
@@ -606,7 +718,7 @@ export interface Sentence {
 }
 
 const DAY_WORDS: Record<string, number> = { σημερα: 0, χθεσ: 1, χτεσ: 1, εχθεσ: 1, προχθεσ: 2, προχτεσ: 2 }
-type PieceKind = 'water' | 'service' | 'study' | 'event' | 'income' | 'transfer' | 'workout' | 'other' | 'numbers'
+type PieceKind = 'water' | 'service' | 'study' | 'event' | 'income' | 'transfer' | 'workout' | 'bible' | 'other' | 'numbers'
 
 const isNumber = (t: Token) => /^\d+([.,:]\d+)?$/.test(t.norm)
 const hasMoney = (list: Token[]) => list.some((t) => isCurrency(t) || DECIMAL.test(t.norm))
@@ -623,6 +735,7 @@ function kindOf(piece: string, exercises: SpokenExercise[]): PieceKind {
   if (!hasMoney(list) && hasExercise(list, exercises)) return 'workout'
   if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'service'
   if (list.some((t) => t.norm.startsWith('μελετ'))) return 'study'
+  if (isReading(list)) return 'bible'
   if (list.some(isTransferWord)) return 'transfer'
   if (list.some(isIncomeWord)) return 'income'
   if (looksLikeEvent(list)) return 'event'
@@ -641,6 +754,10 @@ function pieces(text: string, exercises: SpokenExercise[]): { text: string; kind
     .map((p) => p.trim())
     .filter(Boolean)
   const kinds = raw.map((p) => kindOf(p, exercises))
+  // "διάβασα Γένεση 1 και Έξοδο 2": a book after a reading is read too.
+  kinds.forEach((kind, i) => {
+    if (kind === 'other' && kinds[i - 1] === 'bible' && startsWithBook(tokens(raw[i]))) kinds[i] = 'bible'
+  })
   const out: { text: string; kind: PieceKind }[] = []
   raw.forEach((piece, i) => {
     if (kinds[i] !== 'numbers') return void out.push({ text: piece, kind: kinds[i] })
@@ -684,6 +801,10 @@ export function parseSentence(
       const workout = parseWorkout(said, exercises)
       if (workout) return { kind, said, workout }
     }
+    if (kind === 'bible') {
+      const reading = parseReading(said, true)
+      if (reading) return { kind, said, reading }
+    }
     if (kind === 'water') {
       const n = tokens(said).find((t) => /^\d+$/.test(t.norm))
       const glasses = n ? Number(n.norm) : 1
@@ -709,13 +830,18 @@ export function parseSentence(
     const expense = parseExpense(said, accounts)
     return expense ? { kind: 'expense', said, expense } : { kind: 'unknown', said }
   })
-  // One workout, however many parts it was said in: where the first part was.
+  // One workout and one reading, however many parts they were said in: where the first part was.
   const joined: SentenceItem[] = []
   let workout: Extract<SentenceItem, { kind: 'workout' }> | null = null
+  let reading: Extract<SentenceItem, { kind: 'bible' }> | null = null
   for (const item of items) {
-    if (item.kind !== 'workout') joined.push(item)
-    else if (!workout) joined.push((workout = { ...item }))
-    else Object.assign(workout, { said: `${workout.said}, ${item.said}`, workout: joinWorkouts(workout.workout, item.workout) })
+    if (item.kind === 'workout' && workout) {
+      Object.assign(workout, { said: `${workout.said}, ${item.said}`, workout: joinWorkouts(workout.workout, item.workout) })
+    } else if (item.kind === 'bible' && reading) {
+      Object.assign(reading, { said: `${reading.said}, ${item.said}`, reading: joinReadings(reading.reading, item.reading) })
+    } else if (item.kind === 'workout') joined.push((workout = { ...item }))
+    else if (item.kind === 'bible') joined.push((reading = { ...item }))
+    else joined.push(item)
   }
   return { daysAgo, items: joined }
 }
@@ -750,6 +876,8 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
           return [item.event.title, eventWhen(item.event)].filter(Boolean).join(' ')
         case 'workout':
           return workoutReady(item.workout) ? `προπόνηση ${workoutText(item.workout)}` : ''
+        case 'bible':
+          return item.reading.chapters.length ? `ανάγνωση ${formatChapters(item.reading.chapters)}` : ''
         default:
           return ''
       }

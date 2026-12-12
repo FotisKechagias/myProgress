@@ -18,12 +18,14 @@ export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, Modul
   study: 'programming',
   event: 'calendar',
   workout: 'workout',
+  bible: 'jw',
 }
 
 export const isWritable = (item: SentenceItem, hidden: ModuleId[]) =>
   item.kind !== 'unknown' &&
   !hidden.includes(ITEM_MODULE[item.kind]) &&
-  (item.kind !== 'workout' || workoutReady(item.workout))
+  (item.kind !== 'workout' || workoutReady(item.workout)) &&
+  (item.kind !== 'bible' || item.reading.chapters.length > 0)
 
 /** How many rows the entries make (two glasses are two). */
 export const entryCount = (items: SentenceItem[]) =>
@@ -50,10 +52,11 @@ export async function writeSentence(
     studySessions: [] as string[],
     events: [] as string[],
     workouts: [] as string[],
+    bibleReads: [] as number[],
   }
   const serviceBefore = new Map<string, number | undefined>()
 
-  const tables = [db.transactions, db.waterLogs, db.studySessions, db.service, db.events, db.workouts]
+  const tables = [db.transactions, db.waterLogs, db.studySessions, db.service, db.events, db.workouts, db.bibleReads]
   await db.transaction('rw', tables, async () => {
     for (const item of sentence.items) {
       if (!isWritable(item, hidden)) continue
@@ -152,6 +155,13 @@ export async function writeSentence(
           createdAt: now.getTime(),
         })
         created.workouts.push(id)
+      } else if (item.kind === 'bible') {
+        // Chapters read before keep their day.
+        const chapters = item.reading.chapters
+        const before = await db.bibleReads.bulkGet(chapters)
+        const fresh = chapters.filter((_, i) => !before[i])
+        await db.bibleReads.bulkPut(fresh.map((chapter) => ({ chapter, date })))
+        created.bibleReads.push(...fresh)
       }
     }
   })
@@ -161,6 +171,7 @@ export async function writeSentence(
       await db.transactions.bulkDelete(created.transactions)
       await db.events.bulkDelete(created.events)
       await db.workouts.bulkDelete(created.workouts)
+      await db.bibleReads.bulkDelete(created.bibleReads)
       await db.waterLogs.bulkDelete(created.waterLogs)
       await db.studySessions.bulkDelete(created.studySessions)
       for (const [key, minutes] of serviceBefore) {

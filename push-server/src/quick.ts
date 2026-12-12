@@ -22,11 +22,13 @@ import {
   parseDuration,
   parseExpense,
   parseSentence,
+  resolveReading,
   sentenceText,
   workoutReady,
   type SpokenAccount,
   type SpokenExercise,
 } from '../../src/siri/phrases'
+import type { ReadingPlan } from '../../src/jw/books'
 import { CRYPTO_META_KEY, sealForPhones, type CryptoConfig } from '../../src/sync/seal'
 import { newSessionToken } from './auth'
 import { pushItems } from './sync'
@@ -192,6 +194,12 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const meta = (await readRow<{ value?: SpokenExercise[] }>(db, sub, 'meta', 'workoutExercises')).value
     return (Array.isArray(meta?.value) && meta.value.length ? meta.value : DEFAULT_SPOKEN_EXERCISES).filter((e) => !e.hidden)
   }
+  // The Bible reading plan (sealed: unknown, so the chapters have to be said).
+  const loadPlan = async (): Promise<ReadingPlan | null> => {
+    if (sealed) return null
+    const plan = (await readRow<{ value?: ReadingPlan }>(db, sub, 'meta', 'biblePlan')).value?.value
+    return plan && typeof plan.start === 'string' && typeof plan.days === 'number' && plan.days > 0 ? plan : null
+  }
   const usualOf = (accounts: SpokenAccount[]) =>
     sealed || accounts.some((a) => a.id === record.account) ? record.account : (accounts[0]?.id ?? 'revolut')
   const labelOf = (accounts: SpokenAccount[], id: string) => accounts.find((a) => a.id === id)?.label ?? (sealed ? '' : id)
@@ -211,12 +219,26 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
   if (action === 'sentence') {
     const accounts = await loadAccounts()
     const usual = usualOf(accounts)
-    const sentence = parseSentence(await spokenText(request), accounts, await loadExercises())
-    const known = sentence.items.filter((i) => i.kind !== 'unknown' && (i.kind !== 'workout' || workoutReady(i.workout)))
-    const halfWorkout = sentence.items.some((i) => i.kind === 'workout' && !workoutReady(i.workout))
-    const workoutHelp = halfWorkout ? ' Για την προπόνηση πες επαναλήψεις και χρόνο, π.χ. «40 κάμψεις σε 10 λεπτά».' : ''
+    const parsed = parseSentence(await spokenText(request), accounts, await loadExercises())
+    const plan = parsed.items.some((i) => i.kind === 'bible' && i.reading.plan) ? await loadPlan() : null
+    const sentence = resolveReading(parsed, plan, date)
+    const ready = (i: (typeof sentence.items)[number]) =>
+      i.kind !== 'unknown' &&
+      (i.kind !== 'workout' || workoutReady(i.workout)) &&
+      (i.kind !== 'bible' || i.reading.chapters.length > 0)
+    const known = sentence.items.filter(ready)
+    const half = sentence.items.filter((i) => i.kind !== 'unknown' && !ready(i))
+    const help = half
+      .map((i) =>
+        i.kind === 'workout'
+          ? ' Για την προπόνηση πες επαναλήψεις και χρόνο, π.χ. «40 κάμψεις σε 10 λεπτά».'
+          : i.kind === 'bible' && i.reading.plan && plan
+            ? ' Αυτή τη μέρα δεν έχει ανάγνωση στο πρόγραμμά σου.'
+            : ' Για την ανάγνωση πες τα κεφάλαια, π.χ. «διάβασα Γένεση 1-3».',
+      )
+      .join('')
     if (known.length === 0) {
-      if (halfWorkout) return { status: 200, text: workoutHelp.trim() }
+      if (help) return { status: 200, text: help.trim() }
       return { status: 200, text: 'Δεν κατάλαβα. Πες για παράδειγμα «καφές 3,50 και 1 ώρα έργο».' }
     }
     const day = shiftDate(date, -sentence.daysAgo)
@@ -266,13 +288,19 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
         const sets = Object.fromEntries(w.exercises.filter((e) => e.sets).map((e) => [e.id, e.sets]))
         const row = { id, date: day, startedAt: at - w.seconds * 1000, duration: w.seconds, reps, createdAt }
         await save('workouts', id, Object.keys(sets).length ? { ...row, sets } : row)
+      } else if (item.kind === 'bible') {
+        // Chapters read before keep their day.
+        for (const chapter of item.reading.chapters) {
+          if ((await readRow(db, sub, 'bibleReads', chapter)).value) continue
+          await save('bibleReads', chapter, { chapter, date: day })
+        }
       }
     }
     const name = (id: string | undefined) => labelOf(accounts, id ?? usual)
     const when = sentence.daysAgo === 1 ? ' για χθες' : sentence.daysAgo === 2 ? ' για προχθές' : ''
     const unknown = sentence.items.filter((i) => i.kind === 'unknown').map((i) => `«${i.said}»`)
     const missed = unknown.length ? ` Δεν κατάλαβα: ${unknown.join(', ')}.` : ''
-    return said(`Έγραψα${when}: ${sentenceText(known, name)}.${missed}${workoutHelp}`)
+    return said(`Έγραψα${when}: ${sentenceText(known, name)}.${missed}${help}`)
   }
 
   if (action === 'expense') {

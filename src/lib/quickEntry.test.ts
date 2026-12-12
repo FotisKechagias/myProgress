@@ -15,6 +15,7 @@ beforeEach(async () => {
     db.service.clear(),
     db.events.clear(),
     db.workouts.clear(),
+    db.bibleReads.clear(),
   ])
 })
 
@@ -121,6 +122,21 @@ describe('a sentence, written', () => {
     expect(await db.workouts.count()).toBe(0)
     expect(isWritable(sentence('γυμναστική 30 λεπτά').items[0], [])).toBe(false)
     expect(isWritable(sentence('40 κάμψεις σε 10 λεπτά').items[0], ['workout'])).toBe(false)
+  })
+
+  it('Bible reading: the chapters, on the day; ones read before keep their day; undo leaves those', async () => {
+    await db.bibleReads.put({ chapter: 0, date: '2026-11-01' })
+    const undo = await writeSentence(sentence('χθες διάβασα Γένεση 1-3'), 'revolut', [], NOW)
+    expect((await db.bibleReads.toArray()).sort((a, b) => a.chapter - b.chapter)).toEqual([
+      { chapter: 0, date: '2026-11-01' },
+      { chapter: 1, date: '2026-12-10' },
+      { chapter: 2, date: '2026-12-10' },
+    ])
+    await undo()
+    expect(await db.bibleReads.toArray()).toEqual([{ chapter: 0, date: '2026-11-01' }])
+    // The day's reading without a plan has no chapters: nothing to write.
+    expect(isWritable(sentence('διάβασα τη Γραφή').items[0], [])).toBe(false)
+    expect(isWritable(sentence('διάβασα Γένεση 1').items[0], ['jw'])).toBe(false)
   })
 
   it('an event over several days keeps its last day, into the new year', async () => {

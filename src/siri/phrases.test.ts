@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { formatChapters } from '../jw/books'
 import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
 import { DEFAULT_ACCOUNTS, EXPENSE_CATEGORIES } from '../finance/model'
 import {
@@ -10,6 +11,8 @@ import {
   eventEnd,
   parseWorkout,
   workoutText,
+  parseReading,
+  resolveReading,
   expenseNote,
   parseEvent,
   formatEuros,
@@ -351,6 +354,51 @@ describe('a workout', () => {
     expect(parseSentence('αύριο 18:00 γυμναστική', accounts).items.map((i) => i.kind)).toEqual(['event'])
     // Without its time it says nothing back.
     expect(sentenceText(parseSentence('40 κάμψεις', accounts).items, () => '')).toBe('')
+  })
+})
+
+describe('Bible reading', () => {
+  const said = (text: string) => {
+    const r = parseReading(text)
+    return r && (r.plan ? 'plan' : formatChapters(r.chapters))
+  }
+
+  it('the day of the plan, or the chapters said', () => {
+    expect(said('διάβασα τη Γραφή')).toBe('plan')
+    expect(said('Γραφή')).toBe('plan')
+    expect(said('ανάγνωση Βίβλου')).toBe('plan')
+    expect(said('διάβασα Γένεση 1-3')).toBe('Γένεση 1–3')
+    expect(said('διάβασα Γενέσεως 4 έως 6')).toBe('Γένεση 4–6')
+    expect(said('ανάγνωση Ψαλμός 23')).toBe('Ψαλμοί 23')
+    expect(said('διάβασα Ματθαίο κεφάλαιο 5')).toBe('Ματθαίος 5')
+    expect(said('διάβασα πρώτη Ιωάννη 2 και Ιωάννη 3')).toBe('Ιωάννης 3, 1 Ιωάννη 2')
+    expect(said('διάβασα Ιησού του Ναυή 1 και 2')).toBe('Ιησούς του Ναυή 1–2')
+    expect(said('διάβασα Ιούδα 1')).toBe('Ιούδα 1')
+    // A chapter the book does not have is left out.
+    expect(said('διάβασα Ρουθ 9')).toBe('')
+  })
+
+  it('not a reading: a book bought, a night out, a study', () => {
+    expect(parseReading('βιβλίο 12')).toBeNull()
+    expect(parseReading('έξοδος 30')).toBeNull()
+    expect(parseSentence('έξοδος 30', accounts).items.map((i) => i.kind)).toEqual(['expense'])
+    expect(parseSentence('μελέτη Γραφής 30 λεπτά', accounts).items.map((i) => i.kind)).toEqual(['study'])
+    expect(parseSentence('διάβασα Γένεση 1 και Έξοδο 2', accounts).items.map((i) => i.kind)).toEqual(['bible'])
+  })
+
+  it('in a sentence: one reading; the plan gives the day its chapters', () => {
+    const plan = { start: '2026-12-01', days: 365, fromBook: 0 }
+    const s = parseSentence('χθες διάβασα τη Γραφή και καφές 2', accounts)
+    expect(s.items.map((i) => i.kind)).toEqual(['bible', 'expense'])
+    const resolved = resolveReading(s, plan, '2026-12-12')
+    const r = resolved.items[0].kind === 'bible' ? resolved.items[0].reading : null
+    // 1189 chapters in 365 days; 11 December is day 10.
+    expect(r && formatChapters(r.chapters)).toBe('Γένεση 33–35')
+    expect(sentenceText(resolved.items.slice(0, 1), () => '')).toBe('ανάγνωση Γένεση 33–35')
+    // Without a plan, nothing to write.
+    const none = resolveReading(s, null, '2026-12-12').items[0]
+    expect(none.kind === 'bible' && none.reading.chapters).toEqual([])
+    expect(sentenceText([none], () => '')).toBe('')
   })
 })
 

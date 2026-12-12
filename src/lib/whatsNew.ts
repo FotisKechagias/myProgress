@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.77.0',
+    things: [
+      {
+        art: 'book',
+        title: 'Ανάγνωση Γραφής με μια φράση',
+        text: 'Στο +: «διάβασα τη Γραφή» σημειώνει τα κεφάλαια της ημέρας από το πρόγραμμά σου, «διάβασα Γένεση 1-3» αυτά που λες. Και στη Siri.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.76.0',
     things: [
       {

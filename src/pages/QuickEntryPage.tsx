@@ -15,7 +15,16 @@ import { readValue, writeValue } from '../lib/storage'
 import { showToast } from '../lib/toast'
 import { useGoBack } from '../lib/useGoBack'
 import type { ModuleId } from '../modules'
-import { eventDate, eventEnd, formatMinutes, parseSentence, workoutText, type SentenceItem } from '../siri/phrases'
+import { formatChapters, getPlan } from '../jw/bible'
+import {
+  eventDate,
+  eventEnd,
+  formatMinutes,
+  parseSentence,
+  resolveReading,
+  workoutText,
+  type SentenceItem,
+} from '../siri/phrases'
 import { exercisesStore } from '../workout/exercises'
 
 const LAST_ACCOUNT_KEY = 'lastAccount'
@@ -26,6 +35,7 @@ const EXAMPLES: { text: string; module: ModuleId }[] = [
   { text: 'καφές 3,50', module: 'finance' },
   { text: '2 ποτήρια νερό', module: 'diet' },
   { text: '1 ώρα έργο', module: 'jw' },
+  { text: 'διάβασα τη Γραφή', module: 'jw' },
   { text: 'μελέτη React 45 λεπτά', module: 'programming' },
   { text: 'αύριο 10:00 οδοντίατρος', module: 'calendar' },
   { text: '40 κάμψεις σε 10 λεπτά', module: 'workout' },
@@ -33,7 +43,7 @@ const EXAMPLES: { text: string; module: ModuleId }[] = [
 const KIND_WORDS: Record<ModuleId, string> = {
   finance: 'έξοδα και έσοδα',
   diet: 'νερό',
-  jw: 'έργο',
+  jw: 'έργο, ανάγνωση Γραφής',
   programming: 'μελέτη',
   calendar: 'συμβάντα',
   workout: 'προπονήσεις',
@@ -51,18 +61,21 @@ interface Row {
 export default function QuickEntryPage() {
   const hiddenList = useLiveQuery(getHiddenModules, [])
   const exerciseList = useLiveQuery(exercisesStore.get, [])
+  const planRow = useLiveQuery(async () => ({ plan: (await getPlan()) ?? null }), [])
   const accounts = useAccounts()
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<AccountId>(() => readValue(LAST_ACCOUNT_KEY) ?? 'revolut')
   const [frequent] = useState(() => frequentItems(8))
   const goBack = useGoBack('/')
-  if (!hiddenList || !exerciseList) return null
+  if (!hiddenList || !exerciseList || !planRow) return null
+  const { plan } = planRow
+  const today = toKey(new Date())
   const hidden = hiddenList
   const exercises = exerciseList.filter((e) => !e.hidden)
 
   const choices = accountChoices(accounts)
   const account = pickAccount(choices, picked)
-  const sentence = parseSentence(text, choices, exercises)
+  const sentence = resolveReading(parseSentence(text, choices, exercises), plan, today)
   const writable = sentence.items.filter((i) => isWritable(i, hidden))
   const count = entryCount(writable)
   const needsAccount = writable.some(
@@ -73,9 +86,9 @@ export default function QuickEntryPage() {
   )
   const day = addDays(new Date(), -sentence.daysAgo)
   const examples = EXAMPLES.filter((e) => !hidden.includes(e.module))
-  const kinds = examples.map((e) => KIND_WORDS[e.module])
+  const kinds = [...new Set(examples.map((e) => KIND_WORDS[e.module]))]
   // The user's own, once there are some (still understood, and not of a hidden section); else the examples.
-  const own = frequent.filter((said) => parseSentence(said, choices, exercises).items.every((i) => isWritable(i, hidden))).slice(0, 6)
+  const own = frequent.filter((said) => resolveReading(parseSentence(said, choices, exercises), plan, today).items.every((i) => isWritable(i, hidden))).slice(0, 6)
   const chips = own.length ? own : examples.map((e) => e.text)
 
   function row(item: SentenceItem): Row {
@@ -148,6 +161,22 @@ export default function QuickEntryPage() {
             : ''
         if (missing) return { art: 'workout', title: `«${item.said}»`, meta: missing, left: true }
         return { art: 'workout', title: 'Προπόνηση', meta: workoutText(w) }
+      }
+      case 'bible': {
+        const r = item.reading
+        if (!r.chapters.length) {
+          const meta = !r.plan
+            ? 'Πες και το κεφάλαιο, π.χ. «Γένεση 1».'
+            : plan
+              ? 'Αυτή τη μέρα δεν έχει ανάγνωση στο πρόγραμμά σου.'
+              : 'Δεν έχεις πρόγραμμα ανάγνωσης. Πες τα κεφάλαια, π.χ. «διάβασα Γένεση 1-3».'
+          return { art: 'book', title: `«${item.said}»`, meta, left: true }
+        }
+        return {
+          art: 'book',
+          title: r.plan ? 'Η ανάγνωση της ημέρας' : 'Ανάγνωση Γραφής',
+          meta: formatChapters(r.chapters),
+        }
       }
     }
   }

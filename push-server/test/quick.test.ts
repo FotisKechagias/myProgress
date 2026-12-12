@@ -219,6 +219,16 @@ describe('what Siri hears', () => {
     expect(await rows('workouts')).toHaveLength(1)
   })
 
+  it('Bible reading: the chapters said, or the day of the plan', async () => {
+    const key = await newKey()
+    expect((await say(key, 'sentence', 'διάβασα τη Γραφή')).text).toBe(
+      'Για την ανάγνωση πες τα κεφάλαια, π.χ. «διάβασα Γένεση 1-3».',
+    )
+    expect((await say(key, 'sentence', 'διάβασα Ματθαίο 5 έως 7')).text).toBe('Έγραψα: ανάγνωση Ματθαίος 5–7.')
+    const read = (await rows('bibleReads')).map((r) => r.chapter).sort((a, b) => Number(a) - Number(b))
+    expect(read).toEqual([933, 934, 935])
+  })
+
   it('an event over several days keeps its last day', async () => {
     const key = await newKey()
     const reply = await say(key, 'sentence', 'διακοπές από 28 έως 3/1')
