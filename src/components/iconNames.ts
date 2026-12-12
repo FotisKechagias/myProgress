@@ -60,3 +60,4 @@ export type IconName =
   | 'lock'
   | 'flame'
   | 'dice'
+  | 'checklist'

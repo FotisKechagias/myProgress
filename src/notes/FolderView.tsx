@@ -5,13 +5,14 @@ import NameSheet from '../components/NameSheet'
 import { relativeDayLabel, toKey } from '../lib/date'
 import { areaInfo } from './areas'
 import { createFolder, foldersOf, notesOf } from './data'
-import { firstTextLine, noteTitle, type Note, type NoteArea } from './model'
+import { checklist, firstTextLine, noteTitle, type Note, type NoteArea } from './model'
 import { Art } from '../components/Art'
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export function NoteRow({ note }: { note: Note }) {
   const preview = note.title.trim() ? firstTextLine(note.text) : ''
+  const ticks = checklist(note.content)
   return (
     <Link to={`/notes/${note.id}`} className="list-row">
       <span className="note-icon">
@@ -21,7 +22,7 @@ export function NoteRow({ note }: { note: Note }) {
         <span className="list-title">{noteTitle(note)}</span>
         <span className="list-meta">
           {relativeDayLabel(toKey(new Date(note.updatedAt)))}
-          {preview && ` · ${preview}`}
+          {ticks ? ` · ${ticks.done === ticks.total ? 'Όλα έγιναν' : `${ticks.done} από ${ticks.total}`}` : preview && ` · ${preview}`}
         </span>
       </span>
       <Icon name="chevronRight" size={18} className="chevron" />

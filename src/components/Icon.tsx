@@ -66,6 +66,7 @@ const GLYPH: Record<IconName, GlyphName> = {
   lock: 'lock-simple-bold',
   flame: 'flame-fill',
   dice: 'dice-five-bold',
+  checklist: 'list-checks-bold',
 }
 
 /** One Phosphor glyph, in the text colour (or the colour given). Decorative: the text beside it says what it is. */

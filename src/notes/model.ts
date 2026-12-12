@@ -29,6 +29,23 @@ export const firstTextLine = (text: string) =>
     .map((l) => l.trim())
     .find(Boolean) ?? ''
 
+/** A note's lists to tick off: how many items are ticked, of how many (null without such a list). */
+export function checklist(content: unknown): { done: number; total: number } | null {
+  let done = 0
+  let total = 0
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== 'object') return
+    const n = node as { type?: string; attrs?: { checked?: boolean }; content?: unknown[] }
+    if (n.type === 'taskItem') {
+      total++
+      if (n.attrs?.checked) done++
+    }
+    n.content?.forEach(walk)
+  }
+  walk(content)
+  return total ? { done, total } : null
+}
+
 export const noteTitle = (n: Pick<Note, 'title' | 'text'>) => n.title.trim() || firstTextLine(n.text) || 'Χωρίς τίτλο'
 
 /** Lower case, without accents: "Σημείωση" and "σημειωση" match. */

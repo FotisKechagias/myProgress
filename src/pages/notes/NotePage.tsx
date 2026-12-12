@@ -1,4 +1,5 @@
 import Image from '@tiptap/extension-image'
+import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { EditorContent, useEditor, useEditorState, type Content, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
@@ -101,6 +102,12 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false } }),
       // Photos are shrunk and kept inside the note, so they work offline and travel in backups.
       Image.configure({ allowBase64: true }),
+      // Lists to tick off: shopping, packing, what to do.
+      TaskList,
+      TaskItem.configure({
+        nested: true,
+        a11y: { checkboxLabel: (node, checked) => `${checked ? 'Έγινε' : 'Να γίνει'}: ${node.textContent || 'κενό'}` },
+      }),
     ],
     content: (initial.content as Content) ?? '',
     onUpdate: ({ editor: e }) => change({ content: e.getJSON(), text: e.getText({ blockSeparator: '\n' }) }),
@@ -126,7 +133,9 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
         backLabel="Πίσω"
         right={
           <>
-            <span className="save-status">{status === 'saving' ? 'Αποθήκευση…' : status === 'saved' ? 'Αποθηκεύτηκε' : ''}</span>
+            <span className="save-status">
+              {status === 'saving' ? 'Αποθήκευση…' : status === 'saved' ? 'Αποθηκεύτηκε' : ''}
+            </span>
             <MoreMenu
               items={[
                 status === 'saved' && { label: 'Μετακίνηση', icon: 'folder', to: `/notes/${initial.id}/move` },
@@ -164,7 +173,11 @@ function ImageTool({ editor }: { editor: Editor }) {
     if (!file) return
     setBusy(true)
     try {
-      editor.chain().focus().setImage({ src: await imageToDataUrl(file) }).run()
+      editor
+        .chain()
+        .focus()
+        .setImage({ src: await imageToDataUrl(file) })
+        .run()
     } catch {
       window.alert('Η εικόνα δεν μπόρεσε να προστεθεί.')
     } finally {
@@ -198,6 +211,7 @@ function Toolbar({ editor }: { editor: Editor }) {
       heading: e.isActive('heading', { level: 2 }),
       bullet: e.isActive('bulletList'),
       ordered: e.isActive('orderedList'),
+      task: e.isActive('taskList'),
       code: e.isActive('code'),
       codeBlock: e.isActive('codeBlock'),
       quote: e.isActive('blockquote'),
@@ -227,9 +241,10 @@ function Toolbar({ editor }: { editor: Editor }) {
       {tool('Έντονα', s.bold, () => chain().toggleBold().run(), <b>B</b>)}
       {tool('Πλάγια', s.italic, () => chain().toggleItalic().run(), <i>I</i>)}
       {tool('Επικεφαλίδα', s.heading, () => chain().toggleHeading({ level: 2 }).run(), <b>H</b>)}
-      <ImageTool editor={editor} />
+      {tool('Λίστα με κουτάκια', s.task, () => chain().toggleTaskList().run(), 'checklist')}
       {tool('Λίστα', s.bullet, () => chain().toggleBulletList().run(), 'list')}
       {tool('Αριθμημένη λίστα', s.ordered, () => chain().toggleOrderedList().run(), 'listOrdered')}
+      <ImageTool editor={editor} />
       {tool('Κώδικας στη γραμμή', s.code, () => chain().toggleCode().run(), 'code')}
       {tool('Μπλοκ κώδικα', s.codeBlock, () => chain().toggleCodeBlock().run(), 'codeBlock')}
       {tool('Παράθεση', s.quote, () => chain().toggleBlockquote().run(), 'quote')}

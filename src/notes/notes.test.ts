@@ -12,7 +12,7 @@ import {
   saveNote,
   searchNotes,
 } from './data'
-import { noteTitle, type Note } from './model'
+import { checklist, noteTitle, type Note } from './model'
 
 const note = (id: string, folderId: string | null, title: string, text = '', area = 'programming'): Note => ({
   id,
@@ -98,5 +98,28 @@ describe('the notebook', () => {
     expect(notePlace('notebook', null)).toBe('/notebook')
     expect(notePlace('notebook', 'f1')).toBe('/notebook/folder/f1')
     expect(moduleById('notes').path).toBe('/notebook')
+  })
+})
+
+describe('lists to tick off', () => {
+  const item = (checked: boolean, text: string, nested?: unknown) => ({
+    type: 'taskItem',
+    attrs: { checked },
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }, ...(nested ? [nested] : [])],
+  })
+  it('counts the ticked items, nested ones too', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Σούπερ μάρκετ' }] },
+        {
+          type: 'taskList',
+          content: [item(true, 'Γάλα'), item(false, 'Αυγά', { type: 'taskList', content: [item(true, 'Βιολογικά')] })],
+        },
+      ],
+    }
+    expect(checklist(doc)).toEqual({ done: 2, total: 3 })
+    expect(checklist({ type: 'doc', content: [{ type: 'paragraph' }] })).toBeNull()
+    expect(checklist(null)).toBeNull()
   })
 })
