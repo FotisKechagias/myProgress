@@ -341,7 +341,9 @@ describe('with sync', () => {
 
 describe('sealed (end-to-end encryption)', () => {
   const FEW = 1000 // PBKDF2 iterations, for speed
-  const serverText = () => JSON.stringify([...worker.items.values()].filter((i) => !(i.t === 'meta' && i.k === CRYPTO_ROW_KEY)))
+  // What the rows hold (not when they changed: a time like 1797091643506 has "350" in it too).
+  const serverText = () =>
+    JSON.stringify([...worker.items.values()].filter((i) => !(i.t === 'meta' && i.k === CRYPTO_ROW_KEY)).map((i) => i.d))
   const serverRow = (t: string, key: unknown) => worker.items.get(`${t} ${JSON.stringify(key)}`)
   /** Another phone: its own empty database, the same account. */
   const newPhone = async () => {
