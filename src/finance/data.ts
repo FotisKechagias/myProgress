@@ -114,9 +114,13 @@ export interface FrequentExpense {
   count: number
 }
 
+/** Of one thing (a coffee at 2,80 and at 3,20), at most this many while others wait for a place. */
+const SAME_THING = 2
+
 /**
  * Expenses with the same category, account, amount and note, entered at least twice.
- * Most often first; fixed expenses are left out (they are added by themselves).
+ * Most often first, at most two of the same thing unless nothing else is left; fixed expenses are left
+ * out (they are added by themselves).
  */
 export function frequentExpenses(list: Transaction[], limit = 4): FrequentExpense[] {
   const groups = new Map<string, FrequentExpense & { last: number }>()
@@ -133,11 +137,17 @@ export function frequentExpenses(list: Transaction[], limit = 4): FrequentExpens
       groups.set(key, { category, account: t.account, amount: t.amount, note, count: 1, last: t.createdAt })
     }
   }
-  return [...groups.values()]
-    .filter((g) => g.count >= 2)
-    .sort((a, b) => b.count - a.count || b.last - a.last)
-    .slice(0, limit)
-    .map(({ last: _last, ...f }) => f)
+  const ranked = [...groups.values()].filter((g) => g.count >= 2).sort((a, b) => b.count - a.count || b.last - a.last)
+  const thing = (g: FrequentExpense) => `${g.category}|${g.note?.toLocaleLowerCase('el') ?? ''}`
+  const per = new Map<string, number>()
+  const first = ranked.filter((g) => {
+    const n = per.get(thing(g)) ?? 0
+    per.set(thing(g), n + 1)
+    return n < SAME_THING
+  })
+  const picked = new Set(first.slice(0, limit))
+  for (const g of ranked) if (picked.size < limit) picked.add(g)
+  return ranked.filter((g) => picked.has(g)).map(({ last: _last, ...f }) => f)
 }
 
 /** Frequent expenses of the last 90 days. */

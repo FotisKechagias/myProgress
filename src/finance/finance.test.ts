@@ -255,6 +255,23 @@ describe('frequentExpenses', () => {
     ])
     expect(frequentExpenses(list)).toHaveLength(4)
   })
+
+  it('at most two of the same thing while something else waits; more of it when nothing else is left', () => {
+    const times = (n: number, amount: number, category: Transaction['category'], note?: string) =>
+      Array.from({ length: n }, () => tx({ kind: 'expense', amount, account: 'cash', category, note }))
+    // Coffee 2,80 six times, 3,20 five, 4,00 four, 2,60 three; the supermarket twice.
+    const coffees = [...times(6, 280, 'coffee', 'Καφές'), ...times(5, 320, 'coffee', 'καφές'), ...times(4, 400, 'coffee', 'Καφές'), ...times(3, 260, 'coffee', 'Καφές')]
+    const shown = (list: Transaction[]) => frequentExpenses(list).map((f) => `${f.category} ${f.amount}`)
+    expect(shown([...coffees, ...times(2, 4500, 'supermarket')])).toEqual(['coffee 280', 'coffee 320', 'coffee 400', 'supermarket 4500'])
+    expect(shown([...coffees, ...times(2, 4500, 'supermarket'), ...times(2, 900, 'food')])).toEqual([
+      'coffee 280',
+      'coffee 320',
+      // As often: the later one first.
+      'food 900',
+      'supermarket 4500',
+    ])
+    expect(shown(coffees)).toEqual(['coffee 280', 'coffee 320', 'coffee 400', 'coffee 260'])
+  })
 })
 
 describe('your own accounts', () => {

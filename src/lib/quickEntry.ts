@@ -317,12 +317,26 @@ export function rememberItems(items: SentenceItem[], now = Date.now()): void {
   writeValue(FREQUENT_KEY, JSON.stringify(list.slice(0, 40)))
 }
 
-/** Written often and lately, first: a coffee every day beats one big shop a month ago. Twice at least. */
+/**
+ * Written often and lately, first: a coffee every day beats one big shop a month ago. Twice at least.
+ * At most two of the same words with other numbers ("καφές 3", "καφές 3,50") while something else waits.
+ */
 export function frequentItems(count = 6, now = Date.now()): string[] {
   const score = (u: Used) => u.count / (1 + (now - u.last) / WEEK)
-  return readUsed()
+  const ranked = readUsed()
     .filter((u) => u.count >= 2)
     .sort((a, b) => score(b) - score(a))
-    .slice(0, count)
-    .map((u) => u.said)
+  const words = (u: Used) => u.said.toLocaleLowerCase('el').replace(/[\d.,:€]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const per = new Map<string, number>()
+  const picked = new Set(
+    ranked
+      .filter((u) => {
+        const n = per.get(words(u)) ?? 0
+        per.set(words(u), n + 1)
+        return n < 2
+      })
+      .slice(0, count),
+  )
+  for (const u of ranked) if (picked.size < count) picked.add(u)
+  return ranked.filter((u) => picked.has(u)).map((u) => u.said)
 }

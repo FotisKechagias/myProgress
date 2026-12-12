@@ -269,6 +269,21 @@ describe('what is written often', () => {
     expect(store.get('quickFrequent')).not.toContain('άσχετο')
   })
 
+  it('at most two of the same words with other numbers, while something else waits', () => {
+    store.clear()
+    for (const said of ['καφές 3', 'καφές 3,50', 'καφές 2,80']) {
+      rememberItems(sentence(said).items, t0 - DAY)
+      rememberItems(sentence(said).items, t0)
+    }
+    rememberItems(sentence('1 ώρα έργο').items, t0 - 10 * DAY)
+    rememberItems(sentence('1 ώρα έργο').items, t0 - 10 * DAY)
+    const three = frequentItems(3, t0)
+    expect(three.filter((f) => f.startsWith('καφές'))).toHaveLength(2)
+    expect(three).toContain('1 ώρα έργο')
+    // Nothing else: all three coffees.
+    expect(frequentItems(6, t0)).toHaveLength(4)
+  })
+
   it('a broken store offers nothing instead of failing', () => {
     store.set('quickFrequent', '{oops')
     expect(frequentItems()).toEqual([])

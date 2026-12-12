@@ -6812,11 +6812,21 @@ body.has-tabbar:has(.home-page)::after {
   color: var(--text-3);
 }
 
+/* v0.99: one row to swipe, always (twelve examples wrapped took half a small screen). */
 .quick-examples {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
-  margin-top: 10px;
+  margin: 10px -16px 0;
+  padding: 0 16px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 24px), transparent);
+}
+
+.quick-examples::-webkit-scrollbar {
+  display: none;
 }
 
 .quick-caption {
@@ -6831,6 +6841,8 @@ body.has-tabbar:has(.home-page)::after {
 }
 
 .quick-example {
+  flex: none;
+  white-space: nowrap;
   padding: 7px 12px;
   border: 0;
   border-radius: 999px;
@@ -6844,29 +6856,9 @@ body.has-tabbar:has(.home-page)::after {
   background: var(--pressed);
 }
 
-/* v0.80: while writing, the examples are one row to swipe, so what will be written shows above the keyboard. */
+/* v0.80: while writing, the box is as tall as its text, so what will be written shows above the keyboard. */
 .quick-card.is-typing .quick-input {
   min-height: 0;
-}
-
-.quick-card.is-typing .quick-examples {
-  flex-wrap: nowrap;
-  margin-right: -16px;
-  margin-left: -16px;
-  padding: 0 16px 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 24px), transparent);
-}
-
-.quick-card.is-typing .quick-examples::-webkit-scrollbar {
-  display: none;
-}
-
-.quick-card.is-typing .quick-example {
-  flex: none;
-  white-space: nowrap;
 }
 
 .quick-row {
