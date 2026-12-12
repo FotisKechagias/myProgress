@@ -4,7 +4,7 @@ import { db } from '../db'
 import type { AccountId, ExpenseCategory } from '../finance/model'
 import type { ModuleId } from '../modules'
 import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
-import { eventDate, expenseNote, type Sentence, type SentenceItem } from '../siri/phrases'
+import { eventDate, eventEnd, expenseNote, type Sentence, type SentenceItem } from '../siri/phrases'
 import { addDays, nowTime, toKey } from './date'
 import { readValue, writeValue } from './storage'
 
@@ -121,12 +121,14 @@ export async function writeSentence(
         const on = eventDate(item.event.day, toKey(now), sentence.daysAgo)
         if (!on) continue
         const time = item.event.time
+        const endDate = eventEnd(item.event, on)
         await db.events.add({
           id,
           title: item.event.title,
           date: on,
           allDay: !time,
           ...(time ? { time } : {}),
+          ...(endDate ? { endDate } : {}),
           repeat: 'none',
           reminder: time ? DEFAULT_TIMED_REMINDER : DEFAULT_ALL_DAY_REMINDER,
           createdAt: now.getTime(),

@@ -15,7 +15,7 @@ import { readValue, writeValue } from '../lib/storage'
 import { showToast } from '../lib/toast'
 import { useGoBack } from '../lib/useGoBack'
 import type { ModuleId } from '../modules'
-import { eventDate, formatMinutes, parseSentence, type SentenceItem } from '../siri/phrases'
+import { eventDate, eventEnd, formatMinutes, parseSentence, type SentenceItem } from '../siri/phrases'
 
 const LAST_ACCOUNT_KEY = 'lastAccount'
 const DAYS = ['Σήμερα', 'Χθες', 'Προχθές']
@@ -124,10 +124,14 @@ export default function QuickEntryPage() {
       case 'event': {
         const on = eventDate(item.event.day, toKey(new Date()), sentence.daysAgo)
         if (!on) return { art: 'idea', title: `«${item.said}»`, meta: 'Αυτή η μέρα δεν υπάρχει, δεν θα γραφτεί.', left: true }
+        const end = eventEnd(item.event, on)
+        const days = end ? Math.round((fromKey(end)!.getTime() - fromKey(on)!.getTime()) / 86_400_000) + 1 : 0
         return {
           art: 'calendar',
           title: item.event.title,
-          meta: `${formatWeekdayDayMonth(fromKey(on)!)} · ${item.event.time ?? 'όλη μέρα'}`,
+          meta: end
+            ? `${formatWeekdayDayMonth(fromKey(on)!)} έως ${formatDayMonth(fromKey(end)!)} · ${days} μέρες`
+            : `${formatWeekdayDayMonth(fromKey(on)!)} · ${item.event.time ?? 'όλη μέρα'}`,
         }
       }
     }

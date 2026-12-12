@@ -201,6 +201,17 @@ describe('what Siri hears', () => {
       expect.objectContaining({ title: 'Γενέθλια Μαρίας', date: '2026-12-11', allDay: true, repeat: 'none', reminder: -540 }),
     ])
     expect(events[1]).not.toHaveProperty('time')
+    expect(events[1]).not.toHaveProperty('endDate')
+  })
+
+  it('an event over several days keeps its last day', async () => {
+    const key = await newKey()
+    const reply = await say(key, 'sentence', 'διακοπές από 28 έως 3/1')
+    expect(reply.text).toBe('Έγραψα: Διακοπές 28/12 έως 3/1.')
+    const reply2 = await say(key, 'sentence', 'ταξίδι 28/12 μέχρι 3/1')
+    expect(reply2.text).toBe('Έγραψα: Ταξίδι 28/12 έως 3/1.')
+    const trip = (await rows('events')).find((e) => e.title === 'Ταξίδι')
+    expect(trip).toMatchObject({ date: '2026-12-28', endDate: '2027-01-03', allDay: true })
   })
 
   it('income in a sentence is written as income', async () => {

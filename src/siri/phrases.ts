@@ -485,7 +485,7 @@ function pieces(text: string): { text: string; kind: PieceKind }[] {
 /** "χθες καφές 3,50 και 1 ώρα έργο": the entries it says, in order, and the parts not understood. */
 export function parseSentence(text: string, accounts: SpokenAccount[]): Sentence {
   let daysAgo = 0
-  const words = halfHours(text)
+  const words = halfHours(spanDates(text))
     .trim()
     .split(/\s+/)
     .filter((w) => {
@@ -570,6 +570,8 @@ export interface SpokenEvent {
   day: EventDay | null
   /** 'HH:MM'; without one the event lasts all day. */
   time?: string
+  /** All day over several days: the last one ("20-27/12", "από 20 έως 27 Δεκεμβρίου"). */
+  until?: { day: number; month: number }
 }
 
 /** The reminders the calendar's form starts with (calendar/events.ts; a test keeps them the same). */
@@ -589,6 +591,46 @@ const PART_WORDS: Record<string, 'am' | 'pm' | 'noon'> = {
 const LEAD_WORDS = new Set(['την', 'τη', 'το', 'τον', 'στισ', 'στη', 'στην', 'στο', 'αυτη', 'αυτην', 'αυτο', 'αυτον', 'μεχρι'])
 const DATE = /^(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?$/
 const isAt = (t: Token | undefined) => t?.norm === 'στισ'
+
+const TO = '(?:-|–|έως|εως|μέχρι|μεχρι|ως|ώς)'
+const FROM = '(?:(?:από|απο)\\s+)?'
+
+/**
+ * Spans of days, said in any of the usual ways, written one way: "20/12 έως 27/12".
+ * "από 20 έως 27 Δεκεμβρίου", "20-27/12", "28/12 μέχρι 3/1".
+ */
+function spanDates(text: string): string {
+  const month = (word: string) => MONTH_WORDS.indexOf(normalize(word)) + 1
+  return text
+    // "30 Απριλίου έως 2 Μαΐου": both days with their month.
+    .replace(new RegExp(`(?<![\\d/])(\\d{1,2})\\s+(\\p{L}+)(?=\\s*${TO}\\s*\\d{1,2}\\s+\\p{L})`, 'giu'), (all, d: string, word: string) =>
+      month(word) ? `${d}/${month(word)}` : all,
+    )
+    .replace(new RegExp(`(\\d{1,2}\\/\\d{1,2}\\s*${TO}\\s*)(\\d{1,2})\\s+(\\p{L}+)`, 'giu'), (all, head: string, d: string, word: string) =>
+      month(word) ? `${head}${d}/${month(word)}` : all,
+    )
+    .replace(new RegExp(`${FROM}(?<![\\d/])(\\d{1,2})\\/(\\d{1,2})\\s*${TO}\\s*(\\d{1,2})\\/(\\d{1,2})`, 'giu'), '$1/$2 έως $3/$4')
+    .replace(new RegExp(`${FROM}(?<![\\d/])(\\d{1,2})\\s*${TO}\\s*(\\d{1,2})\\/(\\d{1,2})(?![\\d/])`, 'giu'), (_, a: string, b: string, m: string) =>
+      oneMonth(a, b, Number(m)),
+    )
+    .replace(new RegExp(`${FROM}(?<![\\d/])(\\d{1,2})\\s*${TO}\\s*(\\d{1,2})\\s+(\\p{L}+)`, 'giu'), (all, a: string, b: string, word: string) => {
+      const month = MONTH_WORDS.indexOf(normalize(word))
+      return month < 0 ? all : oneMonth(a, b, month + 1)
+    })
+}
+
+/** "20-27/12" → "20/12 έως 27/12"; "28-3/1" starts the month before. */
+function oneMonth(first: string, last: string, month: number): string {
+  const before = Number(first) > Number(last) ? (month + 10) % 12 + 1 : month
+  return `${first}/${before} έως ${last}/${month}`
+}
+
+/** The last day of an event over several days ('YYYY-MM-DD'), from its first; none for one day or with a time. */
+export function eventEnd(event: SpokenEvent, start: string): string | undefined {
+  if (!event.until || event.time) return undefined
+  const end = eventDate(event.until, start)
+  return end && end > start ? end : undefined
+}
 
 /** "στις 6 και μισή" → "στις 6:30" (else "και" would split it), "στις 7 παρά τέταρτο" → "στις 6:45". */
 function halfHours(text: string): string {
@@ -619,11 +661,24 @@ function looksLikeEvent(list: Token[]): boolean {
 
 /** "αύριο 10:00 οδοντίατρος" → the title, the day and the time; null without a day or a time, or a title. */
 export function parseEvent(text: string): SpokenEvent | null {
-  const list = tokens(halfHours(text))
+  const list = tokens(halfHours(spanDates(text)))
   const used = new Set<number>()
   let day: EventDay | null = null
+  let until: EventDay | null = null
+  // "20/12 έως 27/12": the first day and the last.
+  for (let i = 0; i + 2 < list.length; i++) {
+    if (list[i + 1].norm !== 'εωσ') continue
+    const first = dayOf(list, i)
+    const last = dayOf(list, i + 2)
+    if (first?.words !== 1 || last?.words !== 1 || !('day' in first.day) || !('day' in last.day)) continue
+    day = first.day
+    until = last.day
+    for (let w = 0; w < 3; w++) used.add(i + w)
+    break
+  }
   let tonight = false
   for (let i = 0; i < list.length; i++) {
+    if (used.has(i)) continue
     const found = dayOf(list, i)
     if (!found) continue
     day = found.day
@@ -667,7 +722,13 @@ export function parseEvent(text: string): SpokenEvent | null {
   const rest = trimFiller(list.filter((_, i) => !used.has(i)))
   if (!rest.length || rest.some((t) => /\d/.test(t.norm))) return null
   const time = hour >= 0 ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` : undefined
-  return { title: capitalize(rest.map((t) => t.text).join(' ')), day, ...(time ? { time } : {}) }
+  return {
+    title: capitalize(rest.map((t) => t.text).join(' ')),
+    day,
+    ...(time ? { time } : {}),
+    // With a time it is that one day.
+    ...(until && 'day' in until && !time ? { until } : {}),
+  }
 }
 
 /** "αύριο στις 10:00", "την Τρίτη", "15/12 στις 18:30" ('' for the sentence's day, all day). */
@@ -680,7 +741,8 @@ export function eventWhen(event: SpokenEvent): string {
       : 'weekday' in d
         ? WEEKDAY_ON[d.weekday]
         : `${d.day}/${d.month}`
-  return [day, event.time && `στις ${event.time}`].filter(Boolean).join(' ')
+  const span = event.until && !event.time ? ` έως ${event.until.day}/${event.until.month}` : ''
+  return [day + span, event.time && `στις ${event.time}`].filter(Boolean).join(' ')
 }
 
 /** The event's date, 'YYYY-MM-DD', from today's ('YYYY-MM-DD'); null for a date that does not exist (31/2). */

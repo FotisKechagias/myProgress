@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.75.0',
+    things: [
+      {
+        art: 'calendar',
+        title: 'Πολυήμερα με μια φράση',
+        text: 'Στο + ή στη Siri: «διακοπές 20-27/12» ή «ταξίδι από 28/12 μέχρι 3/1» γράφει ένα συμβάν για όλες τις μέρες.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.74.0',
     things: [
       {

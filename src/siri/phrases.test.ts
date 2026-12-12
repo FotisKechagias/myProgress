@@ -7,6 +7,7 @@ import {
   SPOKEN_EVENT_REMINDER,
   eventDate,
   eventWhen,
+  eventEnd,
   expenseNote,
   parseEvent,
   formatEuros,
@@ -265,6 +266,35 @@ describe('an event', () => {
     expect(eventDate({ day: 15, month: 12 }, '2026-12-12')).toBe('2026-12-15')
     expect(eventDate({ day: 1, month: 12 }, '2026-12-12')).toBe('2027-12-01')
     expect(eventDate({ day: 31, month: 2 }, '2026-12-12')).toBeNull()
+  })
+
+  it('over several days: "20-27/12", "από 20 έως 27 Δεκεμβρίου", "28/12 μέχρι 3/1"', () => {
+    const span = (text: string) => {
+      const e = parseEvent(text)
+      return e && `${e.title} | ${eventWhen(e)}`
+    }
+    expect(span('διακοπές 20-27/12')).toBe('Διακοπές | 20/12 έως 27/12')
+    expect(span('διακοπές από 20 έως 27 Δεκεμβρίου')).toBe('Διακοπές | 20/12 έως 27/12')
+    expect(span('Από 28/12 μέχρι 3/1 ταξίδι στη Βιέννη')).toBe('Ταξίδι στη Βιέννη | 28/12 έως 3/1')
+    expect(span('συνέδριο 5 – 7 Μαρτίου')).toBe('Συνέδριο | 5/3 έως 7/3')
+    expect(span('εκδρομή 20/12 ως 22/12')).toBe('Εκδρομή | 20/12 έως 22/12')
+    expect(span('διακοπές 28-3/1')).toBe('Διακοπές | 28/12 έως 3/1')
+    expect(span('εκδρομή από 30 Απριλίου έως 2 Μαΐου')).toBe('Εκδρομή | 30/4 έως 2/5')
+    expect(span('σκι 27 Φεβρουαρίου - 2 Μαρτίου')).toBe('Σκι | 27/2 έως 2/3')
+    expect(span('διακοπές 30-2 Αυγούστου')).toBe('Διακοπές | 30/7 έως 2/8')
+    // A time makes it one day; amounts and plain numbers are not spans.
+    expect(parseEvent('συνέδριο 5-7/3 στις 10')).toMatchObject({ day: { day: 5, month: 3 }, time: '10:00' })
+    expect(parseEvent('συνέδριο 5-7/3 στις 10')).not.toHaveProperty('until')
+    expect(parseSentence('καφές 2-3 ευρώ', accounts).items.map((i) => i.kind)).not.toContain('event')
+
+    const items = parseSentence('διακοπές από 20 έως 27 Δεκεμβρίου και καφές 2', accounts).items
+    expect(items.map((i) => i.kind)).toEqual(['event', 'expense'])
+    expect(sentenceText(items.slice(0, 1), () => 'Revolut')).toBe('Διακοπές 20/12 έως 27/12')
+
+    const e = parseEvent('ταξίδι 28/12 - 3/1')!
+    expect(eventEnd(e, eventDate(e.day, '2026-12-12')!)).toBe('2027-01-03')
+    expect(eventEnd(parseEvent('ταξίδι 28/12')!, '2026-12-28')).toBeUndefined()
+    expect(eventEnd({ title: 'x', day: { day: 20, month: 12 }, until: { day: 20, month: 12 } }, '2026-12-20')).toBeUndefined()
   })
 
   it("starts with the calendar form's reminders", () => {

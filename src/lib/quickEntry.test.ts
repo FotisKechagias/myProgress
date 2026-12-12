@@ -91,8 +91,18 @@ describe('a sentence, written', () => {
       { title: 'Γενέθλια Μαρίας', date: '2026-12-15', allDay: true, repeat: 'none', reminder: -540 },
     ])
     expect(events[1]).not.toHaveProperty('time')
+    expect(events[1]).not.toHaveProperty('endDate')
     await undo()
     expect(await db.events.count()).toBe(0)
+  })
+
+  it('an event over several days keeps its last day, into the new year', async () => {
+    await writeSentence(sentence('διακοπές 20-27/12 και ταξίδι 28/12 μέχρι 3/1'), 'revolut', [], NOW)
+    const events = (await db.events.toArray()).sort((a, b) => a.date.localeCompare(b.date))
+    expect(events).toMatchObject([
+      { title: 'Διακοπές', date: '2026-12-20', endDate: '2026-12-27', allDay: true },
+      { title: 'Ταξίδι', date: '2026-12-28', endDate: '2027-01-03', allDay: true },
+    ])
   })
 })
 describe('what is written often', () => {
