@@ -6,6 +6,7 @@ import type { ModuleId } from '../modules'
 import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
 import { eventDate, type Sentence, type SentenceItem } from '../siri/phrases'
 import { addDays, nowTime, toKey } from './date'
+import { readValue, writeValue } from './storage'
 
 /** The section each kind of entry belongs to: one that is hidden takes none. */
 export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, ModuleId> = {
@@ -130,4 +131,48 @@ export async function writeSentence(
       }
     })
   }
+}
+// ---------- what is written often ("καφές 3,50", "2 ποτήρια νερό"), one tap away on the + page ----------
+
+const FREQUENT_KEY = 'quickFrequent'
+const WEEK = 7 * 864e5
+
+interface Used {
+  said: string
+  count: number
+  last: number
+}
+
+function readUsed(): Used[] {
+  try {
+    const list = JSON.parse(readValue(FREQUENT_KEY) ?? '[]') as Used[]
+    return Array.isArray(list) ? list.filter((u) => typeof u.said === 'string' && u.count > 0) : []
+  } catch {
+    return []
+  }
+}
+
+/** Remembers each part written (on this device). Not events: "αύριο" is another day every time. */
+export function rememberItems(items: SentenceItem[], now = Date.now()): void {
+  const list = readUsed()
+  for (const item of items) {
+    if (item.kind === 'unknown' || item.kind === 'event') continue
+    const said = item.said.trim().replace(/\s+/g, ' ')
+    const key = said.toLocaleLowerCase('el')
+    const found = list.find((u) => u.said.toLocaleLowerCase('el') === key)
+    if (found) Object.assign(found, { said, count: found.count + 1, last: now })
+    else list.push({ said, count: 1, last: now })
+  }
+  list.sort((a, b) => b.last - a.last)
+  writeValue(FREQUENT_KEY, JSON.stringify(list.slice(0, 40)))
+}
+
+/** Written often and lately, first: a coffee every day beats one big shop a month ago. Twice at least. */
+export function frequentItems(count = 6, now = Date.now()): string[] {
+  const score = (u: Used) => u.count / (1 + (now - u.last) / WEEK)
+  return readUsed()
+    .filter((u) => u.count >= 2)
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, count)
+    .map((u) => u.said)
 }

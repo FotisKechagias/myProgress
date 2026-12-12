@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
 import { DEFAULT_SPOKEN_ACCOUNTS, parseSentence } from '../siri/phrases'
-import { entryCount, writeSentence } from './quickEntry'
+import { entryCount, frequentItems, rememberItems, writeSentence } from './quickEntry'
 
 const NOW = new Date(2026, 11, 11, 18, 30)
 const sentence = (text: string) => parseSentence(text, DEFAULT_SPOKEN_ACCOUNTS)
@@ -78,5 +78,36 @@ describe('a sentence, written', () => {
     expect(events[1]).not.toHaveProperty('time')
     await undo()
     expect(await db.events.count()).toBe(0)
+  })
+})
+describe('what is written often', () => {
+  const store = new Map<string, string>()
+  globalThis.localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, String(v)),
+    removeItem: (k: string) => void store.delete(k),
+    clear: () => store.clear(),
+    key: () => null,
+    length: 0,
+  } as Storage
+  const DAY = 864e5
+  const t0 = NOW.getTime()
+
+  it('offers what was written twice or more, often and lately first; never events', () => {
+    store.clear()
+    rememberItems(sentence('καφές 3,50 και 2 ποτήρια νερό και αύριο 10:00 οδοντίατρος').items, t0 - 20 * DAY)
+    rememberItems(sentence('Καφές 3,50 και σούπερ μάρκετ 23,40').items, t0 - 2 * DAY)
+    rememberItems(sentence('2 ποτήρια νερό').items, t0 - 30 * DAY)
+    rememberItems(sentence('1 ώρα έργο').items, t0 - DAY)
+    rememberItems(sentence('1 ώρα έργο και κάτι άσχετο').items, t0)
+    // Coffee and work twice lately, water twice long ago, the shop once.
+    expect(frequentItems(6, t0)).toEqual(['1 ώρα έργο', 'Καφές 3,50', '2 ποτήρια νερό'])
+    expect(store.get('quickFrequent')).not.toContain('οδοντίατρος')
+    expect(store.get('quickFrequent')).not.toContain('άσχετο')
+  })
+
+  it('a broken store offers nothing instead of failing', () => {
+    store.set('quickFrequent', '{oops')
+    expect(frequentItems()).toEqual([])
   })
 })

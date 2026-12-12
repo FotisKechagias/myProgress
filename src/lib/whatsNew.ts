@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.61.0',
+    things: [
+      {
+        art: 'sparkles',
+        title: 'Τα συχνά σου με ένα πάτημα',
+        text: 'Στο + εμφανίζονται όσα γράφεις συχνά, π.χ. «καφές 3,50» ή «2 ποτήρια νερό».',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.60.0',
     things: [
       {

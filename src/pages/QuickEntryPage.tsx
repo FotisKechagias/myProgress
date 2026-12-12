@@ -10,7 +10,7 @@ import { useAccounts } from '../finance/useAccounts'
 import { addDays, formatDayMonth, formatWeekdayDayMonth, fromKey, toKey } from '../lib/date'
 import { haptic } from '../lib/haptics'
 import { getHiddenModules } from '../lib/hiddenModules'
-import { ITEM_MODULE, entryCount, isWritable, writeSentence } from '../lib/quickEntry'
+import { ITEM_MODULE, entryCount, frequentItems, isWritable, rememberItems, writeSentence } from '../lib/quickEntry'
 import { readValue, writeValue } from '../lib/storage'
 import { showToast } from '../lib/toast'
 import { useGoBack } from '../lib/useGoBack'
@@ -50,6 +50,7 @@ export default function QuickEntryPage() {
   const accounts = useAccounts()
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<AccountId>(() => readValue(LAST_ACCOUNT_KEY) ?? 'revolut')
+  const [frequent] = useState(() => frequentItems(8))
   const goBack = useGoBack('/')
   if (!hiddenList) return null
   const hidden = hiddenList
@@ -65,6 +66,9 @@ export default function QuickEntryPage() {
   const day = addDays(new Date(), -sentence.daysAgo)
   const examples = EXAMPLES.filter((e) => !hidden.includes(e.module))
   const kinds = examples.map((e) => KIND_WORDS[e.module])
+  // The user's own, once there are some (still understood, and not of a hidden section); else the examples.
+  const own = frequent.filter((said) => parseSentence(said, choices).items.every((i) => isWritable(i, hidden))).slice(0, 6)
+  const chips = own.length ? own : examples.map((e) => e.text)
 
   function row(item: SentenceItem): Row {
     if (item.kind === 'unknown')
@@ -113,6 +117,7 @@ export default function QuickEntryPage() {
     e?.preventDefault()
     if (count === 0) return
     const undo = await writeSentence(sentence, account, hidden)
+    rememberItems(writable)
     if (needsAccount) writeValue(LAST_ACCOUNT_KEY, account)
     haptic()
     showToast(count === 1 ? 'Γράφτηκε 1 καταχώριση' : `Γράφτηκαν ${count} καταχωρίσεις`, {
@@ -145,19 +150,22 @@ export default function QuickEntryPage() {
             enterKeyHint="done"
             autoFocus
           />
-          {examples.length > 0 && (
-            <div className="quick-examples">
-              {examples.map((e) => (
-                <button
-                  key={e.text}
-                  type="button"
-                  className="quick-example"
-                  onClick={() => setText((t) => (t.trim() ? `${t.trim()} και ${e.text}` : e.text))}
-                >
-                  {e.text}
-                </button>
-              ))}
-            </div>
+          {chips.length > 0 && (
+            <>
+              <p className="quick-caption">{own.length ? 'Συχνά' : 'Για παράδειγμα'}</p>
+              <div className="quick-examples">
+                {chips.map((said) => (
+                  <button
+                    key={said}
+                    type="button"
+                    className="quick-example"
+                    onClick={() => setText((t) => (t.trim() ? `${t.trim()} και ${said}` : said))}
+                  >
+                    {said}
+                  </button>
+                ))}
+              </div>
+            </>
           )}
         </section>
         <p className="group-footer">

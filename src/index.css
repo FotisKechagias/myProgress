@@ -6669,6 +6669,17 @@ body.has-tabbar:has(.home-page)::after {
   margin-top: 10px;
 }
 
+.quick-caption {
+  margin-top: 10px;
+  color: var(--text-2);
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 600;
+}
+
+.quick-caption + .quick-examples {
+  margin-top: 6px;
+}
+
 .quick-example {
   padding: 7px 12px;
   border: 0;
