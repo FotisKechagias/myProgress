@@ -10,7 +10,7 @@ import { db, getMeta, setMeta } from '../db'
 import { CHEAT_LABEL } from '../diet/model'
 import { CATEGORY_ORDER, accountLabel, categoryInfo, formatMoney, type AccountId, type ExpenseCategory } from '../finance/model'
 import { useAccounts } from '../finance/useAccounts'
-import { addDays, formatDayMonth, formatDayMonthNumeric, formatWeekdayDayMonth, fromKey, toKey } from '../lib/date'
+import { addDays, formatDayMonth, formatDayMonthNumeric, formatWeekdayDayMonth, fromKey, nowTime, toKey } from '../lib/date'
 import { getPriorities, mondayKey } from '../lib/priorities'
 import { haptic } from '../lib/haptics'
 import { getHiddenModules } from '../lib/hiddenModules'
@@ -30,6 +30,7 @@ import {
   unknownHint,
   formatMinutes,
   parseSentence,
+  resolveLater,
   resolveReading,
   workoutText,
   learnKey,
@@ -95,7 +96,9 @@ export default function QuickEntryPage() {
 
   const choices = accountChoices(accounts)
   const account = pickAccount(choices, picked)
-  const sentence = resolveReading(parseSentence(text, choices, exercises, learned), plan, today)
+  const said = resolveReading(parseSentence(text, choices, exercises, learned), plan, today)
+  // "σε 2 ώρες": shown from now, written from when it is written.
+  const sentence = resolveLater(said, nowTime(new Date()))
   /** The priorities said that still fit in their week (three at most). */
   const fitting = (p: SpokenPriority) => {
     const monday = priorityMonday(p, today)
@@ -111,7 +114,7 @@ export default function QuickEntryPage() {
   )
   const day = addDays(new Date(), -sentence.daysAgo)
   const examples = examplesFor(hidden)
-  const kinds = examples.map((e) => e.kind)
+  const kinds = [...new Set(examples.map((e) => e.kind))]
   // The user's own, once there are some (still understood, and not of a hidden section); else the examples.
   const own = frequent.filter((said) => resolveReading(parseSentence(said, choices, exercises, learned), plan, today).items.every((i) => isWritable(i, hidden))).slice(0, 6)
   const chips = own.length ? own : examples.map((e) => e.text)
@@ -179,11 +182,13 @@ export default function QuickEntryPage() {
           art: 'calendar',
           title: item.event.title,
           meta: [
-            every
-              ? `${every.charAt(0).toUpperCase()}${every.slice(1)} · ${eventTime(item.event) ?? 'όλη μέρα'} · από ${formatWeekdayDayMonth(fromKey(on)!)}`
-              : end
-                ? `${formatWeekdayDayMonth(fromKey(on)!)} έως ${formatDayMonth(fromKey(end)!)} · ${days} μέρες`
-                : `${formatWeekdayDayMonth(fromKey(on)!)} · ${eventTime(item.event) ?? 'όλη μέρα'}`,
+            item.event.inMinutes
+              ? `Σε ${formatMinutes(item.event.inMinutes)} · ${on === today ? '' : 'αύριο '}${item.event.time}`
+              : every
+                ? `${every.charAt(0).toUpperCase()}${every.slice(1)} · ${eventTime(item.event) ?? 'όλη μέρα'} · από ${formatWeekdayDayMonth(fromKey(on)!)}`
+                : end
+                  ? `${formatWeekdayDayMonth(fromKey(on)!)} έως ${formatDayMonth(fromKey(end)!)} · ${days} μέρες`
+                  : `${formatWeekdayDayMonth(fromKey(on)!)} · ${eventTime(item.event) ?? 'όλη μέρα'}`,
             item.event.remind && (item.event.time ? 'υπενθύμιση τότε' : 'υπενθύμιση 09:00'),
           ]
             .filter(Boolean)
@@ -271,7 +276,7 @@ export default function QuickEntryPage() {
   async function save(e?: FormEvent) {
     e?.preventDefault()
     if (count === 0) return
-    const undo = await writeSentence(sentence, account, hidden)
+    const undo = await writeSentence(said, account, hidden)
     rememberItems(writable)
     if (needsAccount) writeValue(LAST_ACCOUNT_KEY, account)
     haptic()

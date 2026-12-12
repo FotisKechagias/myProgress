@@ -17,6 +17,7 @@ export const SENTENCE_EXAMPLES: SentenceExample[] = [
   { text: 'μελέτη React 45 λεπτά', kind: 'μελέτη', module: 'programming' },
   { text: 'αύριο 10:00 οδοντίατρος', kind: 'συμβάντα', module: 'calendar' },
   { text: 'θύμισέ μου στις 9 φάρμακο', kind: 'υπενθυμίσεις', module: 'calendar' },
+  { text: 'σε 20 λεπτά φούρνος', kind: 'υπενθυμίσεις', module: 'calendar' },
   { text: '40 κάμψεις σε 10 λεπτά', kind: 'προπονήσεις', module: 'workout' },
   { text: 'σημείωση: πάρε γάλα', kind: 'σημειώσεις', module: 'notes' },
   { text: 'διάθεση καλή', kind: 'διάθεση' },

@@ -69,7 +69,10 @@ const CATEGORY_WORDS: [SpokenCategory, string[]][] = [
 ]
 
 /** Said around what was bought, and not part of it. */
-const FILLER = new Set(['και', 'για', 'σε', 'στο', 'στον', 'στη', 'στην', 'στα', 'απο', 'με', 'το', 'τον', 'την', 'τα', 'εξοδο', 'εξοδα', 'πληρωσα', 'εδωσα', 'ξοδεψα', 'μελετη', 'μελετησα', 'διαβασα'])
+const FILLER = new Set([
+  'και', 'για', 'σε', 'στο', 'στον', 'στη', 'στην', 'στα', 'απο', 'με', 'το', 'τον', 'την', 'τα', 'εξοδο', 'εξοδα', 'πληρωσα',
+  'εδωσα', 'ξοδεψα', 'πηρα', 'πηραμε', 'αγορασα', 'αγορασαμε', 'μελετη', 'μελετησα', 'διαβασα',
+])
 const CURRENCY = new Set(['ευρω', 'ευρο', '€', 'euro', 'euros', 'eur'])
 const CENT_WORDS = new Set(['λεπτα', 'λεπτο', 'cents', 'cent'])
 const HOUR = /^ωρ(α|εσ|ασ|ων)$/
@@ -128,11 +131,9 @@ function tokens(text: string): Token[] {
 const isInt = (t: Token | undefined) => !!t && /^\d+$/.test(t.norm)
 const isCurrency = (t: Token | undefined) => !!t && CURRENCY.has(t.norm)
 const DECIMAL = /^(\d+)[.,](\d{1,2})$/
-
-function lastIndex<T>(list: T[], test: (item: T) => boolean): number {
-  for (let i = list.length - 1; i >= 0; i--) if (test(list[i])) return i
-  return -1
-}
+/** Said after a number that is not money: "30 λεπτά", "2 ώρες", "5 χιλιόμετρα", "2 κιλά". */
+const UNIT_WORD =
+  /^(ωρ(α|εσ|ασ|ων)|λεπτ(α|ο|ου|ων)|δευτερολεπτ\p{L}*|τεταρτ(ο|α)|χιλιομετρ\p{L}*|χλμ|km|μετρα|κιλα|κιλο|kg|γραμμαρια|ποτηρι(α)?|φορεσ|σελιδεσ)$/u
 
 /** Finds the amount in cents and takes its words out: "3,50", "3 ευρώ και 50 λεπτά", "τρία πενήντα", "12 €". */
 function takeAmount(list: Token[]): number | null {
@@ -147,7 +148,8 @@ function takeAmount(list: Token[]): number | null {
   i = list.findIndex(
     (t, at) => isInt(t) && (isCurrency(list[at + 1]) || isInt(list[at + 1]) || (list[at + 1]?.norm === 'και' && isInt(list[at + 2]))),
   )
-  if (i < 0) i = lastIndex(list, isInt)
+  // Not "30 λεπτά" or "5 χιλιόμετρα", without euros said.
+  for (let k = list.length - 1; i < 0 && k >= 0; k--) if (isInt(list[k]) && !UNIT_WORD.test(list[k + 1]?.norm ?? '')) i = k
   if (i < 0) return null
 
   let cents = Number(list[i].norm) * 100
@@ -297,6 +299,11 @@ const INCOME_STEMS = ['εσοδ', 'μισθ', 'πληρωθηκ', 'εισεπρ�
 /** Of those, the ones that only say it is income, not where from. */
 const INCOME_ONLY = ['εσοδ', 'πληρωθηκ', 'εισεπραξ', 'εισπραξ']
 const isIncomeWord = (t: Token) => INCOME_STEMS.some((s) => t.norm.startsWith(s))
+/** "μου έδωσαν 50 δώρο", "μου έστειλε 20 η γιαγιά": money given to me, so income. */
+const GIVEN_VERBS = new Set(['εδωσαν', 'εδωσε', 'εστειλαν', 'εστειλε', 'επεστρεψαν', 'επεστρεψε', 'εβαλαν', 'εβαλε', 'εφερε', 'εφεραν', 'χαρισε', 'χαρισαν'])
+const givenAt = (list: Token[]) => list.findIndex((t, i) => t.norm === 'μου' && GIVEN_VERBS.has(list[i + 1]?.norm ?? ''))
+/** Said before where income came from, and not part of it: "πήρα μισθό", "μπήκε ο μισθός". */
+const INCOME_LEAD = new Set(['πηρα', 'πηραμε', 'μπηκε', 'μπηκαν', 'ηρθε', 'ηρθαν', 'ο', 'η', 'οι'])
 
 /** "μισθός 1.450 Πειραιώς", "έσοδο 50 από φροντιστήριο". Null without an amount. */
 export function parseIncome(text: string, accounts: SpokenAccount[]): SpokenIncome | null {
@@ -311,9 +318,14 @@ export function parseIncome(text: string, accounts: SpokenAccount[]): SpokenInco
       break
     }
   }
-  const words = trimFiller(trimFiller(list).filter((t) => !INCOME_ONLY.some((s) => t.norm.startsWith(s))))
-  const note = words.map((t) => t.text).join(' ')
-  return { amount, ...(note ? { note: capitalize(note) } : {}), ...(account ? { account } : {}) }
+  const given = givenAt(list)
+  if (given >= 0) list.splice(given, 2)
+  let words = trimFiller(trimFiller(list).filter((t) => !INCOME_ONLY.some((s) => t.norm.startsWith(s))))
+  while (words.length && INCOME_LEAD.has(words[0].norm)) words = trimFiller(words.slice(1))
+  const said = words.map((t) => t.text).join(' ')
+  // "πήρα μισθό": the salary, as the form names it.
+  const note = /^μισθ(ο|ου)$/.test(normalize(said)) ? 'Μισθός' : capitalize(said)
+  return { amount, ...(note ? { note } : {}), ...(account ? { account } : {}) }
 }
 
 export interface SpokenTransfer {
@@ -327,8 +339,16 @@ export interface SpokenTransfer {
 
 /** Said before an account it goes to: "στα μετρητά", "στη Revolut", "προς Πειραιώς". */
 const TO_WORDS = new Set(['σε', 'στη', 'στην', 'στο', 'στον', 'στα', 'προσ'])
+const isDepositWord = (t: Token) => /^(καταθεσ|κατεθεσ)/.test(t.norm)
 const isTransferWord = (t: Token) =>
-  t.norm.startsWith('αναληψ') || (t.norm.startsWith('μεταφορ') && !t.norm.startsWith('μεταφορικ'))
+  t.norm.startsWith('αναληψ') || isDepositWord(t) || (t.norm.startsWith('μεταφορ') && !t.norm.startsWith('μεταφορικ'))
+/** "έβαλα 200 στη Revolut": money put in an account (not "έβαλα βενζίνη 40"). */
+const isPutIn = (list: Token[], accounts: SpokenAccount[]) =>
+  list.some((t) => t.norm === 'εβαλα' || t.norm === 'εβαλαμε') &&
+  accounts.some((a) => {
+    const words = normalize(a.label).split(/\s+/)
+    return list.some((_, i) => TO_WORDS.has(list[i - 1]?.norm ?? '') && words.every((w, j) => list[i + j]?.norm === w))
+  })
 
 /**
  * "ανάληψη 50" (from the usual account to cash), "ανάληψη 50 από Πειραιώς", "μεταφορά 100 από Πειραιώς στη
@@ -339,6 +359,8 @@ export function parseTransfer(text: string, accounts: SpokenAccount[]): SpokenTr
   const amount = takeAmount(list)
   if (amount === null || amount <= 0 || amount > 100_000_000) return null
   const withdrawal = list.some((t) => t.norm.startsWith('αναληψ'))
+  // Money put in an account: from cash, unless said where from.
+  const deposit = !withdrawal && list.some((t) => isDepositWord(t) || t.norm === 'εβαλα' || t.norm === 'εβαλαμε')
   // Accounts named, in order, with the word before each ("από", "στα").
   const named: { id: string; at: number; before?: string }[] = []
   for (const a of accounts) {
@@ -355,12 +377,15 @@ export function parseTransfer(text: string, accounts: SpokenAccount[]): SpokenTr
   let to = named.find((n) => n.before && TO_WORDS.has(n.before) && n.id !== from)?.id
   for (const n of named) {
     if (n.id === from || n.id === to) continue
-    if (!from) from = n.id
+    if (deposit && !to) to = n.id
+    else if (!from) from = n.id
     else if (!to && !withdrawal) to = n.id
   }
   if (!to && withdrawal && accounts.some((a) => a.id === 'cash')) to = 'cash'
+  if (deposit && !from && to !== 'cash' && accounts.some((a) => a.id === 'cash')) from = 'cash'
   if (!to || from === to) return null
-  return { amount, ...(from ? { from } : {}), to, ...(withdrawal ? { note: 'Ανάληψη' } : {}) }
+  const note = withdrawal ? 'Ανάληψη' : deposit && from === 'cash' ? 'Κατάθεση' : undefined
+  return { amount, ...(from ? { from } : {}), to, ...(note ? { note } : {}) }
 }
 
 /** "45 λεπτά", "1 ώρα και 30", "μιάμιση ώρα", "1:30", "2" (hours) → minutes, and the other words. Null without a time. */
@@ -675,7 +700,9 @@ function chaptersAfter(list: Token[], book: number, from: number): { chapters: n
 function isReading(list: Token[]): boolean {
   if (hasMoney(list)) return false
   if (list.some((t) => BIBLE_WORDS.test(t.norm))) return true
-  return list.some((t) => READ_WORDS.test(t.norm)) && list.some((_, i) => !!bookAt(list, i))
+  if (!list.some((t) => READ_WORDS.test(t.norm))) return false
+  // "τη σημερινή ανάγνωση", "το κεφάλαιο της ημέρας": the plan's.
+  return list.some((t, i) => /^(σημεριν|ημερησι)/.test(t.norm) || t.norm === 'ημερασ' || !!bookAt(list, i))
 }
 
 /** A part that goes on a reading: "… και Έξοδο 2". */
@@ -749,7 +776,11 @@ function noteOf(rest: string): SpokenNote | null {
   const norm = words.map((w) => normalize(w.replace(/[^\p{L}\p{N}]/gu, '')))
   const lead = NOTE_WORDS.find((l) => l.every((w, i) => norm[i] === w))
   if (lead) {
-    const text = words.slice(lead.length).join(' ').replace(/^[\s:,.–-]+/, '')
+    const text = words
+      .slice(lead.length)
+      .join(' ')
+      .replace(/^[\s:,.–-]+/, '')
+      .replace(/^(ότι|οτι|πως|πώς)\s+/iu, '')
     return text ? noteTitle(text) : null
   }
   const list = LIST_WORDS[norm[0]]
@@ -864,10 +895,11 @@ export const ENERGY_NAMES = ['Καθόλου', 'Λίγη', 'Μέτρια', 'Αρ
 
 /** Words for each value, longest first where they share a beginning ("πολύ καλά" before "καλά"). */
 const MOOD_SAID: [string, number][] = [
-  ['πολυ ασχημα', 1], ['πολυ κακα', 1], ['πολυ καλα', 5], ['πολυ καλη', 5], ['οχι καλα', 2], ['οχι καλη', 2],
+  ['πολυ ασχημα', 1], ['πολυ ασχημη', 1], ['πολυ κακα', 1], ['πολυ κακη', 1], ['πολυ καλα', 5], ['πολυ καλη', 5], ['οχι καλα', 2], ['οχι καλη', 2],
   ['οχι και τοσο', 2], ['τελεια', 5], ['υπεροχα', 5], ['αριστα', 5], ['φανταστικα', 5], ['καλα', 4], ['καλη', 4],
   ['ωραια', 4], ['μετρια', 3], ['ουδετερα', 3], ['κανονικα', 3], ['οκ', 3], ['πεσμενη', 2], ['πεσμενοσ', 2],
-  ['κακη', 2], ['κακα', 2], ['ασχημα', 1], ['χαλια', 1], ['απαισια', 1],
+  ['κακη', 2], ['κακα', 2], ['ασχημα', 1], ['ασχημη', 1], ['χαλια', 1], ['απαισια', 1], ['υπεροχη', 5], ['φανταστικη', 5],
+  ['αριστη', 5],
 ]
 const ENERGY_SAID: [string, number][] = [
   ['πολυ λιγη', 1], ['πολυ χαμηλη', 1], ['καθολου', 1], ['μηδενικη', 1], ['λιγη', 2], ['χαμηλη', 2], ['μετρια', 3],
@@ -877,7 +909,7 @@ const ENERGY_SAID: [string, number][] = [
 const TIRED: [RegExp, number][] = [
   [/^εξαντλημεν/, 1], [/^ξεκουρασμεν/, 4], [/^κουρασμεν/, 2], [/^κομματια$/, 1],
 ]
-const FEEL_WORDS = new Set(['νιωθω', 'νοιωθω', 'αισθανομαι'])
+const FEEL_WORDS = new Set(['νιωθω', 'νοιωθω', 'αισθανομαι', 'ειμαι', 'ημουν', 'ημουνα', 'περασα', 'περασαμε'])
 const FEEL_FILLER = new Set(['μου', 'η', 'ειναι', 'ηταν', 'σημερα', 'στο', 'στα', 'σε', 'απο'])
 
 /** The value said from `i` on: "4", "4/5", "4 στα 5", or a word ("καλή", "πολύ λίγη"). */
@@ -1044,11 +1076,12 @@ const isNumber = (t: Token) => /^\d+([.,:]\d+)?$/.test(t.norm)
 const hasMoney = (list: Token[]) => list.some((t) => isCurrency(t) || DECIMAL.test(t.norm))
 const isTimeWord = (t: Token) => HOUR.test(t.norm) || MINUTE.test(t.norm) || SECOND.test(t.norm)
 
-function kindOf(piece: string, exercises: SpokenExercise[]): PieceKind {
+function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAccount[]): PieceKind {
   const list = tokens(piece)
+  const only = list[0]?.norm === 'σε' && list.length > 1 ? list.slice(1) : list
   if (
-    list.length > 0 &&
-    list.every((t) => isNumber(t) || isCurrency(t) || CENT_WORDS.has(t.norm) || isTimeWord(t) || t.norm === 'και')
+    only.length > 0 &&
+    only.every((t) => isNumber(t) || isCurrency(t) || CENT_WORDS.has(t.norm) || isTimeWord(t) || t.norm === 'και')
   ) {
     return 'numbers'
   }
@@ -1058,8 +1091,8 @@ function kindOf(piece: string, exercises: SpokenExercise[]): PieceKind {
   if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'service'
   if (list.some((t) => t.norm.startsWith('μελετ'))) return 'study'
   if (isReading(list)) return 'bible'
-  if (list.some(isTransferWord)) return 'transfer'
-  if (list.some(isIncomeWord)) return 'income'
+  if (list.some(isTransferWord) || isPutIn(list, accounts)) return 'transfer'
+  if (list.some(isIncomeWord) || givenAt(list) >= 0) return 'income'
   if (isMeal(list)) return 'meal'
   if (looksLikeEvent(list)) return 'event'
   if (!hasMoney(list) && list.some(isWorkoutWord) && list.some(isTimeWord)) return 'workout'
@@ -1071,12 +1104,12 @@ function kindOf(piece: string, exercises: SpokenExercise[]): PieceKind {
  * Splits at "και", commas (not inside "3,50"), "+" and new lines. A part that is only numbers ("30 λεπτά",
  * "50") finishes the part next to it that it fits: a time goes with έργο or μελέτη, money with an expense.
  */
-function pieces(text: string, exercises: SpokenExercise[]): { text: string; kind: PieceKind }[] {
+function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccount[]): { text: string; kind: PieceKind }[] {
   const raw = text
     .split(/\s*(?:[;\n+]|,(?!\d)|\s(?:και|κι|επίσης)\s)\s*/iu)
     .map((p) => p.trim())
     .filter(Boolean)
-  const kinds = raw.map((p) => kindOf(p, exercises))
+  const kinds = raw.map((p) => kindOf(p, exercises, accounts))
   // "διάβασα Γένεση 1 και Έξοδο 2": a book after a reading is read too.
   kinds.forEach((kind, i) => {
     if (kind === 'other' && kinds[i - 1] === 'bible' && startsWithBook(tokens(raw[i]))) kinds[i] = 'bible'
@@ -1103,8 +1136,11 @@ function pieces(text: string, exercises: SpokenExercise[]): { text: string; kind
         : kind === 'other' || kind === 'income' || kind === 'transfer'
     if (prev && (cents || fits(prev.kind))) prev.text += ` και ${piece}`
     else if (next >= 0 && fits(kinds[next])) raw[next] = `${piece} και ${raw[next]}`
-    else if (prev) prev.text += ` και ${piece}`
-    else if (next >= 0) raw[next] = `${piece} και ${raw[next]}`
+    else if (prev) {
+      prev.text += ` και ${piece}`
+      // "θύμισέ μου να πάρω γάλα, σε 2 ώρες": a reminder now that it has its time.
+      if (prev.kind === 'other') prev.kind = kindOf(prev.text, exercises, accounts)
+    } else if (next >= 0) raw[next] = `${piece} και ${raw[next]}`
     else out.push({ text: piece, kind: 'other' })
   })
   return out
@@ -1139,7 +1175,7 @@ export function parseSentence(
       daysAgo = DAY_WORDS[n]
       return false
     })
-  const items = pieces(words.join(' '), exercises).map(({ text, kind }): SentenceItem => {
+  const items = pieces(words.join(' '), exercises, accounts).map(({ text, kind }): SentenceItem => {
     // As said: "κάθε Δευτέρα_Πέμπτη" (joinEvery) back to "κάθε Δευτέρα και Πέμπτη".
     const said = text.replace(/(\p{L})_(?=\p{L})/gu, '$1 και ')
     if (kind === 'workout') {
@@ -1217,6 +1253,7 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
   if (list.some((t) => Object.hasOwn(SLOT_WORDS, t.norm)) && !hasMoney(list)) {
     return 'Λείπει τι φαγητό, π.χ. «βραδινό μουσακάς».'
   }
+  if (list.some(isDepositWord) && list.some(isNumber)) return 'Λείπει σε ποιον λογαριασμό, π.χ. «κατάθεση 100 στην Πειραιώς».'
   if (list.some((t) => isNumber(t))) return null
   if (list.some(isTransferWord) || list.some(isIncomeWord) || findCategory(trimFiller(list), learned)) {
     return `Λείπει το ποσό, π.χ. «${shown} 5».`
@@ -1241,7 +1278,7 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
         }
         case 'transfer': {
           const t = item.transfer
-          const what = t.note === 'Ανάληψη' ? 'ανάληψη' : 'μεταφορά'
+          const what = t.note === 'Ανάληψη' ? 'ανάληψη' : t.note === 'Κατάθεση' ? 'κατάθεση' : 'μεταφορά'
           return `${what} ${formatEuros(t.amount)} από ${accountName(t.from)} σε ${accountName(t.to)}`
         }
         case 'water':
@@ -1298,6 +1335,8 @@ export interface SpokenEvent {
   weekdays?: number[]
   /** Minutes, for one with a time: "10-12", "στις 6 έως 8", "στις 10 για 2 ώρες". */
   duration?: number
+  /** "σε 2 ώρες": minutes from now; resolveLater gives it its day and time. */
+  inMinutes?: number
 }
 
 const isTo = (t: Token | undefined) => !!t && (t.norm === 'εωσ' || t.norm === 'μεχρι' || t.norm === 'ωσ')
@@ -1476,9 +1515,17 @@ export function eventEnd(event: SpokenEvent, start: string): string | undefined 
   return end && end > start ? end : undefined
 }
 
-/** "στις 6 και μισή" → "στις 6:30" (else "και" would split it), "στις 7 παρά τέταρτο" → "στις 6:45". */
+/**
+ * "στις 6 και μισή" → "στις 6:30" (else "και" would split it), "στις 7 παρά τέταρτο" → "στις 6:45",
+ * "σε 1 ώρα και 20 λεπτά" → "σε 80 λεπτά".
+ */
 function halfHours(text: string): string {
+  const number = (word: string) => Number((tokens(word)[0]?.norm ?? '').replace(',', '.'))
   return text
+    .replace(/((?:^|\s)σε\s+)(\S+)\s+[ωώ]ρ(?:α|ες)\s+και\s+(\S+)\s+λεπτ[άα]/giu, (all, lead: string, h: string, m: string) => {
+      const minutes = number(h) * 60 + number(m)
+      return number(h) > 0 && Number.isInteger(number(m)) && number(m) > 0 ? `${lead}${Math.round(minutes)} λεπτά` : all
+    })
     .replace(/(στις\s+)(\d{1,2})\s+και\s+μισ[ηή]/giu, '$1$2:30')
     .replace(/(στις\s+)(\d{1,2})\s+και\s+τ[εέ]ταρτο/giu, '$1$2:15')
     .replace(/(στις\s+)(\d{1,2})\s+παρ[αά]\s+τ[εέ]ταρτο/giu, (_, at: string, h: string) => `${at}${(Number(h) + 23) % 24}:45`)
@@ -1495,13 +1542,45 @@ function dayOf(list: Token[], i: number): { day: EventDay; words: number } | nul
   return null
 }
 
-/** A day ("αύριο", "Τρίτη", "15/12") or a time of day ("10:00", "στις 6") in a part without money. */
+/** "σε 2 ώρες", "σε μισή ώρα", "σε 20 λεπτά", "σε ένα τέταρτο", "μετά από 2 ώρες" at `i`: minutes from now. */
+function laterAt(list: Token[], i: number): { minutes: number; words: number } | null {
+  const lead = list[i]?.norm === 'σε' ? 1 : list[i]?.norm === 'μετα' && list[i + 1]?.norm === 'απο' ? 2 : 0
+  if (!lead) return null
+  const said = list[i + lead]?.norm ?? ''
+  if (said === 'μισαωρο') return { minutes: 30, words: lead + 1 }
+  const n = /^\d+([.,]\d)?$/.test(said) ? Number(said.replace(',', '.')) : 0
+  const unit = list[i + lead + 1]?.norm ?? ''
+  const per = HOUR.test(unit) ? 60 : MINUTE.test(unit) ? 1 : /^τεταρτ(ο|α)$/.test(unit) ? 15 : 0
+  const minutes = Math.round(n * per)
+  return minutes >= 1 && minutes <= 24 * 60 ? { minutes, words: lead + 2 } : null
+}
+
+/** Done already ("έκανα 5 χιλιόμετρα σε 30 λεπτά"): "σε 30 λεπτά" is how long, not when. */
+const PAST = /^(εκανα|εκανε|εκαναμε|τελειωσα|τελειωσαμε|ετρεξα|ετρεξαμε|περπατησα|κολυμπησα|ηρθα|εφτασα|εφυγα)$/
+const isPast = (list: Token[]) => list.some((t) => PAST.test(t.norm))
+
+/** "8 το πρωί", "9 το βράδυ", "7 μμ": an hour with its part of the day, at `i`. */
+function partAfter(list: Token[], i: number): boolean {
+  if (!/^\d{1,2}$/.test(list[i]?.norm ?? '')) return false
+  const k = ['το', 'τη', 'την'].includes(list[i + 1]?.norm ?? '') ? i + 2 : i + 1
+  const part = PART_WORDS[list[k]?.norm ?? '']
+  const hour = Number(list[i].norm)
+  return !!part && Object.hasOwn(PART_WORDS, list[k].norm) && (part === 'am' ? hour >= 5 && hour <= 12 : hour >= 1 && hour <= 12)
+}
+
+/** Without a time, the hour of the part of the day said: "απόψε", "αύριο το πρωί". */
+const PART_HOUR: Record<string, number> = { πρωι: 9, μεσημερι: 13, απογευμα: 18, βραδυ: 21, νυχτα: 22, αποψε: 21 }
+
+/** A day ("αύριο", "Τρίτη", "15/12") or a time of day ("10:00", "στις 6", "σε 2 ώρες") in a part without money. */
 function looksLikeEvent(list: Token[]): boolean {
   if (list.some(isCurrency)) return false
+  const past = isPast(list)
   return list.some(
     (t, i) =>
       !!dayOf(list, i) ||
       !!repeatAt(list, i) ||
+      (!past && !!laterAt(list, i)) ||
+      partAfter(list, i) ||
       /^\d{1,2}:\d{2}([-–]\d{1,2}:\d{2})?$/.test(t.norm) ||
       (isAt(t) && /^\d{1,2}([:.]\d{2})?([-–]\d{1,2}([:.]\d{2})?)?$/.test(list[i + 1]?.norm ?? '')),
   )
@@ -1519,6 +1598,15 @@ export function parseEvent(text: string): SpokenEvent | null {
   for (let i = 0; i < list.length && !every; i++) {
     every = repeatAt(list, i)
     for (let w = 0; every && w < every.words; w++) used.add(i + w)
+  }
+  // "σε 2 ώρες": from now, so a reminder; resolveLater gives it its day and time.
+  for (let i = 0; i < list.length && !every && !isPast(list); i++) {
+    const later = used.has(i) ? null : laterAt(list, i)
+    if (!later) continue
+    for (let w = 0; w < later.words; w++) used.add(i + w)
+    const rest = trimFiller(list.filter((_, k) => !used.has(k)))
+    if (!rest.length || rest.some((t) => /\d/.test(t.norm))) return null
+    return { title: capitalize(rest.map((t) => t.text).join(' ')), day: null, remind: true, inMinutes: later.minutes }
   }
   let day: EventDay | null = null
   let until: EventDay | null = null
@@ -1555,13 +1643,25 @@ export function parseEvent(text: string): SpokenEvent | null {
     if (clock && (clock[2] === ':' || at || day)) {
       hour = Number(clock[1])
       minute = Number(clock[3])
-    } else if (/^\d{1,2}$/.test(n) && (at || (day && isTo(list[i + 1]) && /^\d{1,2}([:.]\d{2})?$/.test(list[i + 2]?.norm ?? '')))) {
-      // "στις 10", or "αύριο 10 έως 12".
+    } else if (
+      /^\d{1,2}$/.test(n) &&
+      (at || partAfter(list, i) || (day && isTo(list[i + 1]) && /^\d{1,2}([:.]\d{2})?$/.test(list[i + 2]?.norm ?? '')))
+    ) {
+      // "στις 10", "8 το πρωί", or "αύριο 10 έως 12".
       hour = Number(n)
     } else continue
     written = n
     used.add(i)
     timeAt = i
+  }
+  // "θύμισέ μου απόψε …", "αύριο το πρωί γιατρός": at that part of the day, not all day (nor in the title).
+  if (hour < 0) {
+    const at = list.findIndex((t, i) => !used.has(i) && Object.hasOwn(PART_HOUR, t.norm) && t.norm !== 'αποψε')
+    if (at >= 0) {
+      hour = PART_HOUR[list[at].norm]
+      used.add(at)
+      timeAt = at
+    } else if (tonight) hour = PART_HOUR.αποψε
   }
   let part: 'am' | 'pm' | 'noon' | null = tonight ? 'pm' : null
   if (hour >= 0) {
@@ -1619,6 +1719,7 @@ export function parseEvent(text: string): SpokenEvent | null {
 
 /** "αύριο στις 10:00", "την Τρίτη", "15/12 στις 18:30" ('' for the sentence's day, all day). */
 export function eventWhen(event: SpokenEvent): string {
+  if (event.inMinutes) return [`σε ${formatMinutes(event.inMinutes)}`, event.time && `στις ${event.time}`].filter(Boolean).join(', ')
   const day = [repeatText(event), dayText(event.day)].filter(Boolean).join(' ')
   const span = event.until && !event.time ? ` έως ${event.until.day}/${event.until.month}` : ''
   return [day + span, event.time && `στις ${eventTime(event)}`].filter(Boolean).join(' ')
@@ -1633,6 +1734,23 @@ function dayText(d: EventDay | null): string {
       : 'weekday' in d
         ? WEEKDAY_ON[d.weekday]
         : `${d.day}/${d.month}`
+}
+
+/** "σε 2 ώρες": the day and the time, from the time now ('HH:MM'). */
+export function resolveLater(sentence: Sentence, clock: string): Sentence {
+  const later = (i: SentenceItem) => i.kind === 'event' && !!i.event.inMinutes && !i.event.time
+  if (!sentence.items.some(later)) return sentence
+  const [h, m] = clock.split(':').map(Number)
+  return {
+    ...sentence,
+    items: sentence.items.map((item) => {
+      if (item.kind !== 'event' || !later(item)) return item
+      const { event } = item
+      const at = h * 60 + m + event.inMinutes!
+      const time = `${String(Math.floor(at / 60) % 24).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`
+      return { ...item, event: { ...event, day: { inDays: Math.floor(at / 1440) }, time } }
+    }),
+  }
 }
 
 /** The event's date, 'YYYY-MM-DD', from today's ('YYYY-MM-DD'); null for a date that does not exist (31/2). */

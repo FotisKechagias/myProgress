@@ -18,6 +18,7 @@ import {
   workoutText,
   parseReading,
   resolveReading,
+  resolveLater,
   noteDoc,
   PRIORITY_MAX,
   priorityMonday,
@@ -761,5 +762,99 @@ describe('a transfer', () => {
 
   it("keeps the calendar form's reminders", () => {
     expect(SPOKEN_EVENT_REMINDER).toEqual({ timed: DEFAULT_TIMED_REMINDER, allDay: DEFAULT_ALL_DAY_REMINDER })
+  })
+})
+describe('a reminder from now: «σε 2 ώρες», «σε μισή ώρα», «σε 20 λεπτά»', () => {
+  const first = (text: string) => parseSentence(text, accounts).items[0]
+  it('rings that long from now, never as money', () => {
+    expect(first('σε 2 ώρες να πάρω τηλέφωνο τη μαμά')).toMatchObject({
+      kind: 'event',
+      event: { title: 'Να πάρω τηλέφωνο τη μαμά', day: null, remind: true, inMinutes: 120 },
+    })
+    expect(first('θύμισέ μου σε μία ώρα να κλείσω το φούρνο')).toMatchObject({ event: { title: 'Να κλείσω το φούρνο', inMinutes: 60 } })
+    expect(first('σε μισή ώρα να βγάλω το φαγητό')).toMatchObject({ event: { inMinutes: 30 } })
+    expect(first('σε μιάμιση ώρα προπόνηση')).toMatchObject({ event: { title: 'Προπόνηση', inMinutes: 90 } })
+    expect(first('σε 1 ώρα και 20 λεπτά ραντεβού')).toMatchObject({ event: { title: 'Ραντεβού', inMinutes: 80 } })
+    expect(first('μετά από 20 λεπτά να κλείσω το φούρνο')).toMatchObject({ event: { inMinutes: 20 } })
+    expect(first('σε ένα τέταρτο λεωφορείο')).toMatchObject({ event: { title: 'Λεωφορείο', inMinutes: 15 } })
+    const later = first('σε 2 ώρες τηλέφωνο')
+    expect(later.kind === 'event' && eventWhen(later.event)).toBe('σε 2 ώρες')
+  })
+  it('a workout or a run in a time is how long it took; the time goes with it', () => {
+    expect(first('έκανα 50 κάμψεις σε 30 λεπτά')).toMatchObject({ kind: 'workout' })
+    expect(parseSentence('40 κάμψεις και 20 έλξεις, σε 25 λεπτά', accounts).items).toMatchObject([
+      { kind: 'workout', workout: { seconds: 1500 } },
+    ])
+    expect(first('τρέξιμο 5 χιλιόμετρα σε 30 λεπτά').kind).toBe('unknown')
+  })
+  it('its day and time from the time now, past midnight too', () => {
+    const s = resolveLater(parseSentence('σε 2 ώρες τηλέφωνο και καφές 2', accounts), '15:40')
+    expect(s.items).toMatchObject([
+      { kind: 'event', event: { day: { inDays: 0 }, time: '17:40', remind: true } },
+      { kind: 'expense' },
+    ])
+    expect(resolveLater(parseSentence('σε 2 ώρες τηλέφωνο', accounts), '22:50').items[0]).toMatchObject({
+      event: { day: { inDays: 1 }, time: '00:50' },
+    })
+    // Once resolved, it stays.
+    expect(resolveLater(s, '20:00')).toBe(s)
+    expect(sentenceText(s.items, () => 'Revolut')).toBe(
+      'Τηλέφωνο σε 2 ώρες, στις 17:40 (θα σου το θυμίσω), Καφές 2 € από Revolut',
+    )
+  })
+})
+
+describe('the part of the day without a time', () => {
+  const first = (text: string) => parseSentence(text, accounts).items[0]
+  it('an hour of it, not a word of the title', () => {
+    expect(first('θύμισέ μου απόψε να βγάλω τα σκουπίδια')).toMatchObject({
+      event: { title: 'Να βγάλω τα σκουπίδια', day: { inDays: 0 }, time: '21:00', remind: true },
+    })
+    expect(first('θύμισέ μου αύριο το πρωί να πάρω φάρμακο')).toMatchObject({ event: { title: 'Να πάρω φάρμακο', time: '09:00' } })
+    expect(first('αύριο το πρωί γιατρός')).toMatchObject({ event: { title: 'Γιατρός', day: { inDays: 1 }, time: '09:00' } })
+    expect(first('κάθε Δευτέρα 8 το πρωί γυμναστήριο')).toMatchObject({
+      event: { title: 'Γυμναστήριο', time: '08:00', repeat: 'weekly', weekdays: [0] },
+    })
+    expect(first('8 το βράδυ σινεμά')).toMatchObject({ event: { title: 'Σινεμά', time: '20:00' } })
+    // Money stays money.
+    expect(first('καφές 3 το πρωί')).toMatchObject({ kind: 'expense', expense: { amount: 300 } })
+  })
+})
+
+describe('money said in more ways', () => {
+  const first = (text: string) => parseSentence(text, accounts).items[0]
+  it('given to me is income; «πήρα μισθό» is the salary', () => {
+    expect(first('μου έδωσαν 50 ευρώ δώρο')).toMatchObject({ kind: 'income', income: { amount: 5000, note: 'Δώρο' } })
+    expect(first('πήρα μισθό 1450')).toMatchObject({ kind: 'income', income: { amount: 145000, note: 'Μισθός' } })
+    expect(first('δώρο για τη Μαρία 30')).toMatchObject({ kind: 'expense' })
+  })
+  it('a deposit goes from cash to the account said', () => {
+    expect(first('κατάθεση 100 στην Πειραιώς')).toMatchObject({ kind: 'transfer', transfer: { amount: 10000, from: 'cash', to: 'piraeus', note: 'Κατάθεση' } })
+    expect(first('έβαλα 200 στη Revolut')).toMatchObject({ kind: 'transfer', transfer: { from: 'cash', to: 'revolut' } })
+    expect(first('έβαλα βενζίνη 40')).toMatchObject({ kind: 'expense', expense: { amount: 4000 } })
+    expect(first('κατάθεση 100').kind).toBe('unknown')
+    expect(unknownHint('κατάθεση 100')).toMatch(/σε ποιον λογαριασμό/)
+    expect(sentenceText([first('κατάθεση 100 στην Πειραιώς')], (id) => id ?? '')).toBe('κατάθεση 100 € από cash σε piraeus')
+  })
+  it('not money: hours, minutes, kilometres; «πήρα» is not part of what was bought', () => {
+    expect(expense('πορτοκάλια 2 κιλά 3,20')).toMatchObject({ amount: 320 })
+    expect(expense('τρέξιμο 5 χιλιόμετρα')).toBeNull()
+    expect(expense('καφές 3 ευρώ και 50 λεπτά')).toMatchObject({ amount: 350 })
+    expect(expense('πήρα 2 καφέδες 7')).toMatchObject({ amount: 700, note: '2 καφέδες' })
+  })
+})
+
+describe('more ways to say the rest', () => {
+  const first = (text: string) => parseSentence(text, accounts).items[0]
+  it('mood said as «ήμουν», «πέρασα», «άσχημη»', () => {
+    expect(first('διάθεση άσχημη')).toMatchObject({ kind: 'feeling', feeling: { mood: 1 } })
+    expect(first('διάθεση πολύ άσχημη')).toMatchObject({ feeling: { mood: 1 } })
+    expect(parseSentence('σήμερα ήμουν πολύ καλά', accounts).items[0]).toMatchObject({ feeling: { mood: 5 } })
+    expect(first('πέρασα τέλεια')).toMatchObject({ feeling: { mood: 5 } })
+    expect(first('είμαι στο γιατρό αύριο στις 5')).toMatchObject({ kind: 'event' })
+  })
+  it('the day’s reading by name; a note without «ότι»', () => {
+    expect(first('διάβασα τη σημερινή ανάγνωση')).toMatchObject({ kind: 'bible', reading: { plan: true } })
+    expect(first('σημείωσε ότι πρέπει να πληρώσω τη ΔΕΗ')).toMatchObject({ note: { title: 'Πρέπει να πληρώσω τη ΔΕΗ' } })
   })
 })

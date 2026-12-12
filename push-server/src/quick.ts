@@ -32,6 +32,7 @@ import {
   type SpokenFeeling,
   type SpokenMeal,
   parseSentence,
+  resolveLater,
   resolveReading,
   sentenceText,
   type SentenceItem,
@@ -295,7 +296,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const learned = await loadLearned()
     const parsed = parseSentence(await spokenText(request), accounts, await loadExercises(), learned)
     const plan = parsed.items.some((i) => i.kind === 'bible' && i.reading.plan) ? await loadPlan() : null
-    const sentence = resolveReading(parsed, plan, date)
+    const sentence = resolveLater(resolveReading(parsed, plan, date), time)
     const ready = (i: (typeof sentence.items)[number]) =>
       i.kind !== 'unknown' &&
       (i.kind !== 'workout' || workoutReady(i.workout)) &&

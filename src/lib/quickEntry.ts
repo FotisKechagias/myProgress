@@ -14,6 +14,7 @@ import {
   noteDoc,
   noteText,
   priorityMonday,
+  resolveLater,
   spokenReminder,
   workoutReady,
   type Sentence,
@@ -69,6 +70,8 @@ export async function writeSentence(
   const day = addDays(now, -sentence.daysAgo)
   const date = toKey(day)
   const time = nowTime(now)
+  // "σε 2 ώρες": from the time it is written.
+  sentence = resolveLater(sentence, time)
   // On an earlier day, at this time of day (addDays keeps the date only).
   const at = new Date(day).setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0)
   const created = {

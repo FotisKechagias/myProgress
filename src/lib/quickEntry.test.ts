@@ -213,6 +213,16 @@ describe('a sentence, written', () => {
     ])
   })
 
+  it('«σε 2 ώρες» rings that long after it is written, past midnight on the next day', async () => {
+    await writeSentence(sentence('σε 2 ώρες να πάρω τηλέφωνο και σε 6 ώρες ψωμί'), 'revolut', [], NOW)
+    const events = (await db.events.toArray()).sort((a, b) => a.date.localeCompare(b.date))
+    expect(events).toMatchObject([
+      { title: 'Να πάρω τηλέφωνο', date: '2026-12-11', time: '20:30', allDay: false, reminder: 0 },
+      { title: 'Ψωμί', date: '2026-12-12', time: '00:30', reminder: 0 },
+    ])
+    expect(events[0]).not.toHaveProperty('inMinutes')
+  })
+
   it("a meal goes into the week's plan: the user's own, or a new one; undo puts the plan back", async () => {
     await db.meals.add({ id: 'm1', name: 'Μουσακάς', slots: ['dinner'], ingredients: ['1 μελιτζάνα'], recipe: '', createdAt: 1 })
     await db.mealPlan.put({ id: '2026-12-12:dinner', date: '2026-12-12', slot: 'dinner', mealId: null, cheat: true })

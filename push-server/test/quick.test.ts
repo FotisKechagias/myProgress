@@ -282,6 +282,17 @@ describe('what Siri hears', () => {
     ])
   })
 
+  it('«σε 2 ώρες»: from the time where the phone is, never as money', async () => {
+    const key = await newKey()
+    // NOW is 00:30 on 7/12 in Athens.
+    const reply = await say(key, 'sentence', 'σε 2 ώρες να πάρω τηλέφωνο')
+    expect(reply.text).toBe('Έγραψα: Να πάρω τηλέφωνο σε 2 ώρες, στις 02:30 (θα σου το θυμίσω).')
+    expect(await rows('events')).toEqual([
+      expect.objectContaining({ title: 'Να πάρω τηλέφωνο', date: '2026-12-07', time: '02:30', allDay: false, reminder: 0 }),
+    ])
+    expect(await rows('transactions')).toEqual([])
+  })
+
   it("a meal goes into the week's plan: the user's own meal, or a new one", async () => {
     const key = await newKey()
     await pushRow('meals', 'm1', { id: 'm1', name: 'Μουσακάς', slots: ['dinner'], ingredients: [], recipe: '', createdAt: 1 })
