@@ -18,6 +18,7 @@ import {
   eventDate,
   eventEnd,
   expenseNote,
+  findMeal,
   formatEuros,
   formatMinutes,
   parseDuration,
@@ -25,6 +26,7 @@ import {
   noteDoc,
   noteText,
   type SpokenFeeling,
+  type SpokenMeal,
   parseSentence,
   resolveReading,
   sentenceText,
@@ -230,6 +232,46 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     return total
   }
 
+  /**
+   * A meal into the week's plan: the user's own meal by the name said, or a new one. Sealed, the meals
+   * cannot be read: it waits in the inbox, and the phone finds the meal.
+   */
+  let meals: { id: string; name: string }[] | null = null
+  const loadMeals = async () => {
+    const { results } = await db
+      .prepare("SELECT data FROM items WHERE account = ?1 AND tbl = 'meals' AND data IS NOT NULL")
+      .bind(sub)
+      .all<{ data: string }>()
+    return results.flatMap((r) => {
+      try {
+        const m = JSON.parse(r.data) as { id?: unknown; name?: unknown }
+        return typeof m.id === 'string' && typeof m.name === 'string' ? [{ id: m.id, name: m.name }] : []
+      } catch {
+        return []
+      }
+    })
+  }
+  const addMeal = async (meal: SpokenMeal, on: string, createdAt: number) => {
+    if (sealed) {
+      const id = crypto.randomUUID()
+      await save('inbox', id, { id, kind: 'meal', date: on, slot: meal.slot, name: meal.name, cheat: meal.cheat, createdAt })
+      return
+    }
+    let mealId: string | null = null
+    if (!meal.cheat) {
+      meals ??= await loadMeals()
+      mealId = findMeal(meals, meal.name)?.id ?? null
+      if (!mealId) {
+        mealId = crypto.randomUUID()
+        await save('meals', mealId, { id: mealId, name: meal.name, slots: [meal.slot], ingredients: [], recipe: '', createdAt })
+        meals.push({ id: mealId, name: meal.name })
+      }
+    }
+    const key = `${on}:${meal.slot}`
+    const before = await readRow(db, sub, 'mealPlan', key)
+    await save('mealPlan', key, { id: key, date: on, slot: meal.slot, mealId, cheat: meal.cheat }, before.updated)
+  }
+
   /** The day's mood and energy go into its row; sealed, they wait in the inbox. */
   const addFeeling = async (day: string, feeling: SpokenFeeling) => {
     if (sealed) {
@@ -321,6 +363,9 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
         }
       } else if (item.kind === 'feeling') {
         await addFeeling(day, item.feeling)
+      } else if (item.kind === 'meal') {
+        const on = eventDate(item.meal.day, date, sentence.daysAgo)
+        if (on) await addMeal(item.meal, on, createdAt)
       } else if (item.kind === 'note') {
         const n = item.note
         const row = { id, area: 'notebook', folderId: null, title: n.title, content: noteDoc(n), text: noteText(n) }

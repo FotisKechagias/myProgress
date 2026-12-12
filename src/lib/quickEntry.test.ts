@@ -18,6 +18,8 @@ beforeEach(async () => {
     db.bibleReads.clear(),
     db.notes.clear(),
     db.journal.clear(),
+    db.meals.clear(),
+    db.mealPlan.clear(),
   ])
 })
 
@@ -162,6 +164,27 @@ describe('a sentence, written', () => {
     expect(await db.journal.get('2026-12-10')).toMatchObject({ mood: 5 })
     await again()
     expect(await db.journal.get('2026-12-10')).toBeUndefined()
+  })
+
+  it("a meal goes into the week's plan: the user's own, or a new one; undo puts the plan back", async () => {
+    await db.meals.add({ id: 'm1', name: 'Μουσακάς', slots: ['dinner'], ingredients: ['1 μελιτζάνα'], recipe: '', createdAt: 1 })
+    await db.mealPlan.put({ id: '2026-12-12:dinner', date: '2026-12-12', slot: 'dinner', mealId: null, cheat: true })
+    // NOW is Friday 11/12: "αύριο" is Saturday, "την Κυριακή" the 13th.
+    const s = sentence('αύριο βραδινό μουσακά, την Κυριακή μεσημεριανό φακές και πρωινό cheat meal')
+    expect(s.items.map((i) => i.kind)).toEqual(['meal', 'meal', 'meal'])
+    const undo = await writeSentence(s, 'revolut', [], NOW)
+    const plan = (await db.mealPlan.toArray()).sort((a, b) => a.id.localeCompare(b.id))
+    const lentils = (await db.meals.toArray()).find((m) => m.name === 'Φακές')
+    expect(lentils).toMatchObject({ slots: ['lunch'], ingredients: [], recipe: '' })
+    expect(plan).toEqual([
+      { id: '2026-12-11:breakfast', date: '2026-12-11', slot: 'breakfast', mealId: null, cheat: true },
+      { id: '2026-12-12:dinner', date: '2026-12-12', slot: 'dinner', mealId: 'm1', cheat: false },
+      { id: '2026-12-13:lunch', date: '2026-12-13', slot: 'lunch', mealId: lentils!.id, cheat: false },
+    ])
+    expect(isWritable(s.items[0], ['diet'])).toBe(false)
+    await undo()
+    expect(await db.mealPlan.toArray()).toEqual([{ id: '2026-12-12:dinner', date: '2026-12-12', slot: 'dinner', mealId: null, cheat: true }])
+    expect((await db.meals.toArray()).map((m) => m.name)).toEqual(['Μουσακάς'])
   })
 
   it('an event over several days keeps its last day, into the new year', async () => {

@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.86.0',
+    things: [
+      {
+        art: 'meal',
+        title: 'Το πρόγραμμα φαγητού με μια πρόταση',
+        text: 'Στο + ή στη Siri: «αύριο βραδινό μουσακάς», «την Κυριακή μεσημεριανό cheat meal». Βρίσκει το φαγητό στα δικά σου, ή το προσθέτει καινούργιο.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.85.0',
     things: [
       {

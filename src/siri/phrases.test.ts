@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatChapters } from '../jw/books'
 import { checklistDoc } from '../notes/model'
+import { SLOTS } from '../diet/model'
 import { ENERGY, MOODS } from '../lib/journal'
 import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
 import { DEFAULT_ACCOUNTS, EXPENSE_CATEGORIES } from '../finance/model'
@@ -30,6 +31,10 @@ import {
   parseTransfer,
   learnKey,
   noteCategory,
+  parseMeal,
+  findMeal,
+  mealText,
+  SLOT_NAMES,
   sentenceText,
   type SentenceItem,
   type SpokenAccount,
@@ -487,6 +492,50 @@ describe('a note', () => {
     const item = parseSentence('ψώνια γάλα, αυγά', accounts).items[0]
     expect(sentenceText([item], () => '')).toBe('λίστα «Ψώνια» με 2 πράγματα')
     expect(item.kind === 'note' && noteDoc(item.note)).toEqual(checklistDoc(['Γάλα', 'Αυγά']))
+  })
+})
+
+describe('a meal of the plan', () => {
+  it('the meal of the day, its day and what is eaten', () => {
+    expect(parseMeal('αύριο βραδινό μουσακάς')).toEqual({ slot: 'dinner', day: { inDays: 1 }, name: 'Μουσακάς', cheat: false })
+    expect(parseMeal('την Κυριακή μεσημεριανό cheat meal')).toEqual({ slot: 'lunch', day: { weekday: 6 }, name: '', cheat: true })
+    expect(parseMeal('για πρωινό αυγά με τοστ')).toEqual({ slot: 'breakfast', day: null, name: 'Αυγά με τοστ', cheat: false })
+    expect(parseMeal('το δείπνο της Τρίτης θα φάμε κοτόπουλο')).toMatchObject({ slot: 'dinner', name: 'Της Τρίτης κοτόπουλο' })
+    expect(parseMeal('15/12 βραδινό γεμιστά')).toMatchObject({ day: { day: 15, month: 12 }, name: 'Γεμιστά' })
+  })
+
+  it('not a meal: with a time it is an event, with money an expense; nothing eaten is nothing', () => {
+    expect(parseMeal('βραδινό στις 9 με τον Νίκο')).toBeNull()
+    expect(parseMeal('πρωινό τρέξιμο 30 λεπτά')).toBeNull()
+    expect(parseMeal('πρωινό 3,50')).toBeNull()
+    expect(parseMeal('αύριο βραδινό')).toBeNull()
+    expect(parseSentence('αύριο βραδινό στις 9 με τον Νίκο', accounts).items[0]).toMatchObject({ kind: 'event' })
+    expect(parseSentence('πρωινό 3,50', accounts).items[0]).toMatchObject({ kind: 'expense', expense: { amount: 350, note: 'Πρωινό' } })
+  })
+
+  it('in a sentence: what follows a meal is eaten too, unless it costs money', () => {
+    const s = parseSentence('χθες μεσημεριανό μπριζόλα και σαλάτα και καφές 3', accounts)
+    expect(s.daysAgo).toBe(1)
+    expect(s.items).toMatchObject([
+      { kind: 'meal', meal: { slot: 'lunch', day: null, name: 'Μπριζόλα και σαλάτα' } },
+      { kind: 'expense', expense: { category: 'coffee', amount: 300 } },
+    ])
+    expect(sentenceText(parseSentence('αύριο βραδινό μουσακάς', accounts).items, () => '')).toBe('βραδινό αύριο: Μουσακάς')
+    expect(mealText({ slot: 'lunch', day: { weekday: 6 }, name: '', cheat: true })).toBe('μεσημεριανό την Κυριακή: cheat meal')
+  })
+
+  it("the user's meal a name says", () => {
+    const meals = [{ name: 'Μουσακάς' }, { name: 'Κοτόπουλο με ρύζι' }, { name: 'Σουβλάκι' }, { name: 'Ρύζι' }]
+    expect(findMeal(meals, 'μουσακά')?.name).toBe('Μουσακάς')
+    expect(findMeal(meals, 'Κοτόπουλο')?.name).toBe('Κοτόπουλο με ρύζι')
+    expect(findMeal(meals, 'σουβλάκια')?.name).toBe('Σουβλάκι')
+    expect(findMeal(meals, 'ρύζι')?.name).toBe('Ρύζι')
+    expect(findMeal(meals, 'φακές')).toBeNull()
+    expect(findMeal(meals, '')).toBeNull()
+  })
+
+  it('the meals of the day are named as in the diet section', () => {
+    expect(SLOTS.map((s) => SLOT_NAMES[s.id])).toEqual(SLOTS.map((s) => s.label))
   })
 })
 

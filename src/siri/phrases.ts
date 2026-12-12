@@ -863,6 +863,84 @@ export function feelingText(f: SpokenFeeling): string {
 
 // ---------- a whole sentence: "χθες καφές 3,50 και 1 ώρα έργο" ----------
 
+// ---------- a meal of the plan: "αύριο βραδινό μουσακάς", "την Κυριακή μεσημεριανό cheat meal" ----------
+
+export type SpokenSlot = 'breakfast' | 'lunch' | 'dinner'
+/** As in diet/model SLOTS (a test keeps them the same). */
+export const SLOT_NAMES: Record<SpokenSlot, string> = { breakfast: 'Πρωινό', lunch: 'Μεσημεριανό', dinner: 'Βραδινό' }
+
+export interface SpokenMeal {
+  slot: SpokenSlot
+  /** null: the sentence's day (today, or "χθες"). */
+  day: EventDay | null
+  /** As said ("Μουσακάς"); '' for a cheat meal. */
+  name: string
+  cheat: boolean
+}
+
+const SLOT_WORDS: Record<string, SpokenSlot> = {
+  πρωινο: 'breakfast',
+  μεσημεριανο: 'lunch',
+  βραδινο: 'dinner',
+  δειπνο: 'dinner',
+}
+const EAT_WORDS = new Set(['θα', 'φαω', 'φαμε', 'εφαγα', 'φαγαμε', 'τρωω', 'τρωμε', 'εχουμε', 'εχω', 'εχει', 'φτιαχνω', 'φτιαχνουμε', 'μαγειρευω', 'μαγειρευουμε', 'φαγητο', 'ειναι', 'σημερα'])
+const CHEAT = /^(cheat|τσιτ)$/
+
+/** A meal's name of the day ("πρωινό", "βραδινό"), with no money and no time ("βραδινό στις 9" is an event). */
+function isMeal(list: Token[]): boolean {
+  return (
+    !hasMoney(list) &&
+    list.some((t) => Object.hasOwn(SLOT_WORDS, t.norm)) &&
+    !list.some((t, i) => isTimeWord(t) || /^\d{1,2}:\d{2}$/.test(t.norm) || (isAt(t) && /^\d/.test(list[i + 1]?.norm ?? '')))
+  )
+}
+
+/** "αύριο βραδινό μουσακάς" → dinner, tomorrow, "Μουσακάς". Null without a meal of the day or what is eaten. */
+export function parseMeal(text: string): SpokenMeal | null {
+  const list = tokens(text)
+  if (!isMeal(list)) return null
+  const used = new Set<number>()
+  let slot: SpokenSlot | null = null
+  let day: EventDay | null = null
+  for (let i = 0; i < list.length; i++) {
+    const n = list[i].norm
+    if (!slot && Object.hasOwn(SLOT_WORDS, n)) {
+      slot = SLOT_WORDS[n]
+      used.add(i)
+      continue
+    }
+    const found: { day: EventDay; words: number } | null = day ? null : dayOf(list, i)
+    if (found) {
+      day = found.day
+      for (let w = 0; w < found.words; w++) used.add(i + w)
+      i += found.words - 1
+    } else if (EAT_WORDS.has(n)) used.add(i)
+  }
+  // "την Τρίτη", "για πρωινό", "το βραδινό".
+  for (let i = list.length - 2; i >= 0; i--) if (used.has(i + 1) && (LEAD_WORDS.has(list[i].norm) || list[i].norm === 'για')) used.add(i)
+  const rest = trimFiller(list.filter((_, i) => !used.has(i)))
+  if (!slot || !rest.length) return null
+  const cheat = rest.some((t) => CHEAT.test(t.norm))
+  return { slot, day, name: cheat ? '' : capitalize(rest.map((t) => t.text).join(' ')), cheat }
+}
+
+/** The user's meal a name says: the same name, else one that starts with it, or it with the meal's ("σουβλάκια"). */
+export function findMeal<T extends { name: string }>(meals: T[], said: string): T | null {
+  const n = normalize(said).trim()
+  if (!n) return null
+  const names = meals.map((m) => normalize(m.name).trim())
+  let i = names.indexOf(n)
+  if (i < 0) i = names.findIndex((m) => Math.min(m.length, n.length) >= 4 && (m.startsWith(n) || n.startsWith(m)))
+  return i >= 0 ? meals[i] : null
+}
+
+/** "βραδινό αύριο: Μουσακάς". */
+export function mealText(meal: SpokenMeal): string {
+  const when = dayText(meal.day)
+  return `${SLOT_NAMES[meal.slot].toLowerCase()}${when ? ` ${when}` : ''}: ${meal.cheat ? 'cheat meal' : meal.name}`
+}
+
 export type SentenceItem =
   | { kind: 'expense'; said: string; expense: SpokenExpense }
   | { kind: 'income'; said: string; income: SpokenIncome }
@@ -875,6 +953,7 @@ export type SentenceItem =
   | { kind: 'bible'; said: string; reading: SpokenReading }
   | { kind: 'note'; said: string; note: SpokenNote }
   | { kind: 'feeling'; said: string; feeling: SpokenFeeling }
+  | { kind: 'meal'; said: string; meal: SpokenMeal }
   | { kind: 'unknown'; said: string }
 
 export interface Sentence {
@@ -894,6 +973,7 @@ type PieceKind =
   | 'workout'
   | 'bible'
   | 'feeling'
+  | 'meal'
   | 'other'
   | 'numbers'
 
@@ -916,6 +996,7 @@ function kindOf(piece: string, exercises: SpokenExercise[]): PieceKind {
   if (isReading(list)) return 'bible'
   if (list.some(isTransferWord)) return 'transfer'
   if (list.some(isIncomeWord)) return 'income'
+  if (isMeal(list)) return 'meal'
   if (looksLikeEvent(list)) return 'event'
   if (!hasMoney(list) && list.some(isWorkoutWord) && list.some(isTimeWord)) return 'workout'
   if (!hasMoney(list) && list.some((t) => t.norm.startsWith('νερ') || t.norm.startsWith('ποτηρ'))) return 'water'
@@ -938,6 +1019,9 @@ function pieces(text: string, exercises: SpokenExercise[]): { text: string; kind
   })
   const out: { text: string; kind: PieceKind }[] = []
   raw.forEach((piece, i) => {
+    // "βραδινό μπριζόλα και σαλάτα": what follows a meal, with no number (an amount), is eaten too.
+    const prevOut = out[out.length - 1]
+    if (kinds[i] === 'other' && prevOut?.kind === 'meal' && !/\d/.test(piece)) return void (prevOut.text += ` και ${piece}`)
     if (kinds[i] !== 'numbers') return void out.push({ text: piece, kind: kinds[i] })
     const list = tokens(piece)
     const prev = out[out.length - 1]
@@ -998,6 +1082,10 @@ export function parseSentence(
     if (kind === 'feeling') {
       const feeling = parseFeeling(said)
       if (feeling) return { kind, said, feeling }
+    }
+    if (kind === 'meal') {
+      const meal = parseMeal(said)
+      if (meal) return { kind, said, meal }
     }
     if (kind === 'water') {
       const n = tokens(said).find((t) => /^\d+$/.test(t.norm))
@@ -1079,6 +1167,8 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
           return item.reading.chapters.length ? `ανάγνωση ${formatChapters(item.reading.chapters)}` : ''
         case 'feeling':
           return feelingText(item.feeling)
+        case 'meal':
+          return mealText(item.meal)
         case 'note':
           return item.note.lines
             ? `λίστα «${item.note.title}» με ${item.note.lines.length === 1 ? '1 πράγμα' : `${item.note.lines.length} πράγματα`}`
@@ -1265,16 +1355,20 @@ export function parseEvent(text: string): SpokenEvent | null {
 
 /** "αύριο στις 10:00", "την Τρίτη", "15/12 στις 18:30" ('' for the sentence's day, all day). */
 export function eventWhen(event: SpokenEvent): string {
-  const d = event.day
-  const day = !d
+  const day = dayText(event.day)
+  const span = event.until && !event.time ? ` έως ${event.until.day}/${event.until.month}` : ''
+  return [day + span, event.time && `στις ${event.time}`].filter(Boolean).join(' ')
+}
+
+/** "αύριο", "την Τρίτη", "15/12"; '' for the sentence's day. */
+function dayText(d: EventDay | null): string {
+  return !d
     ? ''
     : 'inDays' in d
       ? (['σήμερα', 'αύριο', 'μεθαύριο'][d.inDays] ?? '')
       : 'weekday' in d
         ? WEEKDAY_ON[d.weekday]
         : `${d.day}/${d.month}`
-  const span = event.until && !event.time ? ` έως ${event.until.day}/${event.until.month}` : ''
-  return [day + span, event.time && `στις ${event.time}`].filter(Boolean).join(' ')
 }
 
 /** The event's date, 'YYYY-MM-DD', from today's ('YYYY-MM-DD'); null for a date that does not exist (31/2). */

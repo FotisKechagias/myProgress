@@ -6,7 +6,8 @@ import type { ArtName } from '../components/artNames'
 import TopBar, { SaveButton } from '../components/TopBar'
 import { accountChoices, pickAccount } from '../finance/accounts'
 import { AccountPicker } from '../finance/components'
-import { getMeta, setMeta } from '../db'
+import { db, getMeta, setMeta } from '../db'
+import { CHEAT_LABEL } from '../diet/model'
 import { CATEGORY_ORDER, accountLabel, categoryInfo, formatMoney, type AccountId, type ExpenseCategory } from '../finance/model'
 import { useAccounts } from '../finance/useAccounts'
 import { addDays, formatDayMonth, formatWeekdayDayMonth, fromKey, toKey } from '../lib/date'
@@ -21,6 +22,8 @@ import { formatChapters, getPlan } from '../jw/bible'
 import {
   eventDate,
   eventEnd,
+  findMeal,
+  SLOT_NAMES,
   formatMinutes,
   parseSentence,
   resolveReading,
@@ -48,6 +51,7 @@ const EXAMPLES: { text: string; kind: string; module?: ModuleId }[] = [
   { text: '40 κάμψεις σε 10 λεπτά', kind: 'προπονήσεις', module: 'workout' },
   { text: 'σημείωση: πάρε γάλα', kind: 'σημειώσεις', module: 'notes' },
   { text: 'διάθεση καλή', kind: 'διάθεση' },
+  { text: 'αύριο βραδινό μουσακάς', kind: 'πρόγραμμα φαγητού', module: 'diet' },
 ]
 
 interface Row {
@@ -65,6 +69,7 @@ export default function QuickEntryPage() {
   const hiddenList = useLiveQuery(getHiddenModules, [])
   const exerciseList = useLiveQuery(exercisesStore.get, [])
   const planRow = useLiveQuery(async () => ({ plan: (await getPlan()) ?? null }), [])
+  const meals = useLiveQuery(() => db.meals.toArray(), []) ?? []
   const learnedRow = useLiveQuery(async () => ({ words: (await getMeta<LearnedWords>(LEARNED_KEY)) ?? {} }), [])
   const [open, setOpen] = useState<string | null>(null)
   const accounts = useAccounts()
@@ -169,6 +174,19 @@ export default function QuickEntryPage() {
           meta: end
             ? `${formatWeekdayDayMonth(fromKey(on)!)} έως ${formatDayMonth(fromKey(end)!)} · ${days} μέρες`
             : `${formatWeekdayDayMonth(fromKey(on)!)} · ${item.event.time ?? 'όλη μέρα'}`,
+        }
+      }
+      case 'meal': {
+        const m = item.meal
+        const on = eventDate(m.day, toKey(new Date()), sentence.daysAgo)
+        if (!on) return { art: 'idea', title: `«${item.said}»`, meta: 'Αυτή η μέρα δεν υπάρχει, δεν θα γραφτεί.', left: true }
+        const known = m.cheat ? null : findMeal(meals, m.name)
+        return {
+          art: 'meal',
+          title: m.cheat ? CHEAT_LABEL : (known?.name ?? m.name),
+          meta: [`${SLOT_NAMES[m.slot]}, ${formatWeekdayDayMonth(fromKey(on)!)}`, !m.cheat && !known && 'νέο φαγητό']
+            .filter(Boolean)
+            .join(' · '),
         }
       }
       case 'workout': {

@@ -251,6 +251,24 @@ describe('what Siri hears', () => {
     ])
   })
 
+  it("a meal goes into the week's plan: the user's own meal, or a new one", async () => {
+    const key = await newKey()
+    await pushRow('meals', 'm1', { id: 'm1', name: 'Μουσακάς', slots: ['dinner'], ingredients: [], recipe: '', createdAt: 1 })
+    const reply = await say(key, 'sentence', 'αύριο βραδινό μουσακά και μεσημεριανό φακές')
+    expect(reply.text).toBe('Έγραψα: βραδινό αύριο: Μουσακά, μεσημεριανό: Φακές.')
+    const lentils = (await rows('meals')).find((m) => m.name === 'Φακές')
+    expect(lentils).toMatchObject({ slots: ['lunch'], ingredients: [], recipe: '' })
+    expect(await rows('mealPlan')).toEqual(
+      expect.arrayContaining([
+        { id: '2026-12-08:dinner', date: '2026-12-08', slot: 'dinner', mealId: 'm1', cheat: false },
+        { id: '2026-12-07:lunch', date: '2026-12-07', slot: 'lunch', mealId: lentils?.id, cheat: false },
+      ]),
+    )
+    // Said again, the new meal is found, not made twice.
+    await say(key, 'sentence', 'την Τετάρτη μεσημεριανό φακές')
+    expect((await rows('meals')).filter((m) => m.name === 'Φακές')).toHaveLength(1)
+  })
+
   it("mood and energy go into the day's row, each kept when the other is said", async () => {
     const key = await newKey()
     expect((await say(key, 'sentence', 'διάθεση καλή')).text).toBe('Έγραψα: διάθεση Καλά.')
@@ -322,11 +340,14 @@ describe('what Siri hears', () => {
     expect((await say(key, 'service', '1 ώρα')).text).toBe('Έργο: 1 ώρα.')
     expect((await say(key, 'study', 'React 45 λεπτά')).text).toBe('Μελέτη 45 λεπτά, React.')
     expect((await say(key, 'sentence', 'χθες καφές 2 και 30 λεπτά έργο')).text).toBe('Έγραψα για χθες: Καφές 2 €, έργο 30 λεπτά.')
-    // Field service waits in the inbox: the worker cannot add to the day's sealed row.
+    expect((await say(key, 'sentence', 'αύριο βραδινό μουσακάς')).text).toBe('Έγραψα: βραδινό αύριο: Μουσακάς.')
+    // Field service and meals wait in the inbox: the worker cannot read the day's row, nor the meals.
     expect(await rows('service')).toEqual([])
+    expect(await rows('mealPlan')).toEqual([])
     expect(await opened('inbox')).toEqual([
       expect.objectContaining({ kind: 'service', date: '2026-12-07', minutes: 60 }),
       expect.objectContaining({ kind: 'service', date: '2026-12-06', minutes: 30 }),
+      expect.objectContaining({ kind: 'meal', date: '2026-12-08', slot: 'dinner', name: 'Μουσακάς', cheat: false }),
     ])
     expect(await opened('waterLogs')).toEqual([expect.objectContaining({ drank: true })])
   })

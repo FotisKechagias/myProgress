@@ -1,6 +1,7 @@
 // A whole sentence at once ("χθες καφές 3,50 και 1 ώρα έργο", typed or dictated): its entries are written
 // as the sections write them, on the day it says, and can all be taken back together.
 import { db } from '../db'
+import { planId, type PlanEntry } from '../diet/model'
 import type { AccountId, ExpenseCategory } from '../finance/model'
 import type { ModuleId } from '../modules'
 import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
@@ -8,6 +9,7 @@ import {
   eventDate,
   eventEnd,
   expenseNote,
+  findMeal,
   noteDoc,
   noteText,
   workoutReady,
@@ -31,6 +33,7 @@ export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, Modul
   bible: 'jw',
   note: 'notes',
   feeling: null,
+  meal: 'diet',
 }
 
 /** The kind's section is hidden. */
@@ -72,7 +75,9 @@ export async function writeSentence(
     workouts: [] as string[],
     bibleReads: [] as number[],
     notes: [] as string[],
+    meals: [] as string[],
   }
+  const planBefore = new Map<string, PlanEntry | undefined>()
   const serviceBefore = new Map<string, number | undefined>()
   let journalBefore: { had: JournalDay | undefined } | null = null
 
@@ -86,6 +91,8 @@ export async function writeSentence(
     db.bibleReads,
     db.notes,
     db.journal,
+    db.meals,
+    db.mealPlan,
   ]
   await db.transaction('rw', tables, async () => {
     for (const item of sentence.items) {
@@ -205,6 +212,22 @@ export async function writeSentence(
           updatedAt: now.getTime(),
         })
         created.notes.push(id)
+      } else if (item.kind === 'meal') {
+        // In the week's plan, on its day: one of the user's meals, or a new one by the name said.
+        const m = item.meal
+        const on = eventDate(m.day, toKey(now), sentence.daysAgo)
+        if (!on) continue
+        let mealId: string | null = null
+        if (!m.cheat) {
+          mealId = findMeal(await db.meals.toArray(), m.name)?.id ?? null
+          if (!mealId) {
+            await db.meals.add({ id, name: m.name, slots: [m.slot], ingredients: [], recipe: '', createdAt: now.getTime() })
+            created.meals.push((mealId = id))
+          }
+        }
+        const key = planId(on, m.slot)
+        if (!planBefore.has(key)) planBefore.set(key, await db.mealPlan.get(key))
+        await db.mealPlan.put({ id: key, date: on, slot: m.slot, mealId, cheat: m.cheat })
       } else if (item.kind === 'feeling') {
         // The day's answers, as on the day's close: what is not said stays.
         const had = await db.journal.get(date)
@@ -221,6 +244,11 @@ export async function writeSentence(
       await db.workouts.bulkDelete(created.workouts)
       await db.bibleReads.bulkDelete(created.bibleReads)
       await db.notes.bulkDelete(created.notes)
+      for (const [key, entry] of planBefore) {
+        if (entry) await db.mealPlan.put(entry)
+        else await db.mealPlan.delete(key)
+      }
+      await db.meals.bulkDelete(created.meals)
       if (journalBefore?.had) await db.journal.put({ ...journalBefore.had, updatedAt: Date.now() })
       else if (journalBefore) await db.journal.delete(date)
       await db.waterLogs.bulkDelete(created.waterLogs)
@@ -257,6 +285,8 @@ export function rememberItems(items: SentenceItem[], now = Date.now()): void {
   const list = readUsed()
   for (const item of items) {
     if (item.kind === 'unknown' || item.kind === 'event' || item.kind === 'note') continue
+    // "αύριο βραδινό…" is another day every time; "πρωινό αυγά" is the same.
+    if (item.kind === 'meal' && item.meal.day) continue
     const said = item.said.trim().replace(/\s+/g, ' ')
     const key = said.toLocaleLowerCase('el')
     const found = list.find((u) => u.said.toLocaleLowerCase('el') === key)
