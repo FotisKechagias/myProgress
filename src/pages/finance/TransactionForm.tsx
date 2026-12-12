@@ -155,6 +155,18 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
     goBack()
   }
 
+  // The same again, now: another coffee, the weekly shop. Not a fixed expense's own entry.
+  async function again() {
+    if (!existing) return
+    const copy: Transaction = { ...existing, id: newId(), date: toKey(new Date()), time: nowTime(), createdAt: Date.now() }
+    delete copy.fixedId
+    await saveTransaction(copy)
+    showToast('Γράφτηκε ξανά σήμερα', {
+      action: { label: 'Αναίρεση', run: () => void db.transactions.delete(copy.id) },
+    })
+    goBack()
+  }
+
   const title = existing ? 'Επεξεργασία' : kind === 'income' ? 'Νέο έσοδο' : kind === 'transfer' ? 'Νέα μεταφορά' : 'Νέο έξοδο'
 
   return (
@@ -264,6 +276,12 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
           <button type="submit" className="btn btn-primary" disabled={saving}>
             Αποθήκευση
           </button>
+          {existing && (
+            <button type="button" className="btn btn-plain" onClick={() => void again()}>
+              <Icon name="copy" size={20} />
+              Ξανά σήμερα
+            </button>
+          )}
           {existing && (
             <button type="button" className="btn btn-danger" onClick={handleDelete}>
               <Icon name="trash" size={20} />

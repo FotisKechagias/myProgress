@@ -17,6 +17,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.66.0',
+    things: [
+      {
+        art: 'calendar',
+        title: 'Αντιγραφή συμβάντος',
+        text: 'Άνοιξε ένα συμβάν και πάτα «Αντιγραφή»: ίδιος τίτλος, ώρα, τόπος και σημείωση, αλλάζεις μόνο τη μέρα.',
+        to: '/calendar',
+      },
+      {
+        art: 'wallet',
+        title: 'Ξανά σήμερα',
+        text: 'Σε μια κίνηση των Οικονομικών, «Ξανά σήμερα» τη γράφει ξανά με τη σημερινή μέρα, με ένα πάτημα.',
+        to: '/finance',
+      },
+    ],
+  },
+  {
     version: '0.65.0',
     things: [
       {

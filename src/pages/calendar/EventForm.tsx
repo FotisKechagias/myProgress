@@ -29,13 +29,20 @@ import { WEEKDAYS_SHORT, addDays, formatWeekdayDayMonth, fromKey, toKey } from '
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
 
-/** /calendar/event/new and /calendar/event/:id (?on=YYYY-MM-DD: the time of a repeating one that was tapped) */
+/**
+ * /calendar/event/new and /calendar/event/:id (?on=YYYY-MM-DD: the time of a repeating one that was tapped).
+ * New with ?copy=<id>: starts as a copy of that event.
+ */
 export default function EventFormPage() {
   const { id } = useParams()
+  const [params] = useSearchParams()
+  const copyId = id ? null : params.get('copy')
   const existing = useLiveQuery(() => (id ? db.events.get(id).then((e) => e ?? null) : null), [id])
+  const template = useLiveQuery(() => (copyId ? db.events.get(copyId).then((e) => e ?? null) : null), [copyId])
   if (id && existing === undefined) return null
   if (id && existing === null) return <Navigate to="/calendar" replace />
-  return <EventForm key={id ?? 'new'} existing={existing ?? undefined} />
+  if (copyId && template === undefined) return null
+  return <EventForm key={id ?? `new-${copyId ?? ''}`} existing={existing ?? undefined} template={template ?? undefined} />
 }
 
 const nextFullHour = () => `${String((new Date().getHours() + 1) % 24).padStart(2, '0')}:00`
@@ -44,7 +51,7 @@ const decode = (value: string) => (value === 'none' ? null : Number(value))
 
 type Scope = 'once' | 'all'
 
-function EventForm({ existing }: { existing?: CalendarEvent }) {
+function EventForm({ existing, template }: { existing?: CalendarEvent; template?: CalendarEvent }) {
   const [params] = useSearchParams()
   const goBack = useGoBack('/calendar')
   const dateParam = params.get('date')
@@ -56,19 +63,23 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
   const once = scope === 'once' && !!occurrence
   const [onceDate, setOnceDate] = useState(occurrence ?? '')
 
-  const [title, setTitle] = useState(existing?.title ?? '')
-  const [date, setDate] = useState(existing?.date ?? (dateParam && fromKey(dateParam) ? dateParam : toKey(new Date())))
-  const [allDay, setAllDay] = useState(existing?.allDay ?? false)
-  const [time, setTime] = useState(existing?.time ?? nextFullHour())
-  const [repeat, setRepeat] = useState<Repeat>(existing?.repeat ?? 'none')
-  const [weekdays, setWeekdays] = useState<number[]>(existing?.weekdays ?? [])
-  const [reminder, setReminder] = useState<number | null>(existing ? existing.reminder : DEFAULT_TIMED_REMINDER)
-  const [note, setNote] = useState(existing?.note ?? '')
-  const [place, setPlace] = useState(existing?.place ?? '')
+  // A copy starts with everything of the event it copies, on the day it was opened from.
+  const base = existing ?? template
+  const [title, setTitle] = useState(base?.title ?? '')
+  const [date, setDate] = useState(
+    existing?.date ?? (dateParam && fromKey(dateParam) ? dateParam : (template?.date ?? toKey(new Date()))),
+  )
+  const [allDay, setAllDay] = useState(base?.allDay ?? false)
+  const [time, setTime] = useState(base?.time ?? nextFullHour())
+  const [repeat, setRepeat] = useState<Repeat>(base?.repeat ?? 'none')
+  const [weekdays, setWeekdays] = useState<number[]>(base?.weekdays ?? [])
+  const [reminder, setReminder] = useState<number | null>(base ? base.reminder : DEFAULT_TIMED_REMINDER)
+  const [note, setNote] = useState(base?.note ?? '')
+  const [place, setPlace] = useState(base?.place ?? '')
   // Not picked: the title gives the colour (and the picker shows which).
-  const [color, setColor] = useState<EventColor | undefined>(existing?.color)
-  const [duration, setDuration] = useState<number | null>(existing?.duration ?? null)
-  const [until, setUntil] = useState<string | null>(existing?.until ?? null)
+  const [color, setColor] = useState<EventColor | undefined>(base?.color)
+  const [duration, setDuration] = useState<number | null>(base?.duration ?? null)
+  const [until, setUntil] = useState<string | null>(base?.until ?? null)
   const [error, setError] = useState<string | null>(null)
   const notificationsOn = useLiveQuery(() => getMeta(PUSH_DEVICE_KEY).then(Boolean), [])
 
@@ -157,7 +168,8 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
   return (
     <main className="page" style={accentStyle('calendar')}>
       <TopBar back="/calendar" backLabel="Άκυρο" right={<SaveButton form="event-form" />} />
-      <h1 className="large-title">{existing ? 'Συμβάν' : 'Νέο συμβάν'}</h1>
+      <h1 className="large-title">{existing ? 'Συμβάν' : template ? 'Αντίγραφο' : 'Νέο συμβάν'}</h1>
+      {template && <p className="form-note copy-note">Ίδιο με «{template.title}». Άλλαξε τη μέρα ή ό,τι άλλο και αποθήκευσε.</p>}
 
       <form id="event-form" className="form" onSubmit={handleSubmit} noValidate>
         {existing && occurrence && (
@@ -337,6 +349,16 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
           <button type="submit" className="btn btn-primary">
             Αποθήκευση
           </button>
+          {existing && (
+            <Link
+              to={`/calendar/event/new?copy=${existing.id}&date=${occurrence ?? existing.date}`}
+              replace
+              className="btn btn-plain"
+            >
+              <Icon name="copy" size={20} />
+              Αντιγραφή
+            </Link>
+          )}
           {existing && (
             <button type="button" className="btn btn-danger" onClick={handleDelete}>
               <Icon name="trash" size={20} />

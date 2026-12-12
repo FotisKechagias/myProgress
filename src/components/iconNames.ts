@@ -65,3 +65,4 @@ export type IconName =
   | 'unpin'
   | 'place'
   | 'transfer'
+  | 'copy'
