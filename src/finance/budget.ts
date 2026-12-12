@@ -75,6 +75,13 @@ export function alertText(a: BudgetAlert): string {
     : `${label}: ${formatMoneyShort(a.spent)} από ${formatMoneyShort(a.limit)}`
 }
 
+/** Beside an expense of that category: "Όριο μήνα: 36 € από 40 €", "Όριο μήνα: 5 € πάνω από τα 40 €". */
+export function limitText(s: BudgetStatus): string {
+  return s.level === 'over'
+    ? `Όριο μήνα: ${formatMoneyShort(s.over)} πάνω από τα ${formatMoneyShort(s.limit)}`
+    : `Όριο μήνα: ${formatMoneyShort(s.spent)} από ${formatMoneyShort(s.limit)}`
+}
+
 /** This month's spending against the limits, for `today`. */
 export async function monthAlerts(today: Date): Promise<BudgetAlert[]> {
   const budgets = await getBudgets()

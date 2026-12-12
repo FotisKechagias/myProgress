@@ -8,6 +8,7 @@ import {
   budgetStatus,
   comparisonRange,
   getBudgets,
+  limitText,
   monthAlerts,
   monthlyAverages,
   previousMonth,
@@ -50,6 +51,9 @@ describe('budget status', () => {
     ])
     expect(plain(alertText(alerts[0]))).toBe('Ψυχαγωγία: 5 € πάνω από το όριο των 40 €')
     expect(plain(alertText(alerts[1]))).toBe('Καφές: 34 € από 40 €')
+    // Beside an expense of that category, its name is already there.
+    expect(plain(limitText(alerts[0]))).toBe('Όριο μήνα: 5 € πάνω από τα 40 €')
+    expect(plain(limitText(alerts[1]))).toBe('Όριο μήνα: 34 € από 40 €')
   })
 
   it('fixed expenses get no limit', () => {

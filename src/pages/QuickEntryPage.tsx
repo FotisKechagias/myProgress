@@ -5,12 +5,14 @@ import { Art } from '../components/Art'
 import type { ArtName } from '../components/artNames'
 import TopBar, { SaveButton } from '../components/TopBar'
 import { accountChoices, pickAccount } from '../finance/accounts'
+import { budgetStatus, getBudgets, limitText, type BudgetLevel } from '../finance/budget'
+import { summarize, transactionsBetween } from '../finance/data'
 import { AccountPicker } from '../finance/components'
 import { db, getMeta, setMeta } from '../db'
 import { CHEAT_LABEL } from '../diet/model'
 import { CATEGORY_ORDER, accountLabel, categoryInfo, formatMoney, type AccountId, type ExpenseCategory } from '../finance/model'
 import { useAccounts } from '../finance/useAccounts'
-import { addDays, formatDayMonth, formatDayMonthNumeric, formatWeekdayDayMonth, fromKey, nowTime, toKey } from '../lib/date'
+import { addDays, addMonths, endOfMonth, formatDayMonth, formatDayMonthNumeric, formatWeekdayDayMonth, fromKey, nowTime, toKey } from '../lib/date'
 import { getPriorities, mondayKey } from '../lib/priorities'
 import { haptic } from '../lib/haptics'
 import { getHiddenModules } from '../lib/hiddenModules'
@@ -57,6 +59,8 @@ interface Row {
   left?: boolean
   /** An expense whose category can be changed, and the word that will remember it. */
   learn?: { word: string; category: ExpenseCategory }
+  /** Its category's monthly limit, once close to it or past it: "Όριο μήνα: 52 € από 60 €". */
+  budget?: { text: string; level: BudgetLevel }
 }
 
 /** The + next to the tab bar: a whole sentence, typed or dictated, becomes its entries. */
@@ -71,6 +75,12 @@ export default function QuickEntryPage() {
     const monday = mondayKey(new Date())
     const next = toKey(addDays(fromKey(monday)!, 7))
     return { [monday]: await getPriorities(monday), [next]: await getPriorities(next) }
+  }, [])
+  // The limits, and this month's and last month's spending ("χθες" can be last month).
+  const spending = useLiveQuery(async () => {
+    const now = new Date()
+    const [budgets, list] = await Promise.all([getBudgets(), transactionsBetween(toKey(addMonths(now, -1)), toKey(endOfMonth(now)))])
+    return { budgets, list }
   }, [])
   const [open, setOpen] = useState<string | null>(null)
   const accounts = useAccounts()
@@ -113,6 +123,21 @@ export default function QuickEntryPage() {
       (i.kind === 'transfer' && !i.transfer.from),
   )
   const day = addDays(new Date(), -sentence.daysAgo)
+  // Each expense against its category's limit, with the ones before it in the sentence ("καφές 3 και καφές 2").
+  const budgetOf = new Map<SentenceItem, Row['budget']>()
+  if (spending) {
+    const month = toKey(day).slice(0, 7)
+    const spent = summarize(spending.list.filter((t) => t.date.startsWith(month))).byCategory
+    for (const item of writable) {
+      if (item.kind !== 'expense') continue
+      const category = item.expense.category as ExpenseCategory
+      const limit = spending.budgets[category]
+      if (!limit) continue
+      spent[category] += item.expense.amount
+      const status = budgetStatus(spent[category], limit)
+      if (status.level !== 'ok') budgetOf.set(item, { text: limitText(status), level: status.level })
+    }
+  }
   const examples = examplesFor(hidden)
   const kinds = [...new Set(examples.map((e) => e.kind))]
   // The user's own, once there are some (still understood, and not of a hidden section); else the examples.
@@ -129,8 +154,10 @@ export default function QuickEntryPage() {
       case 'expense': {
         const info = categoryInfo(item.expense.category)
         const word = learnKey(item.expense.note)
+        const budget = budgetOf.get(item)
         return {
           ...(word ? { learn: { word, category: item.expense.category as ExpenseCategory } } : {}),
+          ...(budget ? { budget } : {}),
           art: info.art,
           title: item.expense.note ?? info.label,
           meta: [
@@ -357,6 +384,7 @@ export default function QuickEntryPage() {
                   <span className="list-text">
                     <span className="list-title">{r.title}</span>
                     <span className="list-meta">{r.meta}</span>
+                    {r.budget && <span className={`list-meta budget-${r.budget.level}`}>{r.budget.text}</span>}
                   </span>
                 </>
               )

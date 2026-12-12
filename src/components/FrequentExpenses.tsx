@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { limitText, monthAlerts } from '../finance/budget'
 import { tint } from '../finance/components'
 import { deleteTransaction, newId, recentFrequentExpenses, saveTransaction, type FrequentExpense } from '../finance/data'
 import { accountLabel, categoryInfo, formatMoney } from '../finance/model'
 import { useAccounts } from '../finance/useAccounts'
-import { nowTime } from '../lib/date'
+import { fromKey, nowTime } from '../lib/date'
 import { showToast } from '../lib/toast'
 import { ArtBadge } from './Art'
 import { haptic } from '../lib/haptics'
@@ -16,7 +17,7 @@ interface Props {
   onSaved?: () => void
 }
 
-/** Saves a frequent expense again, with "Αναίρεση" in the message. */
+/** Saves a frequent expense again, with "Αναίρεση" in the message, and its category's limit once close to it. */
 export async function saveFrequent(f: FrequentExpense, date: string, time = nowTime()): Promise<void> {
   haptic()
   const id = newId()
@@ -31,7 +32,8 @@ export async function saveFrequent(f: FrequentExpense, date: string, time = nowT
     note: f.note,
     createdAt: Date.now(),
   })
-  showToast(`${f.note ?? categoryInfo(f.category).label} ${formatMoney(f.amount)}`, {
+  const alert = (await monthAlerts(fromKey(date) ?? new Date())).find((a) => a.category === f.category)
+  showToast(`${f.note ?? categoryInfo(f.category).label} ${formatMoney(f.amount)}${alert ? ` · ${limitText(alert)}` : ''}`, {
     label: 'Αναίρεση',
     run: () => void deleteTransaction(id),
   })
