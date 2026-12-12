@@ -133,7 +133,7 @@ const isCurrency = (t: Token | undefined) => !!t && CURRENCY.has(t.norm)
 const DECIMAL = /^(\d+)[.,](\d{1,2})$/
 /** Said after a number that is not money: "30 λεπτά", "2 ώρες", "5 χιλιόμετρα", "2 κιλά". */
 const UNIT_WORD =
-  /^(ωρ(α|εσ|ασ|ων)|λεπτ(α|ο|ου|ων)|δευτερολεπτ\p{L}*|τεταρτ(ο|α)|χιλιομετρ\p{L}*|χλμ|km|μετρα|κιλα|κιλο|kg|γραμμαρια|ποτηρι(α)?|φορεσ|σελιδεσ)$/u
+  /^(ωρ(α|εσ|ασ|ων)|λεπτ(α|ο|ου|ων)|δευτερολεπτ\p{L}*|τεταρτ(ο|α)|(η)?μερ(α|εσ)|(ε)?βδομαδ(α|εσ)|χιλιομετρ\p{L}*|χλμ|km|μετρα|κιλα|κιλο|kg|γραμμαρια|ποτηρι(α)?|φορεσ|σελιδεσ)$/u
 
 /** Finds the amount in cents and takes its words out: "3,50", "3 ευρώ και 50 λεπτά", "τρία πενήντα", "12 €". */
 function takeAmount(list: Token[]): number | null {
@@ -149,7 +149,10 @@ function takeAmount(list: Token[]): number | null {
     (t, at) => isInt(t) && (isCurrency(list[at + 1]) || isInt(list[at + 1]) || (list[at + 1]?.norm === 'και' && isInt(list[at + 2]))),
   )
   // Not "30 λεπτά" or "5 χιλιόμετρα", without euros said.
-  for (let k = list.length - 1; i < 0 && k >= 0; k--) if (isInt(list[k]) && !UNIT_WORD.test(list[k + 1]?.norm ?? '')) i = k
+  // Nor "στις 9": a time.
+  for (let k = list.length - 1; i < 0 && k >= 0; k--) {
+    if (isInt(list[k]) && !UNIT_WORD.test(list[k + 1]?.norm ?? '') && list[k - 1]?.norm !== 'στισ') i = k
+  }
   if (i < 0) return null
 
   let cents = Number(list[i].norm) * 100
@@ -1254,6 +1257,8 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
     return 'Λείπει τι φαγητό, π.χ. «βραδινό μουσακάς».'
   }
   if (list.some(isDepositWord) && list.some(isNumber)) return 'Λείπει σε ποιον λογαριασμό, π.χ. «κατάθεση 100 στην Πειραιώς».'
+  // "αύριο στις 9": a day and a time, but not what it is.
+  if (!hasMoney(list) && !parseEvent(said) && parseEvent(`${said} τίτλος`)) return `Λείπει τι είναι, π.χ. «${shown} γιατρός».`
   if (list.some((t) => isNumber(t))) return null
   if (list.some(isTransferWord) || list.some(isIncomeWord) || findCategory(trimFiller(list), learned)) {
     return `Λείπει το ποσό, π.χ. «${shown} 5».`
@@ -1317,7 +1322,13 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
 // ---------- an event: "αύριο 10:00 οδοντίατρος", "την Τρίτη στις 6 καφές με τον Νίκο" ----------
 
 /** When an event is: some days after today, the coming weekday (0 = Monday), or a date. */
-export type EventDay = { inDays: number } | { weekday: number } | { month: number; day: number }
+export type EventDay =
+  | { inDays: number }
+  /** `next`: "την άλλη Τρίτη", a week after the coming one. */
+  | { weekday: number; next?: boolean }
+  | { month: number; day: number }
+  /** "στις 15 του μήνα", "κάθε 1 του μήνα": the next such day. */
+  | { monthDay: number }
 
 export interface SpokenEvent {
   title: string
@@ -1393,9 +1404,16 @@ function joinEvery(text: string): string {
 }
 
 /** "κάθε Τρίτη", "κάθε μέρα", "κάθε βράδυ" (every day; the part of the day stays for the time) at `i`. */
-function repeatAt(list: Token[], i: number): { repeat: SpokenRepeat; weekdays?: number[]; words: number } | null {
+function repeatAt(
+  list: Token[],
+  i: number,
+): { repeat: SpokenRepeat; weekdays?: number[]; monthDay?: number; words: number } | null {
   if (list[i]?.norm !== 'καθε' || !list[i + 1]) return null
   const n = list[i + 1].norm
+  if (n === 'σαββατοκυριακο') return { repeat: 'weekly', weekdays: [5, 6], words: 2 }
+  if (n === 'καθημερινη') return { repeat: 'weekly', weekdays: [0, 1, 2, 3, 4], words: 2 }
+  const monthDay = monthDayAt(list, i + 1)
+  if (monthDay) return { repeat: 'monthly', monthDay: monthDay.day, words: 1 + monthDay.words }
   const days = n.split('_').map((w) => WEEKDAY_WORDS.indexOf(w))
   if (days.every((d) => d >= 0)) return { repeat: 'weekly', weekdays: [...new Set(days)].sort(), words: 2 }
   if (Object.hasOwn(REPEAT_WORDS, n)) return { repeat: REPEAT_WORDS[n], words: 2 }
@@ -1424,7 +1442,7 @@ export function repeatText(event: SpokenEvent): string {
       return names.length ? `κάθε ${names.length > 1 ? `${names.slice(0, -1).join(', ')} και ${names.at(-1)}` : names[0]}` : 'κάθε εβδομάδα'
     }
     case 'monthly':
-      return 'κάθε μήνα'
+      return event.day && 'monthDay' in event.day ? `κάθε ${event.day.monthDay} του μήνα` : 'κάθε μήνα'
     case 'yearly':
       return 'κάθε χρόνο'
     default:
@@ -1531,9 +1549,35 @@ function halfHours(text: string): string {
     .replace(/(στις\s+)(\d{1,2})\s+παρ[αά]\s+τ[εέ]ταρτο/giu, (_, at: string, h: string) => `${at}${(Number(h) + 23) % 24}:45`)
 }
 
+/** "15 του μήνα", "1η του μήνα" at `i`. */
+function monthDayAt(list: Token[], i: number): { day: number; words: number } | null {
+  const n = /^(\d{1,2})(η|ησ)?$/.exec(list[i]?.norm ?? '')
+  if (!n || list[i + 1]?.norm !== 'του' || list[i + 2]?.norm !== 'μηνα') return null
+  const day = Number(n[1])
+  return day >= 1 && day <= 31 ? { day, words: 3 } : null
+}
+
+const NEXT_WORDS = new Set(['αλλη', 'αλλο'])
+const COMING_WORDS = new Set(['επομενη', 'επομενο', 'ερχομενη', 'ερχομενο'])
+
 function dayOf(list: Token[], i: number): { day: EventDay; words: number } | null {
   const n = list[i].norm
   if (Object.hasOwn(FUTURE_WORDS, n)) return { day: { inDays: FUTURE_WORDS[n] }, words: 1 }
+  // "σε 3 μέρες", "σε δύο εβδομάδες", "μετά από 10 μέρες".
+  const lead = n === 'σε' ? 1 : n === 'μετα' && list[i + 1]?.norm === 'απο' ? 2 : 0
+  const count = Number(list[i + lead]?.norm)
+  const unit = list[i + lead + 1]?.norm ?? ''
+  const per = /^(η)?μερ(α|εσ)$/.test(unit) ? 1 : /^(ε)?βδομαδ(α|εσ)$/.test(unit) ? 7 : 0
+  if (lead && per && Number.isInteger(count) && count >= 1 && count * per <= 366) {
+    return { day: { inDays: count * per }, words: lead + 2 }
+  }
+  // "την επόμενη Τρίτη" is the coming one; "την άλλη Τρίτη" the one after.
+  const weekday = WEEKDAY_WORDS.indexOf(list[i + 1]?.norm ?? '')
+  if (weekday >= 0 && (NEXT_WORDS.has(n) || COMING_WORDS.has(n))) {
+    return { day: NEXT_WORDS.has(n) ? { weekday, next: true } : { weekday }, words: 2 }
+  }
+  const monthDay = monthDayAt(list, i)
+  if (monthDay) return { day: { monthDay: monthDay.day }, words: monthDay.words }
   if (WEEKDAY_WORDS.includes(n)) return { day: { weekday: WEEKDAY_WORDS.indexOf(n) }, words: 1 }
   const date = DATE.exec(n)
   const month = MONTH_WORDS.indexOf(list[i + 1]?.norm ?? '')
@@ -1599,6 +1643,14 @@ export function parseEvent(text: string): SpokenEvent | null {
     every = repeatAt(list, i)
     for (let w = 0; every && w < every.words; w++) used.add(i + w)
   }
+  // "κάθε μήνα στις 1 ενοίκιο": the day of the month, not 13:00 (unless "στις 9 το πρωί", "στις 10:00").
+  let monthDay = every?.monthDay ?? 0
+  for (let i = 0; every?.repeat === 'monthly' && !monthDay && i < list.length; i++) {
+    const n = /^(\d{1,2})(η|ησ)?$/.exec(list[i].norm)
+    if (used.has(i) || !isAt(list[i - 1]) || !n || partAfter(list, i) || Number(n[1]) > 31) continue
+    monthDay = Number(n[1])
+    used.add(i)
+  }
   // "σε 2 ώρες": from now, so a reminder; resolveLater gives it its day and time.
   for (let i = 0; i < list.length && !every && !isPast(list); i++) {
     const later = used.has(i) ? null : laterAt(list, i)
@@ -1608,7 +1660,7 @@ export function parseEvent(text: string): SpokenEvent | null {
     if (!rest.length || rest.some((t) => /\d/.test(t.norm))) return null
     return { title: capitalize(rest.map((t) => t.text).join(' ')), day: null, remind: true, inMinutes: later.minutes }
   }
-  let day: EventDay | null = null
+  let day: EventDay | null = monthDay ? { monthDay } : null
   let until: EventDay | null = null
   // "20/12 έως 27/12": the first day and the last.
   for (let i = 0; i + 2 < list.length; i++) {
@@ -1720,7 +1772,8 @@ export function parseEvent(text: string): SpokenEvent | null {
 /** "αύριο στις 10:00", "την Τρίτη", "15/12 στις 18:30" ('' for the sentence's day, all day). */
 export function eventWhen(event: SpokenEvent): string {
   if (event.inMinutes) return [`σε ${formatMinutes(event.inMinutes)}`, event.time && `στις ${event.time}`].filter(Boolean).join(', ')
-  const day = [repeatText(event), dayText(event.day)].filter(Boolean).join(' ')
+  const monthly = event.repeat === 'monthly' && !!event.day && 'monthDay' in event.day
+  const day = [repeatText(event), monthly ? '' : dayText(event.day)].filter(Boolean).join(' ')
   const span = event.until && !event.time ? ` έως ${event.until.day}/${event.until.month}` : ''
   return [day + span, event.time && `στις ${eventTime(event)}`].filter(Boolean).join(' ')
 }
@@ -1730,10 +1783,14 @@ function dayText(d: EventDay | null): string {
   return !d
     ? ''
     : 'inDays' in d
-      ? (['σήμερα', 'αύριο', 'μεθαύριο'][d.inDays] ?? '')
+      ? (['σήμερα', 'αύριο', 'μεθαύριο'][d.inDays] ?? `σε ${d.inDays} μέρες`)
       : 'weekday' in d
-        ? WEEKDAY_ON[d.weekday]
-        : `${d.day}/${d.month}`
+        ? d.next
+          ? WEEKDAY_ON[d.weekday].replace(/^(την?|το) /, (lead) => `${lead}${lead === 'το ' ? 'άλλο' : 'άλλη'} `)
+          : WEEKDAY_ON[d.weekday]
+        : 'monthDay' in d
+          ? `${d.monthDay} του μήνα`
+          : `${d.day}/${d.month}`
 }
 
 /** "σε 2 ώρες": the day and the time, from the time now ('HH:MM'). */
@@ -1763,7 +1820,15 @@ export function eventDate(day: EventDay | null, today: string, daysAgo = 0): str
   if ('inDays' in day) return key(base + day.inDays * DAY)
   if ('weekday' in day) {
     const todayIndex = (new Date(base).getUTCDay() + 6) % 7
-    return key(base + ((day.weekday - todayIndex + 7) % 7 || 7) * DAY)
+    return key(base + (((day.weekday - todayIndex + 7) % 7 || 7) + (day.next ? 7 : 0)) * DAY)
+  }
+  if ('monthDay' in day) {
+    // From today on, in the first month that has that day (31 is not in every month).
+    for (let k = d > day.monthDay ? 1 : 0; k <= 12; k++) {
+      const t = Date.UTC(y, m - 1 + k, day.monthDay)
+      if (new Date(t).getUTCDate() === day.monthDay) return key(t)
+    }
+    return null
   }
   // A date already past this year is next year's.
   const year = day.month < m || (day.month === m && day.day < d) ? y + 1 : y

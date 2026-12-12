@@ -858,3 +858,42 @@ describe('more ways to say the rest', () => {
     expect(first('σημείωσε ότι πρέπει να πληρώσω τη ΔΕΗ')).toMatchObject({ note: { title: 'Πρέπει να πληρώσω τη ΔΕΗ' } })
   })
 })
+describe('days said from today, next week, of the month', () => {
+  const when = (text: string) => {
+    const item = parseSentence(text, accounts).items[0]
+    return item.kind === 'event' ? `${item.event.title} | ${eventWhen(item.event)} | ${eventDate(item.event.day, '2026-12-13')}` : item.kind
+  }
+  it('«σε 3 μέρες», «σε δύο εβδομάδες»: days on, never money', () => {
+    expect(when('σε 3 μέρες ραντεβού με λογιστή')).toBe('Ραντεβού με λογιστή | σε 3 μέρες | 2026-12-16')
+    expect(when('σε δύο εβδομάδες εξετάσεις')).toBe('Εξετάσεις | σε 14 μέρες | 2026-12-27')
+    expect(when('μετά από 10 μέρες ταξίδι')).toBe('Ταξίδι | σε 10 μέρες | 2026-12-23')
+  })
+  it('«την επόμενη Τρίτη» is the coming one, «την άλλη Παρασκευή» the one after', () => {
+    // 13/12/2026 is a Sunday.
+    expect(when('την επόμενη Τρίτη στις 10 γιατρός')).toBe('Γιατρός | την Τρίτη στις 10:00 | 2026-12-15')
+    expect(when('την άλλη Παρασκευή πάρτι')).toBe('Πάρτι | την άλλη Παρασκευή | 2026-12-25')
+    expect(when('το άλλο Σάββατο εκδρομή')).toBe('Εκδρομή | το άλλο Σάββατο | 2026-12-26')
+  })
+  it('the day of the month: «κάθε 1 του μήνα», «κάθε μήνα στις 1», «στις 15 του μήνα»', () => {
+    expect(when('κάθε 1 του μήνα ενοίκιο')).toBe('Ενοίκιο | κάθε 1 του μήνα | 2027-01-01')
+    expect(when('κάθε μήνα στις 1 να πληρώσω ενοίκιο')).toBe('Να πληρώσω ενοίκιο | κάθε 1 του μήνα | 2027-01-01')
+    expect(when('στις 15 του μήνα πληρωμή κάρτας')).toBe('Πληρωμή κάρτας | 15 του μήνα | 2026-12-15')
+    // A time with its part of the day, or with minutes, stays a time.
+    expect(when('κάθε μήνα στις 9 το πρωί σύσκεψη')).toBe('Σύσκεψη | κάθε μήνα στις 09:00 | 2026-12-13')
+    // The 31st: the next month that has one.
+    expect(eventDate({ monthDay: 31 }, '2027-02-01')).toBe('2027-03-31')
+    expect(eventDate({ monthDay: 13 }, '2026-12-13')).toBe('2026-12-13')
+  })
+  it('«κάθε Σαββατοκύριακο», «κάθε καθημερινή»', () => {
+    expect(parseSentence('κάθε Σαββατοκύριακο τρέξιμο', accounts).items[0]).toMatchObject({ event: { repeat: 'weekly', weekdays: [5, 6] } })
+    expect(parseSentence('κάθε καθημερινή στις 7 ξυπνητήρι', accounts).items[0]).toMatchObject({
+      event: { repeat: 'weekly', weekdays: [0, 1, 2, 3, 4], time: '07:00' },
+    })
+  })
+  it('a day and a time without what it is: not money, and it says what is missing', () => {
+    const items = parseSentence('αύριο στις 9 και καφές 3', accounts).items
+    expect(items.map((i) => i.kind)).toEqual(['unknown', 'expense'])
+    expect(unknownHint('αύριο στις 9')).toBe('Λείπει τι είναι, π.χ. «αύριο στις 9 γιατρός».')
+    expect(unknownHint('τρέξιμο 5 χιλιόμετρα σε 30 λεπτά')).toBeNull()
+  })
+})

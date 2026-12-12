@@ -293,6 +293,18 @@ describe('what Siri hears', () => {
     expect(await rows('transactions')).toEqual([])
   })
 
+  it('«κάθε 1 του μήνα» on its day of the month; «σε 3 μέρες» days on', async () => {
+    const key = await newKey()
+    const reply = await say(key, 'sentence', 'κάθε 1 του μήνα ενοίκιο και σε 3 μέρες λογιστής')
+    expect(reply.text).toBe('Έγραψα: Ενοίκιο κάθε 1 του μήνα, Λογιστής σε 3 μέρες.')
+    const events = (await rows('events')).sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    expect(events).toEqual([
+      expect.objectContaining({ title: 'Λογιστής', date: '2026-12-10', allDay: true, repeat: 'none' }),
+      expect.objectContaining({ title: 'Ενοίκιο', date: '2027-01-01', allDay: true, repeat: 'monthly' }),
+    ])
+    expect(await rows('transactions')).toEqual([])
+  })
+
   it("a meal goes into the week's plan: the user's own meal, or a new one", async () => {
     const key = await newKey()
     await pushRow('meals', 'm1', { id: 'm1', name: 'Μουσακάς', slots: ['dinner'], ingredients: [], recipe: '', createdAt: 1 })
