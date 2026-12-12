@@ -11,55 +11,10 @@ import { addDueFixedExpenses } from './finance/fixed'
 import { migrateReadBefore } from './jw/bible'
 import { toKey } from './lib/date'
 import { MODULES, type ModuleId } from './modules'
-import CalendarDay from './pages/CalendarDay'
-import CalendarMonth from './pages/CalendarMonth'
-import DayClose from './pages/DayClose'
-import SummaryPage from './pages/SummaryPage'
-import AppsPage from './pages/AppsPage'
-import HideApps from './pages/HideApps'
 import Home from './pages/Home'
 import ModulePlaceholder from './pages/ModulePlaceholder'
-import Settings from './pages/Settings'
-import SiriPage from './pages/SiriPage'
-import GoalsPage from './pages/GoalsPage'
-import InsightsPage from './pages/InsightsPage'
-import QuickEntryPage from './pages/QuickEntryPage'
-import EncryptionPage from './pages/EncryptionPage'
 import { watchMilestones } from './lib/milestones'
 import Welcome from './pages/Welcome'
-import EventFormPage from './pages/calendar/EventForm'
-import DietHome from './pages/diet/DietHome'
-import MealFormPage from './pages/diet/MealForm'
-import MealView from './pages/diet/MealView'
-import Meals from './pages/diet/Meals'
-import RandomPlan from './pages/diet/RandomPlan'
-import SlotPicker from './pages/diet/SlotPicker'
-import Water from './pages/diet/Water'
-import WeekPlan from './pages/diet/WeekPlan'
-import BookPage from './pages/jw/BookPage'
-import JwHome from './pages/jw/JwHome'
-import JwNotes, { JwFolder } from './pages/jw/JwNotes'
-import AreaNotes from './pages/notes/AreaNotes'
-import ReadingPage from './pages/jw/ReadingPage'
-import ServicePage from './pages/jw/ServicePage'
-import FolderPage from './pages/notes/FolderPage'
-import MoveNote from './pages/notes/MoveNote'
-import ProgrammingHome from './pages/programming/ProgrammingHome'
-import StudyPage from './pages/programming/StudyPage'
-import ExercisesPage from './pages/workout/ExercisesPage'
-import WorkoutEntryPage from './pages/workout/WorkoutEntry'
-import WorkoutHome from './pages/workout/WorkoutHome'
-import WorkoutTimer from './pages/workout/WorkoutTimer'
-import WorkoutView from './pages/workout/WorkoutView'
-import AccountsPage from './pages/finance/AccountsPage'
-import BalancesPage from './pages/finance/Balances'
-import BudgetsPage from './pages/finance/Budgets'
-import FinanceOverview from './pages/finance/FinanceOverview'
-import FinancePeriod from './pages/finance/FinancePeriod'
-import FixedExpenseFormPage from './pages/finance/FixedExpenseForm'
-import FixedExpenses from './pages/finance/FixedExpenses'
-import History from './pages/finance/History'
-import TransactionFormPage from './pages/finance/TransactionForm'
 import { watchTyping } from './lib/unsaved'
 import { AccountsProvider } from './finance/useAccounts'
 import { syncNotifications } from './push/client'
@@ -69,8 +24,116 @@ import { startAutoSync, whenSynced } from './sync/sync'
 /** Modules that have their own screens; the rest show what is coming. */
 const BUILT: ModuleId[] = ['finance', 'calendar', 'diet', 'workout', 'programming', 'jw', 'notes']
 
-// The note editor is the biggest screen: load it only when a note is opened (it is still kept offline).
-const NotePage = lazy(() => import('./pages/notes/NotePage'))
+// Every screen but the home page is its own file, loaded when it is first opened (all are kept offline),
+// so the app starts with less to read; once the home page is up, the rest load in the background.
+const SCREENS = {
+  CalendarDay: () => import('./pages/CalendarDay'),
+  CalendarMonth: () => import('./pages/CalendarMonth'),
+  DayClose: () => import('./pages/DayClose'),
+  SummaryPage: () => import('./pages/SummaryPage'),
+  AppsPage: () => import('./pages/AppsPage'),
+  HideApps: () => import('./pages/HideApps'),
+  Settings: () => import('./pages/Settings'),
+  SiriPage: () => import('./pages/SiriPage'),
+  GoalsPage: () => import('./pages/GoalsPage'),
+  InsightsPage: () => import('./pages/InsightsPage'),
+  QuickEntryPage: () => import('./pages/QuickEntryPage'),
+  EncryptionPage: () => import('./pages/EncryptionPage'),
+  EventFormPage: () => import('./pages/calendar/EventForm'),
+  DietHome: () => import('./pages/diet/DietHome'),
+  MealFormPage: () => import('./pages/diet/MealForm'),
+  MealView: () => import('./pages/diet/MealView'),
+  Meals: () => import('./pages/diet/Meals'),
+  RandomPlan: () => import('./pages/diet/RandomPlan'),
+  SlotPicker: () => import('./pages/diet/SlotPicker'),
+  Water: () => import('./pages/diet/Water'),
+  WeekPlan: () => import('./pages/diet/WeekPlan'),
+  BookPage: () => import('./pages/jw/BookPage'),
+  JwHome: () => import('./pages/jw/JwHome'),
+  JwNotes: () => import('./pages/jw/JwNotes'),
+  JwFolder: () => import('./pages/jw/JwNotes').then((m) => ({ default: m.JwFolder })),
+  AreaNotes: () => import('./pages/notes/AreaNotes'),
+  ReadingPage: () => import('./pages/jw/ReadingPage'),
+  ServicePage: () => import('./pages/jw/ServicePage'),
+  FolderPage: () => import('./pages/notes/FolderPage'),
+  MoveNote: () => import('./pages/notes/MoveNote'),
+  ProgrammingHome: () => import('./pages/programming/ProgrammingHome'),
+  StudyPage: () => import('./pages/programming/StudyPage'),
+  ExercisesPage: () => import('./pages/workout/ExercisesPage'),
+  WorkoutEntryPage: () => import('./pages/workout/WorkoutEntry'),
+  WorkoutHome: () => import('./pages/workout/WorkoutHome'),
+  WorkoutTimer: () => import('./pages/workout/WorkoutTimer'),
+  WorkoutView: () => import('./pages/workout/WorkoutView'),
+  AccountsPage: () => import('./pages/finance/AccountsPage'),
+  BalancesPage: () => import('./pages/finance/Balances'),
+  BudgetsPage: () => import('./pages/finance/Budgets'),
+  FinanceOverview: () => import('./pages/finance/FinanceOverview'),
+  FinancePeriod: () => import('./pages/finance/FinancePeriod'),
+  FixedExpenseFormPage: () => import('./pages/finance/FixedExpenseForm'),
+  FixedExpenses: () => import('./pages/finance/FixedExpenses'),
+  History: () => import('./pages/finance/History'),
+  TransactionFormPage: () => import('./pages/finance/TransactionForm'),
+  NotePage: () => import('./pages/notes/NotePage'),
+}
+const CalendarDay = lazy(SCREENS.CalendarDay)
+const CalendarMonth = lazy(SCREENS.CalendarMonth)
+const DayClose = lazy(SCREENS.DayClose)
+const SummaryPage = lazy(SCREENS.SummaryPage)
+const AppsPage = lazy(SCREENS.AppsPage)
+const HideApps = lazy(SCREENS.HideApps)
+const Settings = lazy(SCREENS.Settings)
+const SiriPage = lazy(SCREENS.SiriPage)
+const GoalsPage = lazy(SCREENS.GoalsPage)
+const InsightsPage = lazy(SCREENS.InsightsPage)
+const QuickEntryPage = lazy(SCREENS.QuickEntryPage)
+const EncryptionPage = lazy(SCREENS.EncryptionPage)
+const EventFormPage = lazy(SCREENS.EventFormPage)
+const DietHome = lazy(SCREENS.DietHome)
+const MealFormPage = lazy(SCREENS.MealFormPage)
+const MealView = lazy(SCREENS.MealView)
+const Meals = lazy(SCREENS.Meals)
+const RandomPlan = lazy(SCREENS.RandomPlan)
+const SlotPicker = lazy(SCREENS.SlotPicker)
+const Water = lazy(SCREENS.Water)
+const WeekPlan = lazy(SCREENS.WeekPlan)
+const BookPage = lazy(SCREENS.BookPage)
+const JwHome = lazy(SCREENS.JwHome)
+const JwNotes = lazy(SCREENS.JwNotes)
+const JwFolder = lazy(SCREENS.JwFolder)
+const AreaNotes = lazy(SCREENS.AreaNotes)
+const ReadingPage = lazy(SCREENS.ReadingPage)
+const ServicePage = lazy(SCREENS.ServicePage)
+const FolderPage = lazy(SCREENS.FolderPage)
+const MoveNote = lazy(SCREENS.MoveNote)
+const ProgrammingHome = lazy(SCREENS.ProgrammingHome)
+const StudyPage = lazy(SCREENS.StudyPage)
+const ExercisesPage = lazy(SCREENS.ExercisesPage)
+const WorkoutEntryPage = lazy(SCREENS.WorkoutEntryPage)
+const WorkoutHome = lazy(SCREENS.WorkoutHome)
+const WorkoutTimer = lazy(SCREENS.WorkoutTimer)
+const WorkoutView = lazy(SCREENS.WorkoutView)
+const AccountsPage = lazy(SCREENS.AccountsPage)
+const BalancesPage = lazy(SCREENS.BalancesPage)
+const BudgetsPage = lazy(SCREENS.BudgetsPage)
+const FinanceOverview = lazy(SCREENS.FinanceOverview)
+const FinancePeriod = lazy(SCREENS.FinancePeriod)
+const FixedExpenseFormPage = lazy(SCREENS.FixedExpenseFormPage)
+const FixedExpenses = lazy(SCREENS.FixedExpenses)
+const History = lazy(SCREENS.History)
+const TransactionFormPage = lazy(SCREENS.TransactionFormPage)
+const NotePage = lazy(SCREENS.NotePage)
+
+/** Loads the other screens when the phone is idle, so opening one never waits. */
+function usePreloadScreens() {
+  useEffect(() => {
+    const load = () => {
+      for (const screen of Object.values(SCREENS)) void screen().catch(() => {})
+    }
+    const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 1500))
+    const handle = idle(load)
+    return () => (window.cancelIdleCallback ?? window.clearTimeout)(handle)
+  }, [])
+}
 
 const scrollPositions = new Map<string, number>()
 
@@ -91,7 +154,8 @@ function ScrollMemory() {
       firstScreen.current = false
       return
     }
-    document.documentElement.dataset.nav = type === 'PUSH' && form ? 'MODAL' : type === 'POP' && leftForm ? 'DISMISS' : type
+    document.documentElement.dataset.nav =
+      type === 'PUSH' && form ? 'MODAL' : type === 'POP' && leftForm ? 'DISMISS' : type
   }, [location.key, type])
 
   useEffect(() => {
@@ -203,88 +267,84 @@ export default function App() {
   useNotificationSync()
   useTypingWatch()
   useOpenFromNotification()
+  usePreloadScreens()
 
   return (
     <AccountsProvider>
       <AppLock />
       <ScrollMemory />
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/welcome" element={<Welcome />} />
-        <Route path="/apps" element={<AppsPage />} />
-        <Route path="/apps/hide" element={<HideApps />} />
-        <Route path="/goals" element={<GoalsPage />} />
-        <Route path="/insights" element={<InsightsPage />} />
-        <Route path="/quick" element={<QuickEntryPage />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/settings/siri" element={<SiriPage />} />
-        <Route path="/settings/encryption" element={<EncryptionPage />} />
-        <Route path="/day-close" element={<DayClose />} />
-        <Route path="/summary/:period" element={<SummaryPage />} />
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/welcome" element={<Welcome />} />
+          <Route path="/apps" element={<AppsPage />} />
+          <Route path="/apps/hide" element={<HideApps />} />
+          <Route path="/goals" element={<GoalsPage />} />
+          <Route path="/insights" element={<InsightsPage />} />
+          <Route path="/quick" element={<QuickEntryPage />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/settings/siri" element={<SiriPage />} />
+          <Route path="/settings/encryption" element={<EncryptionPage />} />
+          <Route path="/day-close" element={<DayClose />} />
+          <Route path="/summary/:period" element={<SummaryPage />} />
 
-        <Route path="/calendar" element={<CalendarMonth />} />
-        <Route path="/calendar/:date" element={<CalendarDay />} />
-        <Route path="/calendar/event/new" element={<EventFormPage />} />
-        <Route path="/calendar/event/:id" element={<EventFormPage />} />
+          <Route path="/calendar" element={<CalendarMonth />} />
+          <Route path="/calendar/:date" element={<CalendarDay />} />
+          <Route path="/calendar/event/new" element={<EventFormPage />} />
+          <Route path="/calendar/event/:id" element={<EventFormPage />} />
 
-        <Route path="/finance" element={<FinanceOverview />} />
-        <Route path="/finance/new" element={<TransactionFormPage />} />
-        <Route path="/finance/tx/:id" element={<TransactionFormPage />} />
-        <Route path="/finance/balances" element={<BalancesPage />} />
-        <Route path="/finance/accounts" element={<AccountsPage />} />
-        <Route path="/finance/budgets" element={<BudgetsPage />} />
-        <Route path="/finance/fixed" element={<FixedExpenses />} />
-        <Route path="/finance/fixed/new" element={<FixedExpenseFormPage />} />
-        <Route path="/finance/fixed/:id" element={<FixedExpenseFormPage />} />
-        <Route path="/finance/history" element={<History />} />
-        <Route path="/finance/week/:start" element={<FinancePeriod type="week" />} />
-        <Route path="/finance/day/:start" element={<FinancePeriod type="day" />} />
+          <Route path="/finance" element={<FinanceOverview />} />
+          <Route path="/finance/new" element={<TransactionFormPage />} />
+          <Route path="/finance/tx/:id" element={<TransactionFormPage />} />
+          <Route path="/finance/balances" element={<BalancesPage />} />
+          <Route path="/finance/accounts" element={<AccountsPage />} />
+          <Route path="/finance/budgets" element={<BudgetsPage />} />
+          <Route path="/finance/fixed" element={<FixedExpenses />} />
+          <Route path="/finance/fixed/new" element={<FixedExpenseFormPage />} />
+          <Route path="/finance/fixed/:id" element={<FixedExpenseFormPage />} />
+          <Route path="/finance/history" element={<History />} />
+          <Route path="/finance/week/:start" element={<FinancePeriod type="week" />} />
+          <Route path="/finance/day/:start" element={<FinancePeriod type="day" />} />
 
-        <Route path="/diet" element={<DietHome />} />
-        <Route path="/diet/meals" element={<Meals />} />
-        <Route path="/diet/meals/new" element={<MealFormPage />} />
-        <Route path="/diet/meals/:id" element={<MealView />} />
-        <Route path="/diet/meals/:id/edit" element={<MealFormPage />} />
-        <Route path="/diet/plan" element={<WeekPlan />} />
-        <Route path="/diet/plan/random" element={<RandomPlan />} />
-        <Route path="/diet/plan/slot" element={<SlotPicker />} />
-        <Route path="/diet/water" element={<Water />} />
+          <Route path="/diet" element={<DietHome />} />
+          <Route path="/diet/meals" element={<Meals />} />
+          <Route path="/diet/meals/new" element={<MealFormPage />} />
+          <Route path="/diet/meals/:id" element={<MealView />} />
+          <Route path="/diet/meals/:id/edit" element={<MealFormPage />} />
+          <Route path="/diet/plan" element={<WeekPlan />} />
+          <Route path="/diet/plan/random" element={<RandomPlan />} />
+          <Route path="/diet/plan/slot" element={<SlotPicker />} />
+          <Route path="/diet/water" element={<Water />} />
 
-        <Route path="/workout" element={<WorkoutHome />} />
-        <Route path="/workout/timer" element={<WorkoutTimer />} />
-        <Route path="/workout/new" element={<WorkoutEntryPage />} />
-        <Route path="/workout/exercises" element={<ExercisesPage />} />
-        <Route path="/workout/:id" element={<WorkoutView />} />
-        <Route path="/workout/:id/edit" element={<WorkoutEntryPage />} />
+          <Route path="/workout" element={<WorkoutHome />} />
+          <Route path="/workout/timer" element={<WorkoutTimer />} />
+          <Route path="/workout/new" element={<WorkoutEntryPage />} />
+          <Route path="/workout/exercises" element={<ExercisesPage />} />
+          <Route path="/workout/:id" element={<WorkoutView />} />
+          <Route path="/workout/:id/edit" element={<WorkoutEntryPage />} />
 
-        <Route path="/programming" element={<ProgrammingHome />} />
-        <Route path="/programming/folder/:id" element={<FolderPage area="programming" />} />
-        <Route path="/programming/study" element={<StudyPage />} />
-        <Route
-          path="/notes/:id"
-          element={
-            <Suspense fallback={null}>
-              <NotePage />
-            </Suspense>
-          }
-        />
-        <Route path="/notes/:id/move" element={<MoveNote />} />
+          <Route path="/programming" element={<ProgrammingHome />} />
+          <Route path="/programming/folder/:id" element={<FolderPage area="programming" />} />
+          <Route path="/programming/study" element={<StudyPage />} />
+          <Route path="/notes/:id" element={<NotePage />} />
+          <Route path="/notes/:id/move" element={<MoveNote />} />
 
-        <Route path="/jw" element={<JwHome />} />
-        <Route path="/jw/service" element={<ServicePage />} />
-        <Route path="/jw/reading" element={<ReadingPage />} />
-        <Route path="/jw/reading/:book" element={<BookPage />} />
-        <Route path="/jw/:section" element={<JwNotes />} />
-        <Route path="/jw/:section/folder/:id" element={<JwFolder />} />
+          <Route path="/jw" element={<JwHome />} />
+          <Route path="/jw/service" element={<ServicePage />} />
+          <Route path="/jw/reading" element={<ReadingPage />} />
+          <Route path="/jw/reading/:book" element={<BookPage />} />
+          <Route path="/jw/:section" element={<JwNotes />} />
+          <Route path="/jw/:section/folder/:id" element={<JwFolder />} />
 
-        <Route path="/notebook" element={<AreaNotes area="notebook" back="/apps" backLabel="Εφαρμογές" />} />
-        <Route path="/notebook/folder/:id" element={<FolderPage area="notebook" />} />
+          <Route path="/notebook" element={<AreaNotes area="notebook" back="/apps" backLabel="Εφαρμογές" />} />
+          <Route path="/notebook/folder/:id" element={<FolderPage area="notebook" />} />
 
-        {MODULES.filter((m) => !BUILT.includes(m.id)).map((m) => (
-          <Route key={m.id} path={m.path} element={<ModulePlaceholder module={m} />} />
-        ))}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          {MODULES.filter((m) => !BUILT.includes(m.id)).map((m) => (
+            <Route key={m.id} path={m.path} element={<ModulePlaceholder module={m} />} />
+          ))}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
       <TabBar />
       <EdgeSwipeBack />
       <UpdatePrompt />

@@ -1,4 +1,5 @@
-import { exportDB, importInto, peakImportFile } from 'dexie-export-import'
+// The export library loads only when a backup is made or read.
+const exporter = () => import('dexie-export-import')
 import { DEVICE_ONLY_KEYS, dataTables, db, type MetaRow } from '../db'
 import { SYNC_ROWS } from '../sync/track'
 import { toKey } from './date'
@@ -16,6 +17,7 @@ export type DeliveryResult = 'shared' | 'downloaded' | 'cancelled' | 'needs-tap'
 export class BackupFileError extends Error {}
 
 export async function createBackupFile(): Promise<File> {
+  const { exportDB } = await exporter()
   const blob = await exportDB(db, { filter: shareable, skipTables })
   return new File([blob], `myProgress-backup-${toKey(new Date())}.json`, { type: 'application/json' })
 }
@@ -58,6 +60,7 @@ async function clearAllTables() {
 
 /** Replaces all data with the backup. If anything fails, the previous data is put back. */
 export async function restoreFromFile(file: File): Promise<void> {
+  const { exportDB, importInto, peakImportFile } = await exporter()
   const meta = await peakImportFile(file).catch(() => null)
   if (!meta || meta.formatName !== 'dexie' || meta.data?.databaseName !== db.name) {
     throw new BackupFileError('Το αρχείο δεν είναι αντίγραφο ασφαλείας του myProgress.')
