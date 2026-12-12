@@ -24,13 +24,15 @@ export interface Transaction {
   /** 'HH:MM' */
   time: string
   note?: string
-  /** Set when the expense was added automatically from a fixed expense. */
+  /** Set when it was added automatically from a fixed expense (or fixed income). */
   fixedId?: string
   createdAt: number
 }
 
 export interface FixedExpense {
   id: string
+  /** Income that comes every month (a salary); without it, an expense. */
+  kind?: 'income'
   name: string
   amount: number
   account: AccountId

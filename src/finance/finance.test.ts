@@ -13,7 +13,7 @@ import {
   transactionsBetween,
 } from './data'
 import { accountChoices, accountUsed, accountsStore, accountsWithMoney, pickAccount } from './accounts'
-import { addDueFixedExpenses, dueDate } from './fixed'
+import { addDueFixedExpenses, dueDate, updateFixedExpense } from './fixed'
 import { DEFAULT_ACCOUNTS, formatMoneyWhole, type FixedExpense, type Transaction } from './model'
 
 describe('formatMoneyWhole', () => {
@@ -90,6 +90,23 @@ describe('fixed expenses', () => {
     const now = new Date(2026, 11, 10)
     await Promise.all([addDueFixedExpenses(now), addDueFixedExpenses(now), addDueFixedExpenses(now)])
     expect(await db.transactions.count()).toBe(1)
+  })
+
+  it('fixed income (a salary) is added as income, with no category', async () => {
+    await db.fixedExpenses.add({ ...rent(), id: 'pay', kind: 'income', name: 'Μισθός', amount: 145000, dayOfMonth: 1 })
+    await addDueFixedExpenses(new Date(2026, 11, 10))
+    const [added] = await db.transactions.toArray()
+    expect(added).toMatchObject({ kind: 'income', amount: 145000, note: 'Μισθός', fixedId: 'pay', date: '2026-12-01' })
+    expect(added).not.toHaveProperty('category')
+  })
+
+  it('can change between expense and income; the change applies from the next time', async () => {
+    await db.fixedExpenses.add({ ...rent(), id: 'pay', kind: 'income', name: 'Μισθός' })
+    const input = { name: 'Μισθός', amount: 1000, account: 'piraeus', dayOfMonth: 5 }
+    await updateFixedExpense('pay', input)
+    expect(await db.fixedExpenses.get('pay')).not.toHaveProperty('kind')
+    await updateFixedExpense('pay', { ...input, kind: 'income' })
+    expect(await db.fixedExpenses.get('pay')).toMatchObject({ kind: 'income', amount: 1000 })
   })
 
   it('do not come back for a month after the user deletes that month', async () => {

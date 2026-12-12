@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.81.0',
+    things: [
+      {
+        art: 'euro',
+        title: 'Πάγια έσοδα',
+        text: 'Στα Πάγια διάλεξε «Έσοδο»: ο μισθός μπαίνει μόνος του κάθε μήνα, τη μέρα που ορίζεις, στον λογαριασμό του.',
+        to: '/finance/fixed',
+      },
+    ],
+  },
+  {
     version: '0.80.0',
     things: [
       {

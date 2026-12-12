@@ -5,6 +5,7 @@ import { newId } from './data'
 import type { AccountId } from './model'
 
 export interface FixedExpenseInput {
+  kind?: 'income'
   name: string
   amount: number
   account: AccountId
@@ -40,8 +41,7 @@ export async function addDueFixedExpenses(now = new Date()): Promise<void> {
         if (!known) {
           await db.transactions.add({
             id,
-            kind: 'expense',
-            category: 'fixed',
+            ...(f.kind === 'income' ? { kind: 'income' as const } : { kind: 'expense' as const, category: 'fixed' as const }),
             amount: f.amount,
             account: f.account,
             date: toKey(due),
@@ -74,7 +74,15 @@ export async function createFixedExpense(input: FixedExpenseInput, includeThisMo
 
 /** Changes apply from the next time the expense is added. */
 export async function updateFixedExpense(id: string, input: FixedExpenseInput): Promise<void> {
-  await db.fixedExpenses.update(id, { ...input })
+  const { kind, ...rest } = input
+  await db.transaction('rw', db.fixedExpenses, async () => {
+    const f = await db.fixedExpenses.get(id)
+    if (!f) return
+    const next = { ...f, ...rest }
+    if (kind) next.kind = kind
+    else delete next.kind
+    await db.fixedExpenses.put(next)
+  })
   await addDueFixedExpenses()
 }
 

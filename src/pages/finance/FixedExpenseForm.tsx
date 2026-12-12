@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router'
 import { Icon } from '../../components/Icon'
+import Segmented from '../../components/Segmented'
 import TopBar, { SaveButton } from '../../components/TopBar'
 import { showToast } from '../../lib/toast'
 import { db } from '../../db'
@@ -26,6 +27,8 @@ export default function FixedExpenseFormPage() {
 
 function FixedExpenseForm({ existing }: { existing?: FixedExpense }) {
   const goBack = useGoBack('/finance/fixed')
+  const [kind, setKind] = useState<'expense' | 'income'>(existing?.kind ?? 'expense')
+  const income = kind === 'income'
   const [name, setName] = useState(existing?.name ?? '')
   const [amount, setAmount] = useState(existing ? centsToInput(existing.amount) : '')
   const [dayOfMonth, setDayOfMonth] = useState(existing?.dayOfMonth ?? new Date().getDate())
@@ -38,11 +41,11 @@ function FixedExpenseForm({ existing }: { existing?: FixedExpense }) {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const cents = parseMoney(amount)
-    if (!name.trim()) return setError('Γράψε ένα όνομα, π.χ. Ενοίκιο')
+    if (!name.trim()) return setError(income ? 'Γράψε ένα όνομα, π.χ. Μισθός' : 'Γράψε ένα όνομα, π.χ. Ενοίκιο')
     if (!cents || cents <= 0) return setError('Γράψε ένα ποσό, π.χ. 45,00')
 
     setSaving(true)
-    const input = { name: name.trim(), amount: cents, account, dayOfMonth }
+    const input = { ...(income ? { kind: 'income' as const } : {}), name: name.trim(), amount: cents, account, dayOfMonth }
     if (existing) await updateFixedExpense(existing.id, input)
     else await createFixedExpense(input, includeThisMonth)
     showToast('Αποθηκεύτηκε')
@@ -63,9 +66,19 @@ function FixedExpenseForm({ existing }: { existing?: FixedExpense }) {
       <h1 className="large-title">{existing ? existing.name : 'Νέο πάγιο'}</h1>
 
       <form id="fixed-form" className="form" onSubmit={handleSubmit} noValidate>
+        <Segmented
+          label="Έξοδο ή έσοδο"
+          options={[
+            { value: 'expense', label: 'Έξοδο' },
+            { value: 'income', label: 'Έσοδο' },
+          ]}
+          value={kind}
+          onChange={setKind}
+        />
+
         <label className="field">
           <span className="field-label">Όνομα</span>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="π.χ. Ενοίκιο" />
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={income ? 'π.χ. Μισθός' : 'π.χ. Ενοίκιο'} />
         </label>
 
         <label className="field">
@@ -95,7 +108,7 @@ function FixedExpenseForm({ existing }: { existing?: FixedExpense }) {
         </label>
 
         <div className="field">
-          <span className="field-label">Από πού πληρώνεται</span>
+          <span className="field-label">{income ? 'Σε ποιον λογαριασμό μπαίνει' : 'Από πού πληρώνεται'}</span>
           <AccountPicker value={account} onChange={setAccount} current={existing?.account} />
         </div>
 
