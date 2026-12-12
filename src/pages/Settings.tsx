@@ -5,10 +5,12 @@ import { Icon } from '../components/Icon'
 import AccountSettings from '../components/AccountSettings'
 import LockSettings from '../components/LockSettings'
 import NotificationSettings from '../components/NotificationSettings'
+import Segmented from '../components/Segmented'
 import TopBar from '../components/TopBar'
 import { CRYPTO_DEVICE_KEY, LAST_BACKUP_KEY, getMeta, setMeta } from '../db'
 import { BackupFileError, createBackupFile, deliverBackupFile, restoreFromFile } from '../lib/backup'
 import { formatDateTime } from '../lib/date'
+import { getScheme, setScheme, type Scheme } from '../lib/scheme'
 import { isStoragePersisted, requestPersistentStorage, storageUsage } from '../lib/storage'
 import { getSiri } from '../siri/client'
 import { getSession } from '../sync/session'
@@ -40,6 +42,7 @@ export default function Settings() {
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [persistRefused, setPersistRefused] = useState(false)
   const [usage, setUsage] = useState<number | null>(null)
+  const [scheme, pickScheme] = useState<Scheme>(getScheme)
   const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -152,6 +155,26 @@ export default function Settings() {
           <Icon name="chevronRight" size={18} className="chevron" />
         </Link>
       </section>
+
+      <h2 className="group-title">Εμφάνιση</h2>
+      <Segmented<Scheme>
+        label="Εμφάνιση"
+        options={[
+          { value: 'auto', label: 'Αυτόματο' },
+          { value: 'light', label: 'Φωτεινό' },
+          { value: 'dark', label: 'Σκούρο' },
+        ]}
+        value={scheme}
+        onChange={(value) => {
+          setScheme(value)
+          pickScheme(value)
+        }}
+      />
+      <p className="group-footer">
+        {scheme === 'auto'
+          ? 'Ακολουθεί το iPhone: σκούρο όταν είναι σκούρο το iPhone (Ρυθμίσεις → Οθόνη και φωτεινότητα).'
+          : `Πάντα ${scheme === 'light' ? 'φωτεινό' : 'σκούρο'}, ό,τι κι αν δείχνει το iPhone. Μόνο σε αυτή τη συσκευή.`}
+      </p>
 
       <h2 className="group-title">Ειδοποιήσεις</h2>
       <NotificationSettings />

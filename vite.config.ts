@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { forcedScheme } from './forcedScheme'
 
 // Served from https://fotiskechagias.github.io/myProgress/
 const base = '/myProgress/'
@@ -11,6 +12,8 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? 'dev'),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
   },
+  // Dark rules also follow Ρυθμίσεις → Εμφάνιση, not only the iPhone (forcedScheme.ts).
+  css: { postcss: { plugins: [forcedScheme()] } },
   plugins: [
     react(),
     VitePWA({

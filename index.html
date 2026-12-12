@@ -16,6 +16,13 @@
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
     <meta name="format-detection" content="telephone=no" />
+    <script>
+      // Ρυθμίσεις → Εμφάνιση before the first paint (src/lib/scheme.ts).
+      try {
+        var scheme = localStorage.getItem('scheme')
+        if (scheme === 'light' || scheme === 'dark') document.documentElement.dataset.scheme = scheme
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

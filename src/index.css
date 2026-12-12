@@ -2,6 +2,18 @@
 
 :root {
   color-scheme: light dark;
+}
+
+/* Ρυθμίσεις → Εμφάνιση: form controls and scroll bars follow the pick (the dark rules do via forcedScheme.ts). */
+:root[data-scheme='light'] {
+  color-scheme: light;
+}
+
+:root[data-scheme='dark'] {
+  color-scheme: dark;
+}
+
+:root {
 
   --bg: #f2f3f7;
   --surface: #ffffff;
