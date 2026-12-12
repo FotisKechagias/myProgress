@@ -1918,6 +1918,23 @@ a.list-row:active {
   color: var(--text-2);
 }
 
+.plan-day.is-today .plan-day-head {
+  color: var(--ink);
+}
+
+.plan-day.is-past .plan-slot-meal:not(.is-empty) {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.plan-past {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px 4px;
+  font-size: calc(15px * var(--ts, 1));
+}
+
 .plan-slot {
   display: flex;
   align-items: baseline;

@@ -2,15 +2,32 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Art } from '../components/Art'
 import { Icon } from '../components/Icon'
 import TopBar from '../components/TopBar'
-import { getMeta, setMeta } from '../db'
+import { db, getMeta, setMeta } from '../db'
 import { categoryInfo, type ExpenseCategory } from '../finance/model'
 import { haptic } from '../lib/haptics'
-import { LEARNED_KEY, type LearnedWords } from '../siri/phrases'
+import { LEARNED_KEY, learnKey, type LearnedWords } from '../siri/phrases'
 
 /** /quick/words: the words the + page learned a category for, to see and forget. */
 export default function LearnedWordsPage() {
-  const words = useLiveQuery(async () => (await getMeta<LearnedWords>(LEARNED_KEY)) ?? {}, [])
-  if (!words) return null
+  const data = useLiveQuery(async () => {
+    const words = (await getMeta<LearnedWords>(LEARNED_KEY)) ?? {}
+    // Kept without accents ("δωρο"): shown as last written in a note ("Δώρο").
+    const written = new Map<string, string>()
+    const notes = await db.transactions.orderBy('date').reverse().filter((t) => !!t.note).toArray()
+    for (const t of notes) {
+      const word = learnKey(t.note)
+      if (word && Object.hasOwn(words, word) && !written.has(word)) {
+        written.set(word, t.note!.trim().split(/\s+/)[0].replace(/[^\p{L}\p{N}]/gu, ''))
+      }
+    }
+    return { words, written }
+  }, [])
+  if (!data) return null
+  const { words, written } = data
+  const shown = (word: string) => {
+    const w = written.get(word) ?? word
+    return w.charAt(0).toLocaleUpperCase('el') + w.slice(1)
+  }
   const list = Object.entries(words).sort(([a], [b]) => a.localeCompare(b, 'el'))
 
   const forget = (word: string) => {
@@ -43,14 +60,14 @@ export default function LearnedWordsPage() {
               <div key={word} className="list-row">
                 <Art name={info.art} size={30} className="row-art" />
                 <span className="list-text">
-                  <span className="list-title">{word}</span>
+                  <span className="list-title">{shown(word)}</span>
                   <span className="list-meta">{info.label}</span>
                 </span>
                 <button
                   type="button"
                   className="icon-btn"
                   onClick={() => forget(word)}
-                  aria-label={`Ξέχασε το «${word}»`}
+                  aria-label={`Ξέχασε το «${shown(word)}»`}
                 >
                   <Icon name="close" size={18} />
                 </button>

@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.87.0',
+    things: [
+      {
+        art: 'meal',
+        title: 'Το πρόγραμμα ανοίγει στο σήμερα',
+        text: 'Στο Πρόγραμμα φαγητού, αυτή την εβδομάδα ξεκινάς από τη σημερινή μέρα. Οι προηγούμενες είναι ένα πάτημα πιο πάνω.',
+        to: '/diet/plan',
+      },
+    ],
+  },
+  {
     version: '0.86.0',
     things: [
       {

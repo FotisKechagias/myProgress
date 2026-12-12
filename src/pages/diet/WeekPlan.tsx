@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
@@ -32,6 +33,8 @@ export default function WeekPlan() {
   const weekStart = startOfWeek(fromKey(params.get('w') ?? undefined) ?? today)
   const weekKey = toKey(weekStart)
   const isThisWeek = weekKey === toKey(startOfWeek(today))
+  // This week opens at today: the days gone by are one tap away.
+  const [showPast, setShowPast] = useState(false)
 
   const data = useLiveQuery(async () => {
     const [entries, meals, checked, hidden] = await Promise.all([
@@ -52,6 +55,10 @@ export default function WeekPlan() {
   if (!data) return null
 
   const { entries, meals, checked, notes } = data
+  const days = weekDays(weekStart)
+  const past = isThisWeek ? days.filter((d) => d < todayKey) : []
+  const shownDays = showPast ? days : days.filter((d) => !past.includes(d))
+  const pastPlanned = entries.filter((e) => past.includes(e.date)).length
   const prep = portions(entries, meals)
   const shopping = shoppingList(entries, meals)
   const listTitle = `Ψώνια · ${formatWeekRange(weekStart)}`
@@ -132,7 +139,16 @@ export default function WeekPlan() {
         </section>
       )}
 
-      {weekDays(weekStart).map((date) => {
+      {past.length > 0 && (
+        <button type="button" className="text-btn plan-past" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
+          <Icon name={showPast ? 'arrowUp' : 'arrowDown'} size={16} />
+          {showPast
+            ? 'Κρύψε τις προηγούμενες μέρες'
+            : `${past.length === 1 ? 'Η προηγούμενη μέρα' : `Οι ${past.length} προηγούμενες μέρες`}${pastPlanned ? ` · ${pastPlanned} ${pastPlanned === 1 ? 'γεύμα' : 'γεύματα'}` : ''}`}
+        </button>
+      )}
+
+      {shownDays.map((date) => {
         const dayEntries = entries.filter((e) => e.date === date)
         const kcal = caloriesOf(dayEntries, meals)
         return (
