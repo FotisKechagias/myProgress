@@ -34,6 +34,7 @@ import {
   noteCategory,
   unknownHint,
   firstDay,
+  eventTime,
   parseMeal,
   findMeal,
   mealText,
@@ -514,6 +515,28 @@ describe('what a part not understood is missing', () => {
     for (const said of ['καφές', 'έργο', 'μελέτη React', 'βραδινό', 'ανάληψη']) {
       expect(parseSentence(said, accounts).items.map((i) => i.kind)).toEqual(['unknown'])
     }
+  })
+})
+
+describe('how long an event lasts', () => {
+  const event = (text: string) => parseSentence(text, accounts).items[0]
+  it('a time to a time, or for how long', () => {
+    expect(event('αύριο 10-12 μάθημα')).toMatchObject({ kind: 'event', event: { title: 'Μάθημα', time: '10:00', duration: 120 } })
+    expect(event('αύριο 10:00-11:30 οδοντίατρος')).toMatchObject({ event: { time: '10:00', duration: 90 } })
+    expect(event('στις 6 έως 8 προπόνηση')).toMatchObject({ event: { time: '18:00', duration: 120 } })
+    expect(event('στις 11 μέχρι 1 φαγητό με Νίκο')).toMatchObject({ event: { title: 'Φαγητό με Νίκο', time: '11:00', duration: 120 } })
+    expect(event('την Τρίτη στις 10 για 2 ώρες σύσκεψη')).toMatchObject({ event: { title: 'Σύσκεψη', duration: 120 } })
+    expect(event('αύριο στις 9 για μισή ώρα τρέξιμο')).toMatchObject({ event: { title: 'Τρέξιμο', duration: 30 } })
+    expect(event('αύριο 10:00 οδοντίατρος')).not.toHaveProperty('event.duration')
+    // Not times: sets of a workout, days of a trip.
+    expect(event('κάμψεις 10-8-6 σε 5 λεπτά')).toMatchObject({ kind: 'workout' })
+    expect(event('20-27/12 διακοπές')).toMatchObject({ event: { until: { day: 27, month: 12 } } })
+  })
+
+  it('says it: «στις 10:00–12:00»', () => {
+    expect(eventWhen(parseEvent('αύριο 10-12 μάθημα')!)).toBe('αύριο στις 10:00–12:00')
+    expect(eventTime(parseEvent('στις 23:00 έως 1 πάρτι')!)).toBe('23:00–01:00')
+    expect(eventTime({ title: 'Α', day: null })).toBeUndefined()
   })
 })
 

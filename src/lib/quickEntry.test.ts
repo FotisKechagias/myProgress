@@ -177,6 +177,11 @@ describe('a sentence, written', () => {
     expect(events[1]).not.toHaveProperty('weekdays')
   })
 
+  it('an event with how long it lasts', async () => {
+    await writeSentence(sentence('αύριο 10-12 μάθημα'), 'revolut', [], NOW)
+    expect(await db.events.toArray()).toMatchObject([{ title: 'Μάθημα', date: '2026-12-12', time: '10:00', duration: 120 }])
+  })
+
   it('a reminder rings at its time; a plain event 15 minutes before', async () => {
     await writeSentence(sentence('θύμισέ μου αύριο στις 9 να πάρω τη γιαγιά και την Τρίτη στις 10 οδοντίατρος'), 'revolut', [], NOW)
     const events = (await db.events.toArray()).sort((a, b) => a.date.localeCompare(b.date))

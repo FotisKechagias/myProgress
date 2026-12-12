@@ -1228,7 +1228,26 @@ export interface SpokenEvent {
   repeat?: SpokenRepeat
   /** Weekly: 0 = Monday … 6 = Sunday ("κάθε Δευτέρα και Πέμπτη"). */
   weekdays?: number[]
+  /** Minutes, for one with a time: "10-12", "στις 6 έως 8", "στις 10 για 2 ώρες". */
+  duration?: number
 }
+
+const isTo = (t: Token | undefined) => !!t && (t.norm === 'εωσ' || t.norm === 'μεχρι' || t.norm === 'ωσ')
+
+/** "10-12", "10:00–11:30" → "10 έως 12": a time to a time (dates are "D/M έως D/M" already). */
+const timeRanges = (text: string) =>
+  text.replace(/(^|\s)(\d{1,2}(?:[:.]\d{2})?)\s*[-–]\s*(\d{1,2}(?:[:.]\d{2})?)(?=\s|$)/g, '$1$2 έως $3')
+
+/** 'HH:MM' some minutes on. */
+function clockPlus(time: string, minutes: number): string {
+  const [h, m] = time.split(':').map(Number)
+  const t = (((h * 60 + m + minutes) % 1440) + 1440) % 1440
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+}
+
+/** "10:00–12:00", "10:00"; undefined all day. */
+export const eventTime = (event: SpokenEvent) =>
+  event.time && (event.duration ? `${event.time}–${clockPlus(event.time, event.duration)}` : event.time)
 
 export type SpokenRepeat = 'daily' | 'weekly' | 'monthly' | 'yearly'
 const REPEAT_WORDS: Record<string, SpokenRepeat> = {
@@ -1412,13 +1431,17 @@ function dayOf(list: Token[], i: number): { day: EventDay; words: number } | nul
 function looksLikeEvent(list: Token[]): boolean {
   if (list.some(isCurrency)) return false
   return list.some(
-    (t, i) => !!dayOf(list, i) || !!repeatAt(list, i) || /^\d{1,2}:\d{2}$/.test(t.norm) || (isAt(t) && /^\d{1,2}([:.]\d{2})?$/.test(list[i + 1]?.norm ?? '')),
+    (t, i) =>
+      !!dayOf(list, i) ||
+      !!repeatAt(list, i) ||
+      /^\d{1,2}:\d{2}([-–]\d{1,2}:\d{2})?$/.test(t.norm) ||
+      (isAt(t) && /^\d{1,2}([:.]\d{2})?([-–]\d{1,2}([:.]\d{2})?)?$/.test(list[i + 1]?.norm ?? '')),
   )
 }
 
 /** "αύριο 10:00 οδοντίατρος" → the title, the day and the time; null without a day or a time, or a title. */
 export function parseEvent(text: string): SpokenEvent | null {
-  const list = tokens(halfHours(spanDates(joinEvery(text))))
+  const list = tokens(timeRanges(halfHours(spanDates(joinEvery(text)))))
   const used = new Set<number>()
   // "θύμισέ μου …": not part of the title.
   const remind = remindLead(list)
@@ -1455,6 +1478,7 @@ export function parseEvent(text: string): SpokenEvent | null {
   let hour = -1
   let minute = 0
   let written = ''
+  let timeAt = -1
   for (let i = 0; i < list.length && hour < 0; i++) {
     if (used.has(i)) continue
     const n = list[i].norm
@@ -1463,11 +1487,13 @@ export function parseEvent(text: string): SpokenEvent | null {
     if (clock && (clock[2] === ':' || at || day)) {
       hour = Number(clock[1])
       minute = Number(clock[3])
-    } else if (at && /^\d{1,2}$/.test(n)) {
+    } else if (/^\d{1,2}$/.test(n) && (at || (day && isTo(list[i + 1]) && /^\d{1,2}([:.]\d{2})?$/.test(list[i + 2]?.norm ?? '')))) {
+      // "στις 10", or "αύριο 10 έως 12".
       hour = Number(n)
     } else continue
     written = n
     used.add(i)
+    timeAt = i
   }
   let part: 'am' | 'pm' | 'noon' | null = tonight ? 'pm' : null
   if (hour >= 0) {
@@ -1482,6 +1508,25 @@ export function parseEvent(text: string): SpokenEvent | null {
     // "στις 6" is in the afternoon; "στις 06:00" in the morning.
     else if (!part && hour >= 1 && hour <= 6 && !written.startsWith('0')) hour += 12
     if (hour > 23 || minute > 59) return null
+  }
+  // Till when: "έως 12" (the first such time after the start), or for how long: "για 2 ώρες".
+  let duration = 0
+  if (timeAt >= 0) {
+    const start = hour * 60 + minute
+    const end = /^(\d{1,2})(?:[:.](\d{2}))?$/.exec(list[timeAt + 2]?.norm ?? '')
+    const amount = Number((list[timeAt + 2]?.norm ?? '').replace(',', '.'))
+    const unit = list[timeAt + 3]?.norm ?? ''
+    if (isTo(list[timeAt + 1]) && end) {
+      const at = Number(end[1]) * 60 + Number(end[2] ?? 0)
+      const till = [at, at + 720, at + 1440].find((t) => t > start && Number(end[1]) <= 23 && Number(end[2] ?? 0) <= 59)
+      if (till !== undefined && till - start <= 18 * 60) duration = till - start
+      used.add(timeAt + 1)
+      used.add(timeAt + 2)
+    } else if (list[timeAt + 1]?.norm === 'για' && amount > 0 && (HOUR.test(unit) || MINUTE.test(unit))) {
+      duration = Math.round(HOUR.test(unit) ? amount * 60 : amount)
+      if (duration > 18 * 60) duration = 0
+      for (let w = 1; w <= 3; w++) used.add(timeAt + w)
+    }
   }
   if (!day && hour < 0 && !every) return null
   for (let i = list.length - 2; i >= 0; i--) if (used.has(i + 1) && LEAD_WORDS.has(list[i].norm)) used.add(i)
@@ -1498,6 +1543,7 @@ export function parseEvent(text: string): SpokenEvent | null {
     // With a time it is that one day; a repeating one does not last days.
     ...(until && 'day' in until && !time && !repeat ? { until } : {}),
     ...(remind ? { remind: true } : {}),
+    ...(duration && time ? { duration } : {}),
     ...(repeat ? { repeat } : {}),
     ...(every?.weekdays ? { weekdays: every.weekdays } : {}),
   }
@@ -1507,7 +1553,7 @@ export function parseEvent(text: string): SpokenEvent | null {
 export function eventWhen(event: SpokenEvent): string {
   const day = [repeatText(event), dayText(event.day)].filter(Boolean).join(' ')
   const span = event.until && !event.time ? ` έως ${event.until.day}/${event.until.month}` : ''
-  return [day + span, event.time && `στις ${event.time}`].filter(Boolean).join(' ')
+  return [day + span, event.time && `στις ${eventTime(event)}`].filter(Boolean).join(' ')
 }
 
 /** "αύριο", "την Τρίτη", "15/12"; '' for the sentence's day. */

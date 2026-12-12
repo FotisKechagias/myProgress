@@ -24,6 +24,7 @@ import {
   eventEnd,
   findMeal,
   firstDay,
+  eventTime,
   repeatText,
   SLOT_NAMES,
   unknownHint,
@@ -178,10 +179,10 @@ export default function QuickEntryPage() {
           title: item.event.title,
           meta: [
             every
-              ? `${every.charAt(0).toUpperCase()}${every.slice(1)} · ${item.event.time ?? 'όλη μέρα'} · από ${formatWeekdayDayMonth(fromKey(on)!)}`
+              ? `${every.charAt(0).toUpperCase()}${every.slice(1)} · ${eventTime(item.event) ?? 'όλη μέρα'} · από ${formatWeekdayDayMonth(fromKey(on)!)}`
               : end
                 ? `${formatWeekdayDayMonth(fromKey(on)!)} έως ${formatDayMonth(fromKey(end)!)} · ${days} μέρες`
-                : `${formatWeekdayDayMonth(fromKey(on)!)} · ${item.event.time ?? 'όλη μέρα'}`,
+                : `${formatWeekdayDayMonth(fromKey(on)!)} · ${eventTime(item.event) ?? 'όλη μέρα'}`,
             item.event.remind && (item.event.time ? 'υπενθύμιση τότε' : 'υπενθύμιση 09:00'),
           ]
             .filter(Boolean)

@@ -348,14 +348,14 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
         await save('studySessions', id, { id, date: day, startedAt: at - duration * 1000, duration, note: item.note, createdAt })
       } else if (item.kind === 'event') {
         const day = eventDate(item.event.day, date, sentence.daysAgo)
-        const { time, weekdays } = item.event
+        const { time, weekdays, duration } = item.event
         if (day) {
           const on = firstDay(item.event, day)
           const reminder = spokenReminder(item.event)
           const endDate = eventEnd(item.event, on)
           const repeat = item.event.repeat ?? 'none'
           const row = { id, title: item.event.title, date: on, allDay: !time, repeat, ...(weekdays ? { weekdays } : {}), reminder, createdAt }
-          await save('events', id, time ? { ...row, time } : endDate ? { ...row, endDate } : row)
+          await save('events', id, time ? { ...row, time, ...(duration ? { duration } : {}) } : endDate ? { ...row, endDate } : row)
         }
       } else if (item.kind === 'workout') {
         const w = item.workout

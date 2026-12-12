@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.93.0',
+    things: [
+      {
+        art: 'calendar',
+        title: 'Από τι ώρα ως τι ώρα',
+        text: 'Στο + ή στη Siri: «αύριο 10-12 μάθημα», «στις 6 έως 8 προπόνηση», «στις 10 για 2 ώρες σύσκεψη». Το συμβάν μπαίνει με τη διάρκειά του.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.92.0',
     things: [
       {
