@@ -29,6 +29,7 @@ import {
   parseSentence,
   parseTransfer,
   learnKey,
+  noteCategory,
   sentenceText,
   type SentenceItem,
   type SpokenAccount,
@@ -123,6 +124,22 @@ describe('parseExpense', () => {
       { kind: 'expense', expense: { category: 'entertainment' } },
       { kind: 'expense', expense: { category: 'coffee' } },
     ])
+  })
+
+  it('the category of a written note, for the form', () => {
+    expect(noteCategory('Σινεμά με τον Νίκο')).toBe('entertainment')
+    expect(noteCategory('Φρέντο')).toBe('coffee')
+    expect(noteCategory('Ταξί')).toBeNull()
+    expect(noteCategory('')).toBeNull()
+    expect(noteCategory('Δώρο για τη Μαρία', { δωρο: 'entertainment' })).toBe('entertainment')
+    expect(noteCategory('constructor', {})).toBeNull()
+  })
+
+  it('words that are names of built-in properties are only words', () => {
+    const odd = 'constructor tostring valueof __proto__ hasownproperty'
+    expect(parseExpense(`${odd} 5`, accounts)).toMatchObject({ amount: 500, category: 'other' })
+    expect(() => parseSentence(`${odd} αύριο στις 5 και ${odd} 3`, accounts)).not.toThrow()
+    expect(() => parseReading(`διάβασα ${odd}`, true)).not.toThrow()
   })
 
   it('learns by the first word of the note', () => {

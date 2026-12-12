@@ -9,6 +9,8 @@ export interface MoreItem {
   icon: IconName
   /** A page to open, or… */
   to?: string
+  /** The link's state, e.g. the back label of the page it opens. */
+  state?: unknown
   /** …something to do. */
   onClick?: () => void
   /** Small text after the label, e.g. how many there are. */
@@ -75,7 +77,7 @@ export default function MoreMenu({ items }: { items: (MoreItem | false | null | 
                 )
                 const className = item.danger ? 'menu-item is-danger' : 'menu-item'
                 return item.to ? (
-                  <Link key={item.label} to={item.to} role="menuitem" className={className} onClick={close}>
+                  <Link key={item.label} to={item.to} state={item.state} role="menuitem" className={className} onClick={close}>
                     {content}
                   </Link>
                 ) : (

@@ -109,14 +109,14 @@ function tokens(text: string): Token[] {
   const out: Token[] = []
   for (let i = 0; i < words.length; i++) {
     const t = words[i]
-    if (t.norm in HALVES) {
+    if (Object.hasOwn(HALVES, t.norm)) {
       out.push({ text: t.text, norm: HALVES[t.norm] })
-    } else if (t.norm in TENS) {
+    } else if (Object.hasOwn(TENS, t.norm)) {
       const next = words[i + 1]
-      const unit = next && next.norm in UNITS && UNITS[next.norm] < 10 ? UNITS[next.norm] : 0
+      const unit = next && Object.hasOwn(UNITS, next.norm) && UNITS[next.norm] < 10 ? UNITS[next.norm] : 0
       out.push({ text: unit ? `${t.text} ${next.text}` : t.text, norm: String(TENS[t.norm] + unit) })
       if (unit) i++
-    } else if (t.norm in UNITS) {
+    } else if (Object.hasOwn(UNITS, t.norm)) {
       out.push({ text: t.text, norm: String(UNITS[t.norm]) })
     } else {
       out.push(t)
@@ -231,6 +231,25 @@ export function learnKey(note: string | undefined): string | null {
   return first.length >= 3 ? first : null
 }
 
+/** The category its words say: a taught word first, then the app's own. Null when none says one. */
+function findCategory(words: Token[], learned: LearnedWords): { category: SpokenCategory; named: number } | null {
+  const taught = words.map((t) => (Object.hasOwn(learned, t.norm) ? learned[t.norm] : undefined)).find((c) => c && Object.hasOwn(CATEGORY_NAMES, c))
+  if (taught) return { category: taught, named: 0 }
+  for (const [id, stems] of CATEGORY_WORDS) {
+    for (const stem of stems) {
+      // Looked for in a copy: the words stay, as the note may need them ("φρέντο").
+      const found = takeWords([...words], stem.split(' '), true)
+      if (found) return { category: id, named: found.length }
+    }
+  }
+  return null
+}
+
+/** The category a written note says ("Σινεμά με Νίκο" → entertainment), for the expense form. */
+export function noteCategory(note: string, learned: LearnedWords = {}): SpokenCategory | null {
+  return findCategory(tokens(note), learned)?.category ?? null
+}
+
 export function parseExpense(text: string, accounts: SpokenAccount[], learned: LearnedWords = {}): SpokenExpense | null {
   const { rest, people } = takeShared(text)
   const list = tokens(rest)
@@ -248,21 +267,9 @@ export function parseExpense(text: string, accounts: SpokenAccount[], learned: L
   }
 
   const words = trimFiller(list)
-  let category: SpokenCategory = 'other'
-  let named = 0
-  const taught = words.map((t) => learned[t.norm]).find((c) => c && c in CATEGORY_NAMES)
-  if (taught) category = taught
-  else search: for (const [id, stems] of CATEGORY_WORDS) {
-    for (const stem of stems) {
-      // Looked for in a copy: the words stay, as the note may need them ("φρέντο").
-      const found = takeWords([...words], stem.split(' '), true)
-      if (found) {
-        category = id
-        named = found.length
-        break search
-      }
-    }
-  }
+  const found = findCategory(words, learned)
+  const category = found?.category ?? 'other'
+  const named = found?.named ?? 0
 
   const said = words.map((t) => t.text).join(' ')
   // Only the category's own name ("καφές", "σούπερ μάρκετ"): nothing more to note.
@@ -630,7 +637,7 @@ function bookAt(list: Token[], i: number): { book: number; words: number } | nul
   BOOK_STEMS.forEach((own, book) => {
     const fits = own.every((s, k) => {
       const t = list[i + k]?.norm
-      return !!t && (k === 0 && /^\d$/.test(s) ? (ORDINALS[t] ?? t) === s : t.startsWith(s))
+      return !!t && (k === 0 && /^\d$/.test(s) ? (Object.hasOwn(ORDINALS, t) ? ORDINALS[t] : t) === s : t.startsWith(s))
     })
     if (fits && (!best || own.length > best.words)) best = { book, words: own.length }
   })
@@ -975,7 +982,7 @@ export function parseSentence(
     .split(/\s+/)
     .filter((w) => {
       const n = normalize(w.replace(/[^\p{L}]/gu, ''))
-      if (!(n in DAY_WORDS)) return true
+      if (!Object.hasOwn(DAY_WORDS, n)) return true
       daysAgo = DAY_WORDS[n]
       return false
     })
@@ -1167,7 +1174,7 @@ function halfHours(text: string): string {
 
 function dayOf(list: Token[], i: number): { day: EventDay; words: number } | null {
   const n = list[i].norm
-  if (n in FUTURE_WORDS) return { day: { inDays: FUTURE_WORDS[n] }, words: 1 }
+  if (Object.hasOwn(FUTURE_WORDS, n)) return { day: { inDays: FUTURE_WORDS[n] }, words: 1 }
   if (WEEKDAY_WORDS.includes(n)) return { day: { weekday: WEEKDAY_WORDS.indexOf(n) }, words: 1 }
   const date = DATE.exec(n)
   const month = MONTH_WORDS.indexOf(list[i + 1]?.norm ?? '')
@@ -1231,7 +1238,7 @@ export function parseEvent(text: string): SpokenEvent | null {
   let part: 'am' | 'pm' | 'noon' | null = tonight ? 'pm' : null
   if (hour >= 0) {
     for (let i = 0; i < list.length; i++) {
-      if (used.has(i) || !(list[i].norm in PART_WORDS)) continue
+      if (used.has(i) || !Object.hasOwn(PART_WORDS, list[i].norm)) continue
       part = PART_WORDS[list[i].norm]
       used.add(i)
     }

@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
-import { db } from '../../db'
+import { db, getMeta } from '../../db'
+import { LEARNED_KEY } from '../../siri/phrases'
 import { accountsWithMoney } from '../../finance/accounts'
 import { getBudgets, previousMonth } from '../../finance/budget'
 import { pendingChange, pendingFixed } from '../../finance/fixed'
@@ -39,6 +40,7 @@ export default function FinanceOverview() {
   const previous = useLiveQuery(() => previousMonth(month, today), [from])
   const isCurrentMonth = toMonthKey(month) === toMonthKey(today)
   const budgetCount = Object.keys(budgets ?? {}).length
+  const learnedCount = useLiveQuery(async () => Object.keys((await getMeta<object>(LEARNED_KEY)) ?? {}).length, [])
   // What the fixed ones still bring this month, and what that leaves.
   const pending = fixed ? pendingFixed(fixed, today) : []
   const coming = pending.slice(0, 3).map(
@@ -78,6 +80,13 @@ export default function FinanceOverview() {
                 { label: 'Αρχείο', icon: 'archive', to: '/finance/history' },
                 { label: 'Λογαριασμοί', icon: 'banknote', to: '/finance/accounts' },
                 balances?.isSetUp && { label: 'Υπόλοιπα λογαριασμών', icon: 'wallet', to: '/finance/balances' },
+                {
+                  label: 'Λέξεις κατηγοριών',
+                  icon: 'list',
+                  to: '/quick/words',
+                  state: { backLabel: 'Οικονομικά' },
+                  meta: learnedCount ? String(learnedCount) : undefined,
+                },
               ]}
             />
           </>

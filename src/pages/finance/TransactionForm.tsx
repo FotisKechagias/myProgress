@@ -8,7 +8,8 @@ import TopBar, { SaveButton } from '../../components/TopBar'
 import { accountChoices, pickAccount } from '../../finance/accounts'
 import { useAccounts } from '../../finance/useAccounts'
 import { showToast } from '../../lib/toast'
-import { db } from '../../db'
+import { db, getMeta, setMeta } from '../../db'
+import { LEARNED_KEY, learnKey, noteCategory, type LearnedWords } from '../../siri/phrases'
 import { budgetStatus, getBudgets } from '../../finance/budget'
 import { AccountPicker, tint } from '../../finance/components'
 import { newId, saveTransaction, summarize, transactionsBetween } from '../../finance/data'
@@ -140,6 +141,8 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
   // A bill shared with others: the amount typed is the total, and only your part is written.
   const [split, setSplit] = useState(1)
   const [category, setCategory] = useState<ExpenseCategory | null>(existing?.category ?? null)
+  // Picked by hand here: kept for the note's first word, as on the + page (and with Siri).
+  const [handPicked, setHandPicked] = useState(false)
   const [picked, setAccount] = useState<AccountId>(existing?.account ?? lastUsedAccount())
   const accounts = useAccounts()
   const account = pickAccount(accountChoices(accounts, existing?.account), picked)
@@ -153,6 +156,10 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
   const [note, setNote] = useState(existing?.note ?? '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const learned = useLiveQuery(async () => (await getMeta<LearnedWords>(LEARNED_KEY)) ?? {}, []) ?? {}
+  // None picked yet: the note may say it ("Σινεμά" → Ψυχαγωγία, or a word it learned).
+  const guess = kind === 'expense' && !category ? (noteCategory(note, learned) as ExpenseCategory | null) : null
+  const shown = category ?? guess
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -160,7 +167,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
     if (!total || total <= 0) return setError('Γράψε ένα ποσό, π.χ. 4,50')
     const shared = kind === 'expense' && split > 1
     const cents = shared ? Math.round(total / split) : total
-    if (kind === 'expense' && !category) return setError('Διάλεξε κατηγορία')
+    if (kind === 'expense' && !shown) return setError('Διάλεξε κατηγορία ή γράψε σημείωση, π.χ. «Σινεμά»')
     if (kind === 'transfer' && toAccount === account) return setError('Διάλεξε δύο διαφορετικούς λογαριασμούς')
     if (!fromKey(date)) return setError('Διάλεξε ημερομηνία')
     if (!/^\d{2}:\d{2}$/.test(time)) return setError('Διάλεξε ώρα')
@@ -170,7 +177,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
       id: existing?.id ?? newId(),
       kind,
       amount: cents,
-      category: kind === 'expense' ? (category ?? 'other') : undefined,
+      category: kind === 'expense' ? (shown ?? 'other') : undefined,
       account,
       toAccount: kind === 'transfer' ? toAccount : undefined,
       date,
@@ -180,6 +187,10 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
       createdAt: existing?.createdAt ?? Date.now(),
     })
     writeValue(LAST_ACCOUNT_KEY, account)
+    const word = learnKey(note)
+    if (kind === 'expense' && handPicked && category && word && (noteCategory(note, learned) ?? 'other') !== category) {
+      await setMeta(LEARNED_KEY, { ...learned, [word]: category })
+    }
     showToast('Αποθηκεύτηκε')
     goBack()
   }
@@ -249,20 +260,23 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
                 <button
                   key={c.id}
                   type="button"
-                  className={category === c.id ? 'cat-chip is-on' : 'cat-chip'}
+                  className={shown === c.id ? 'cat-chip is-on' : 'cat-chip'}
                   style={tint(c.color)}
-                  aria-pressed={category === c.id}
-                  onClick={() => setCategory(c.id)}
+                  aria-pressed={shown === c.id}
+                  onClick={() => {
+                    setCategory(c.id)
+                    setHandPicked(true)
+                  }}
                 >
                   <ArtBadge name={c.art} size={42} />
                   <span>{c.label}</span>
                 </button>
               ))}
             </div>
-            {category && category !== 'fixed' && (
+            {shown && shown !== 'fixed' && (
               <BudgetNote
                 date={date}
-                category={category}
+                category={shown}
                 cents={Math.max(0, Math.round((parseMoney(amount) ?? 0) / split))}
                 skipId={existing?.id}
               />
@@ -305,6 +319,11 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
             placeholder={kind === 'income' ? 'π.χ. Μισθός' : kind === 'transfer' ? 'π.χ. Ανάληψη από ATM' : 'π.χ. Σινεμά'}
           />
         </label>
+        {guess && (
+          <p className="form-note" role="status">
+            Κατηγορία από τη σημείωση: {categoryInfo(guess).label}. Πάτα άλλη πιο πάνω αν δεν είναι αυτή.
+          </p>
+        )}
 
         {existing?.fixedId && (
           <p className="form-note">Μπήκε αυτόματα από τα πάγια. Οι αλλαγές εδώ αφορούν μόνο αυτόν τον μήνα.</p>
