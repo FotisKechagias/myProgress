@@ -182,6 +182,8 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
           </>
         }
       />
+      {/* For VoiceOver: the page's heading is the note, whose title is a field. */}
+      <h1 className="sr-only">{title.trim() || 'Νέα σημείωση'}</h1>
       <input
         className="note-title"
         value={title}

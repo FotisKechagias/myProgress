@@ -20,7 +20,8 @@
   --surface-2: #eceef3;
   --text: #15171c;
   --text-2: #5f6571;
-  --text-3: #979dab;
+  /* Faint text, still 4.5:1 on cards (dark: same on #1c1c1e). */
+  --text-3: #6f7583;
   --border: rgba(21, 23, 28, 0.07);
   --primary: #5552e8;
   --on-primary: #ffffff;
@@ -80,7 +81,7 @@
     --surface-2: #2c2c2e;
     --text: #f1f2f5;
     --text-2: #a3a9b6;
-    --text-3: #6b7180;
+    --text-3: #858b99;
     --border: rgba(255, 255, 255, 0.07);
     --primary: #6461f0;
     --link: #9d9bff;
@@ -442,7 +443,7 @@ svg {
   border-radius: 999px;
   font-size: calc(13px * var(--ts, 1));
   font-weight: 600;
-  color: color-mix(in srgb, var(--accent, var(--primary)) 75%, var(--text));
+  color: color-mix(in srgb, var(--accent, var(--primary)) 65%, var(--text));
   background: color-mix(in srgb, var(--accent, var(--primary)) 14%, transparent);
 }
 
@@ -598,7 +599,7 @@ svg {
 }
 
 .status-warn {
-  color: var(--warning);
+  color: var(--warning-ink);
 }
 
 .message {
@@ -707,8 +708,13 @@ svg {
   color: var(--text-2);
 }
 
-.cal-day.is-out {
+/* Days of the months around: faint, but their numbers still readable. */
+.cal-day.is-out > :not(.cal-num) {
   opacity: 0.45;
+}
+
+.cal-day.is-out .cal-num {
+  color: var(--text-3);
 }
 
 .cal-num {
@@ -799,8 +805,23 @@ svg {
   transform: scale(0.98);
 }
 
+/* Past: grey text and a faint colour bar, still easy to read, instead of fading the whole card. */
 .event-card.is-past {
-  opacity: 0.5;
+  background: var(--surface);
+}
+
+.event-card.is-past::before {
+  opacity: 0.35;
+}
+
+.event-card.is-past .event-start,
+.event-card.is-past .event-title {
+  color: var(--text-2);
+}
+
+.event-card.is-past .event-time,
+.event-card.is-past .event-meta {
+  color: var(--text-3);
 }
 
 .event-card.is-now {
@@ -1617,12 +1638,12 @@ a.list-row:active {
 
 .btn-expense {
   background: color-mix(in srgb, var(--neg) 13%, var(--surface));
-  color: var(--neg);
+  color: color-mix(in srgb, var(--neg) 85%, var(--text));
 }
 
 .btn-income {
   background: color-mix(in srgb, var(--pos) 13%, var(--surface));
-  color: var(--pos);
+  color: color-mix(in srgb, var(--pos) 85%, var(--text));
 }
 
 .period-nav {
@@ -1923,7 +1944,7 @@ button.list-row + button.list-row {
 
 .btn-water {
   background: color-mix(in srgb, var(--water) 16%, var(--surface));
-  color: color-mix(in srgb, var(--water) 80%, var(--text));
+  color: color-mix(in srgb, var(--water) 70%, var(--text));
 }
 
 .water-question {
@@ -2110,7 +2131,7 @@ button.list-row + button.list-row {
 }
 
 .verdict-mixed {
-  --verdict: var(--warning);
+  --verdict: var(--warning-ink);
 }
 
 .workout-value {
@@ -3115,8 +3136,14 @@ button.hours-goal:active {
   color: var(--ink);
 }
 
-.plan-day.is-past {
-  opacity: 0.62;
+.plan-day.is-past .plan-day-head,
+.plan-day.is-past .plan-slot-label {
+  color: var(--text-3);
+}
+
+.plan-day.is-past .plan-slot-meal:not(.is-empty) {
+  color: var(--text-2);
+  font-weight: 500;
 }
 
 /* ---------- Programming: start studying from the module page ---------- */
@@ -4121,8 +4148,16 @@ button.widget-check:active {
   font-weight: 700;
 }
 
-.widget-agenda-list li.is-past {
-  opacity: 0.5;
+.widget-agenda-list li.is-past .agenda-bar {
+  opacity: 0.35;
+}
+
+.widget-agenda-list li.is-past .agenda-time {
+  color: var(--text-3);
+}
+
+.widget-agenda-list li.is-past .agenda-title {
+  color: var(--text-2);
 }
 
 .agenda-when {
@@ -4938,7 +4973,7 @@ a.tx-row::before {
 
 .date-chip.is-on {
   background: color-mix(in srgb, var(--fill) 16%, transparent);
-  color: var(--ink);
+  color: color-mix(in srgb, var(--ink) 85%, var(--text));
 }
 
 @media (prefers-reduced-motion: reduce) {
