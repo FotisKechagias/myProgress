@@ -17,6 +17,7 @@ import {
   CATEGORY_ORDER,
   categoryInfo,
   centsToInput,
+  formatMoney,
   formatMoneyShort,
   parseMoney,
   type AccountId,
@@ -58,6 +59,36 @@ function BudgetNote({ date, category, cents, skipId }: { date: string; category:
     <p className={`form-note budget-note budget-${s.level}`} role="status">
       {categoryInfo(category).label} {when}: {formatMoneyShort(s.spent)} από {formatMoneyShort(limit)} · {tail}
     </p>
+  )
+}
+
+const SPLITS = [2, 3, 4, 5]
+
+/** "Μοιρασμένο ÷2 ÷3 ÷4 ÷5": your part of a bill paid together; tap again to undo. */
+function SplitBill({ total, split, onSplit }: { total: number; split: number; onSplit: (n: number) => void }) {
+  return (
+    <div className="split-bill">
+      <div className="quick-dates" role="group" aria-label="Μοιρασμένος λογαριασμός">
+        <span className="split-label">Μοιρασμένο</span>
+        {SPLITS.map((n) => (
+          <button
+            key={n}
+            type="button"
+            className={split === n ? 'date-chip is-on' : 'date-chip'}
+            aria-pressed={split === n}
+            aria-label={`Μοιρασμένο σε ${n}`}
+            onClick={() => onSplit(split === n ? 1 : n)}
+          >
+            ÷{n}
+          </button>
+        ))}
+      </div>
+      {split > 1 && (
+        <p className="form-note split-note">
+          Το μερίδιό σου: <strong>{formatMoney(Math.round(total / split))}</strong> από {formatMoney(total)}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -106,6 +137,8 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
   const kindParam = params.get('kind')
   const [kind, setKind] = useState<TxKind>(existing?.kind ?? (kindParam === 'income' || kindParam === 'transfer' ? kindParam : 'expense'))
   const [amount, setAmount] = useState(existing ? centsToInput(existing.amount) : '')
+  // A bill shared with others: the amount typed is the total, and only your part is written.
+  const [split, setSplit] = useState(1)
   const [category, setCategory] = useState<ExpenseCategory | null>(existing?.category ?? null)
   const [picked, setAccount] = useState<AccountId>(existing?.account ?? lastUsedAccount())
   const accounts = useAccounts()
@@ -123,8 +156,10 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const cents = parseMoney(amount)
-    if (!cents || cents <= 0) return setError('Γράψε ένα ποσό, π.χ. 4,50')
+    const total = parseMoney(amount)
+    if (!total || total <= 0) return setError('Γράψε ένα ποσό, π.χ. 4,50')
+    const shared = kind === 'expense' && split > 1
+    const cents = shared ? Math.round(total / split) : total
     if (kind === 'expense' && !category) return setError('Διάλεξε κατηγορία')
     if (kind === 'transfer' && toAccount === account) return setError('Διάλεξε δύο διαφορετικούς λογαριασμούς')
     if (!fromKey(date)) return setError('Διάλεξε ημερομηνία')
@@ -140,7 +175,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
       toAccount: kind === 'transfer' ? toAccount : undefined,
       date,
       time,
-      note: note.trim() || undefined,
+      note: [note.trim(), shared && `σύνολο ${formatMoney(total)} ÷ ${split}`].filter(Boolean).join(' · ') || undefined,
       fixedId: existing?.fixedId,
       createdAt: existing?.createdAt ?? Date.now(),
     })
@@ -202,6 +237,10 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
           <span className="amount-currency">€</span>
         </label>
 
+        {!existing && kind === 'expense' && (parseMoney(amount) ?? 0) > 0 && (
+          <SplitBill total={parseMoney(amount)!} split={split} onSplit={setSplit} />
+        )}
+
         {kind === 'expense' && (
           <div className="field">
             <span className="field-label">Κατηγορία</span>
@@ -221,7 +260,12 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
               ))}
             </div>
             {category && category !== 'fixed' && (
-              <BudgetNote date={date} category={category} cents={Math.max(0, parseMoney(amount) ?? 0)} skipId={existing?.id} />
+              <BudgetNote
+                date={date}
+                category={category}
+                cents={Math.max(0, Math.round((parseMoney(amount) ?? 0) / split))}
+                skipId={existing?.id}
+              />
             )}
           </div>
         )}

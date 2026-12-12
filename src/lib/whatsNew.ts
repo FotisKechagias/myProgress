@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.73.0',
+    things: [
+      {
+        art: 'receipt',
+        title: 'Μοιρασμένος λογαριασμός',
+        text: 'Σε νέο έξοδο γράψε το σύνολο και πάτα ÷2, ÷3…: γράφεται μόνο το μερίδιό σου, με το σύνολο στη σημείωση.',
+        to: '/finance/new?kind=expense',
+      },
+    ],
+  },
+  {
     version: '0.72.0',
     things: [
       {
