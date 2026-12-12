@@ -42,6 +42,7 @@ import {
   type SpokenExercise,
   type LearnedWords,
 } from '../../src/siri/phrases'
+import { budgetStatus, limitText } from '../../src/finance/limit'
 import type { ReadingPlan } from '../../src/jw/books'
 import type { Rule } from '../../src/push/protocol'
 import { reminderText } from '../../src/push/reminderText'
@@ -258,6 +259,27 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
   const usualOf = (accounts: SpokenAccount[]) =>
     sealed || accounts.some((a) => a.id === record.account) ? record.account : (accounts[0]?.id ?? 'revolut')
   const labelOf = (accounts: SpokenAccount[], id: string) => accounts.find((a) => a.id === id)?.label ?? (sealed ? '' : id)
+  /**
+   * The month's limit of a category once its spending (with what was just written) is close to it or past it:
+   * "Όριο μήνα: 56 € από 60 €". Null without a limit, or sealed (the worker cannot read them).
+   */
+  const limitNote = async (category: string, day: string): Promise<string | null> => {
+    if (sealed) return null
+    const budgets = (await readRow<{ value?: Record<string, number> }>(db, sub, 'meta', 'budgets')).value?.value
+    const limit = budgets?.[category]
+    if (!limit) return null
+    const spent = await sum(
+      db,
+      `SELECT sum(json_extract(data, '$.amount')) AS total FROM items WHERE account = ?1 AND tbl = 'transactions'
+       AND data IS NOT NULL AND json_extract(data, '$.kind') = 'expense' AND json_extract(data, '$.category') = ?2
+       AND substr(json_extract(data, '$.date'), 1, 7) = ?3`,
+      sub,
+      category,
+      day.slice(0, 7),
+    )
+    const status = budgetStatus(spent, limit)
+    return status.level === 'ok' ? null : limitText(status, formatEuros)
+  }
   /** Field service adds to the day's row; sealed, it waits in the inbox. */
   const addService = async (day: string, minutes: number) => {
     if (sealed) {
@@ -456,7 +478,15 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     if (!written.length) return said(`${fullText.trim()}${missed}${help}`)
     const glass = !dry && day === date && written.some((i) => i.kind === 'water')
     const phones: PhoneChange = { sub, rules: alarms, ...(glass ? { drank: drank(await waterToday()) } : {}) }
-    return { ...said(`Έγραψα${when}: ${sentenceText(written, name)}.${fullText}${missed}${help}`), phones }
+    // Each category written that is now close to its limit, or past it: "Καφές, όριο μήνα: 56 € από 60 €."
+    const limits: string[] = []
+    if (!dry) {
+      for (const category of new Set(written.flatMap((i) => (i.kind === 'expense' ? [i.expense.category] : [])))) {
+        const note = await limitNote(category, day)
+        if (note) limits.push(` ${CATEGORY_NAMES[category]}, ${note.charAt(0).toLowerCase()}${note.slice(1)}.`)
+      }
+    }
+    return { ...said(`Έγραψα${when}: ${sentenceText(written, name)}.${limits.join('')}${fullText}${missed}${help}`), phones }
   }
 
   if (action === 'expense') {
@@ -488,7 +518,8 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       sub,
       date,
     )
-    return said(`${said1} Σήμερα ${formatEuros(spent)}.`)
+    const limit = await limitNote(phrase.category, date)
+    return said(`${said1} Σήμερα ${formatEuros(spent)}.${limit ? ` ${limit}.` : ''}`)
   }
 
   if (action === 'water') {

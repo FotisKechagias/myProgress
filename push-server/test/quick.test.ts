@@ -136,6 +136,19 @@ describe('what Siri hears', () => {
     expect(typeof list[0].id).toBe('string')
   })
 
+  it("says the month's limit once a category is close to it or past it, as the + page does", async () => {
+    const key = await newKey()
+    await pushRow('meta', 'budgets', { key: 'budgets', value: { coffee: 6000, food: 10000 } })
+    // 50 € of coffee this month, and 20 € last month (not counted).
+    await pushRow('transactions', 't1', { id: 't1', kind: 'expense', category: 'coffee', amount: 5000, account: 'revolut', date: '2026-12-01', time: '09:00', createdAt: 1 })
+    await pushRow('transactions', 't2', { id: 't2', kind: 'expense', category: 'coffee', amount: 2000, account: 'revolut', date: '2026-11-30', time: '09:00', createdAt: 2 })
+    expect((await say(key, 'expense', 'καφές 3')).text).toBe('Καφές, 3 € από Revolut. Σήμερα 3 €. Όριο μήνα: 53 € από 60 €.')
+    const reply = await say(key, 'sentence', 'καφές 9 και φαγητό 12')
+    expect(reply.text).toBe('Έγραψα: Καφές 9 € από Revolut, Φαγητό 12 € από Revolut. Καφές, όριο μήνα: 2 € πάνω από τα 60 €.')
+    // A try says what it would write, and no limit.
+    expect((await say(key, 'sentence?dry=1', 'καφές 1')).text).toBe('Δοκιμή, δεν γράφτηκε: Έγραψα: Καφές 1 € από Revolut.')
+  })
+
   it("uses the user's own accounts, from the synced data", async () => {
     const key = await newKey({ account: 'u-1' })
     await pushRow('meta', 'financeAccounts', { key: 'financeAccounts', value: [{ id: 'u-1', label: 'Εθνική' }, { id: 'cash', label: 'Μετρητά' }, { id: 'old', label: 'Παλιά', hidden: true }] })

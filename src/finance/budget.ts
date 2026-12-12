@@ -4,7 +4,10 @@ import { getMeta, setMeta } from '../db'
 import { MONTHS_ACCUSATIVE } from '../programming/study'
 import { addMonths, endOfMonth, startOfMonth, toKey } from '../lib/date'
 import { summarize, transactionsBetween, type Summary } from './data'
+import { budgetStatus, type BudgetStatus } from './limit'
 import { CATEGORY_ORDER, EXPENSE_CATEGORIES, categoryInfo, formatMoneyShort, type ExpenseCategory } from './model'
+
+export { NEAR_LIMIT, budgetStatus, limitText, type BudgetLevel, type BudgetStatus } from './limit'
 
 /** Limit per category for a month, in cents. Categories without a limit are left out. Kept in backups. */
 export type Budgets = Partial<Record<ExpenseCategory, number>>
@@ -22,35 +25,6 @@ export async function getBudgets(): Promise<Budgets> {
 export async function setBudgets(budgets: Budgets): Promise<void> {
   const kept = Object.entries(budgets).filter(([, cents]) => (cents ?? 0) > 0)
   await setMeta(BUDGETS_KEY, Object.fromEntries(kept))
-}
-
-/** From this share of the limit on, the category is "close to the limit". */
-export const NEAR_LIMIT = 0.8
-
-export type BudgetLevel = 'ok' | 'near' | 'over'
-
-export interface BudgetStatus {
-  spent: number
-  limit: number
-  /** What is left before the limit (0 once reached). */
-  left: number
-  /** How much past the limit (0 until then). */
-  over: number
-  /** spent / limit, at most 1: for the bar. */
-  progress: number
-  level: BudgetLevel
-}
-
-export function budgetStatus(spent: number, limit: number): BudgetStatus {
-  const share = limit > 0 ? spent / limit : 0
-  return {
-    spent,
-    limit,
-    left: Math.max(0, limit - spent),
-    over: Math.max(0, spent - limit),
-    progress: Math.min(1, share),
-    level: spent > limit ? 'over' : share >= NEAR_LIMIT ? 'near' : 'ok',
-  }
 }
 
 export interface BudgetAlert extends BudgetStatus {
@@ -73,13 +47,6 @@ export function alertText(a: BudgetAlert): string {
   return a.level === 'over'
     ? `${label}: ${formatMoneyShort(a.over)} πάνω από το όριο των ${formatMoneyShort(a.limit)}`
     : `${label}: ${formatMoneyShort(a.spent)} από ${formatMoneyShort(a.limit)}`
-}
-
-/** Beside an expense of that category: "Όριο μήνα: 36 € από 40 €", "Όριο μήνα: 5 € πάνω από τα 40 €". */
-export function limitText(s: BudgetStatus): string {
-  return s.level === 'over'
-    ? `Όριο μήνα: ${formatMoneyShort(s.over)} πάνω από τα ${formatMoneyShort(s.limit)}`
-    : `Όριο μήνα: ${formatMoneyShort(s.spent)} από ${formatMoneyShort(s.limit)}`
 }
 
 /** This month's spending against the limits, for `today`. */
