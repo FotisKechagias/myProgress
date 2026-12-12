@@ -11,6 +11,8 @@ import {
   repeatLabel,
   spanLabel,
   startsOnly,
+  nextOfEach,
+  reminderShort,
   yearsLabel,
   yearsOn,
   timeLabel,
@@ -178,5 +180,29 @@ describe('several days', () => {
     const list = occurrencesBetween([trip, ev({ date: '2026-12-22' })], fromKey('2026-12-19')!, fromKey('2026-12-24')!)
     expect(list.filter((o) => o.event === trip)).toHaveLength(5)
     expect(startsOnly(list).map((o) => `${o.event.title} ${o.date}`)).toEqual(['Διακοπές 2026-12-20', 'Γυμναστική 2026-12-22'])
+  })
+
+  it('says the reminder in a few words', () => {
+    expect(reminderShort(ev({ reminder: 15 }))).toBe('15′ πριν')
+    expect(reminderShort(ev({ reminder: 0 }))).toBe('στην ώρα του')
+    expect(reminderShort(ev({ reminder: 60 }))).toBe('1 ώρα πριν')
+    expect(reminderShort(ev({ reminder: 120 }))).toBe('2 ώρες πριν')
+    expect(reminderShort(ev({ reminder: 1440 }))).toBe('1 μέρα πριν')
+    expect(reminderShort(ev({ reminder: null }))).toBeNull()
+    expect(reminderShort(ev({ allDay: true, reminder: -540 }))).toBe('09:00')
+    expect(reminderShort(ev({ allDay: true, reminder: 240 }))).toBe('την προηγούμενη 20:00')
+  })
+
+  it('a repeating event comes up once in what is coming, at its next time', () => {
+    const meeting = ev({ id: 'm', title: 'Συνάθροιση', date: '2026-12-03', repeat: 'weekly', weekdays: [3, 6] })
+    const daily = ev({ id: 'd', title: 'Φάρμακο', time: '09:00', repeat: 'daily' })
+    const once = ev({ id: 'o', title: 'Οδοντίατρος', date: '2026-12-15' })
+    const list = occurrencesBetween([meeting, daily, once], fromKey('2026-12-14')!, fromKey('2026-12-27')!)
+    expect(list.filter((o) => o.event === meeting)).toHaveLength(4)
+    expect(nextOfEach(list).map((o) => `${o.event.title} ${o.date}`)).toEqual([
+      'Φάρμακο 2026-12-14',
+      'Οδοντίατρος 2026-12-15',
+      'Συνάθροιση 2026-12-17',
+    ])
   })
 })

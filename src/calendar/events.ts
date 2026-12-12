@@ -131,6 +131,17 @@ export function spanLabel(e: CalendarEvent, date: string): string | null {
 /** Leaves out the later days of multi-day events: for what is coming, and for reminders (they start once). */
 export const startsOnly = (list: Occurrence[]) => list.filter((o) => !isMultiDay(o.event) || o.date === o.event.date)
 
+/** A repeating event once, at its next time (its card says how it repeats): for what is coming. */
+export function nextOfEach(list: Occurrence[]): Occurrence[] {
+  const seen = new Set<string>()
+  return list.filter((o) => {
+    if (o.event.repeat === 'none') return true
+    if (seen.has(o.event.id)) return false
+    seen.add(o.event.id)
+    return true
+  })
+}
+
 /** All-day events first, then by time. */
 function compareEvents(a: CalendarEvent, b: CalendarEvent) {
   if (a.allDay !== b.allDay) return a.allDay ? -1 : 1
@@ -248,4 +259,20 @@ export const ALL_DAY_REMINDERS: { value: number | null; label: string }[] = [
 ]
 
 export const DEFAULT_TIMED_REMINDER = 15
+
+/** The reminder in a few words, for an event's card: "15′ πριν", "στην ώρα του", "09:00", "την προηγούμενη 20:00". */
+export function reminderShort(e: Pick<CalendarEvent, 'allDay' | 'reminder'>): string | null {
+  const r = e.reminder
+  if (r === null || r === undefined) return null
+  if (e.allDay) {
+    // Minutes before the day's midnight: -540 is 09:00 that day, 240 is 20:00 the day before.
+    const at = ((-r % 1440) + 1440) % 1440
+    const clock = `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`
+    return r > 0 ? `την προηγούμενη ${clock}` : clock
+  }
+  if (r === 0) return 'στην ώρα του'
+  if (r % 1440 === 0) return r === 1440 ? '1 μέρα πριν' : `${r / 1440} μέρες πριν`
+  if (r % 60 === 0) return r === 60 ? '1 ώρα πριν' : `${r / 60} ώρες πριν`
+  return `${r}′ πριν`
+}
 export const DEFAULT_ALL_DAY_REMINDER = -540

@@ -5,6 +5,7 @@ import {
   endTime,
   eventColor,
   eventState,
+  reminderShort,
   repeatLabel,
   spanLabel,
   yearsLabel,
@@ -30,6 +31,8 @@ export function EventCard({ occurrence, now }: { occurrence: Occurrence; now?: D
   const note = event.note?.split('\n')[0].trim()
   const years = yearsOn(event, date)
   const span = spanLabel(event, date)
+  // A bell alone says when it rings; beside other things it is only the bell.
+  const ringsAlone = !repeat && !span && !note && !event.place && !years
   const classes = ['event-card']
   if (state === 'past') classes.push('is-past')
   if (state === 'now' && !event.allDay) classes.push('is-now')
@@ -55,6 +58,7 @@ export function EventCard({ occurrence, now }: { occurrence: Occurrence; now?: D
         {(repeat || span || note || event.place || event.reminder !== null) && (
           <span className="event-meta">
             {event.reminder !== null && <Icon name="bell" size={12} className="event-meta-icon" />}
+            {event.reminder !== null && ringsAlone && <span>{reminderShort(event)}</span>}
             {years && <span className="event-years">{yearsLabel(years)}</span>}
             {span && <span className="event-years">{span}</span>}
             {event.place && (

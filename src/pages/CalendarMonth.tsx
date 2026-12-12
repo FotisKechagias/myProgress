@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { colorVar, eventColor, isMultiDay, occurrencesBetween, startsOnly, type Occurrence } from '../calendar/events'
+import { colorVar, eventColor, isMultiDay, nextOfEach, occurrencesBetween, startsOnly, type Occurrence } from '../calendar/events'
 import { entriesForDay } from '../calendar/providers'
 import { EventCard, UpcomingList } from '../components/EventCard'
 import { Icon } from '../components/Icon'
@@ -28,7 +28,8 @@ import { Art } from '../components/Art'
 // With the year, Greek gives the month as a name ("Δεκέμβριος"), not "of December" ("Δεκεμβρίου").
 const monthYear = new Intl.DateTimeFormat('el-GR', { month: 'long', year: 'numeric' })
 const monthName = (d: Date) => monthYear.formatToParts(d).find((p) => p.type === 'month')!.value
-const UPCOMING_DAYS = 14
+/** What is coming: the next 30 days, each repeating event once. */
+const UPCOMING_DAYS = 30
 const MAX_DOTS = 3
 
 export default function CalendarMonth() {
@@ -47,7 +48,7 @@ export default function CalendarMonth() {
   const byDay = new Map<string, Occurrence[]>()
   for (const o of occurrences) byDay.set(o.date, [...(byDay.get(o.date) ?? []), o])
   const tomorrow = addDays(fromKey(todayKey)!, 1)
-  const upcoming = events ? startsOnly(occurrencesBetween(events, tomorrow, addDays(tomorrow, UPCOMING_DAYS - 1))) : undefined
+  const upcoming = events ? nextOfEach(startsOnly(occurrencesBetween(events, tomorrow, addDays(tomorrow, UPCOMING_DAYS - 1)))) : undefined
 
   const showMonth = (delta: number) => setParams({ m: toMonthKey(addMonths(month, delta)) }, { replace: true })
   const select = (key: string) => setParams({ m: key.slice(0, 7), d: key }, { replace: true })
@@ -150,7 +151,7 @@ export default function CalendarMonth() {
         (upcoming.length ? (
           <UpcomingList list={upcoming} />
         ) : (
-          <p className="cal-free">Τίποτα τις επόμενες δύο εβδομάδες.</p>
+          <p className="cal-free">Τίποτα τις επόμενες 30 μέρες.</p>
         ))}
     </main>
   )
