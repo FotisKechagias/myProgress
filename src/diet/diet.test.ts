@@ -11,6 +11,7 @@ import {
   itemName,
   portions,
   replaceWeek,
+  shiftPlan,
   shoppingLines,
   shoppingList,
   totalAmount,
@@ -91,6 +92,20 @@ describe('generateWeek', () => {
     const plan = generateWeek({ weekStart: MONDAY, meals: breakfasts, cheatMeals: 0, cheatSlot: 'dinner', random: seeded(1) })
     expect(plan).toHaveLength(7)
     expect(plan.every((e) => e.slot === 'breakfast')).toBe(true)
+  })
+})
+
+describe('the same as last week', () => {
+  it('moves each meal a week on, to the same day and meal; across a month and a year', () => {
+    const last: PlanEntry[] = [
+      { id: '2026-11-30:lunch', date: '2026-11-30', slot: 'lunch', mealId: 'm1', cheat: false },
+      { id: '2026-12-27:dinner', date: '2026-12-27', slot: 'dinner', mealId: null, cheat: true },
+      { id: 'bad', date: 'nope', slot: 'dinner', mealId: 'm2', cheat: false },
+    ]
+    expect(shiftPlan(last, 7)).toEqual([
+      { id: '2026-12-07:lunch', date: '2026-12-07', slot: 'lunch', mealId: 'm1', cheat: false },
+      { id: '2027-01-03:dinner', date: '2027-01-03', slot: 'dinner', mealId: null, cheat: true },
+    ])
   })
 })
 

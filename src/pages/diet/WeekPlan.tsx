@@ -9,6 +9,8 @@ import { CHEAT_LABEL, SLOTS, formatKcal } from '../../diet/model'
 import {
   caloriesOf,
   portions,
+  replaceWeek,
+  shiftPlan,
   shoppingLines,
   shoppingList,
   totalAmount,
@@ -19,6 +21,7 @@ import {
 import { addDays, formatWeekRange, fromKey, relativeDayLabel, startOfWeek, toKey } from '../../lib/date'
 import { getHiddenModules } from '../../lib/hiddenModules'
 import { shareText } from '../../lib/share'
+import { showToast } from '../../lib/toast'
 import { checklistDoc } from '../../notes/model'
 import { accentStyle } from '../../modules'
 import { Art } from '../../components/Art'
@@ -37,14 +40,16 @@ export default function WeekPlan() {
   const [showPast, setShowPast] = useState(false)
 
   const data = useLiveQuery(async () => {
-    const [entries, meals, checked, hidden] = await Promise.all([
+    const [entries, lastWeek, meals, checked, hidden] = await Promise.all([
       weekEntries(weekStart),
+      weekEntries(addDays(weekStart, -7)),
       db.meals.toArray(),
       getMeta<string[]>(shoppingKey(weekKey)),
       getHiddenModules(),
     ])
     return {
       entries,
+      lastWeek,
       meals: new Map(meals.map((m) => [m.id, m])),
       checked: new Set(checked ?? []),
       notes: !hidden.includes('notes'),
@@ -54,7 +59,15 @@ export default function WeekPlan() {
   const showWeek = (delta: number) => setParams({ w: toKey(addDays(weekStart, delta * 7)) }, { replace: true })
   if (!data) return null
 
-  const { entries, meals, checked, notes } = data
+  const { entries, lastWeek, meals, checked, notes } = data
+  // The same meals as last week, on the same days; undo puts this week back.
+  const copyLastWeek = async () => {
+    const before = entries
+    await replaceWeek(weekStart, shiftPlan(lastWeek, 7))
+    showToast('Ίδιο πρόγραμμα με την προηγούμενη εβδομάδα', {
+      action: { label: 'Αναίρεση', run: () => void replaceWeek(weekStart, before) },
+    })
+  }
   const days = weekDays(weekStart)
   const past = isThisWeek ? days.filter((d) => d < todayKey) : []
   const shownDays = showPast ? days : days.filter((d) => !past.includes(d))
@@ -106,6 +119,11 @@ export default function WeekPlan() {
             <MoreMenu
               items={[
                 entries.length > 0 && { label: 'Νέο τυχαίο πρόγραμμα', icon: 'repeat', to: randomPath },
+                lastWeek.length > 0 && {
+                  label: 'Όπως την προηγούμενη εβδομάδα',
+                  icon: 'copy',
+                  onClick: () => void copyLastWeek(),
+                },
                 shopping.length > 0 && { label: 'Κοινοποίηση λίστας αγορών', icon: 'share', onClick: shareList },
                 shopping.length > 0 &&
                   notes && { label: 'Λίστα αγορών ως σημείωση', icon: 'checklist', onClick: () => void listAsNote() },
@@ -136,6 +154,12 @@ export default function WeekPlan() {
             <Icon name="dice" size={20} />
             Τυχαίο πρόγραμμα
           </Link>
+          {lastWeek.length > 0 && (
+            <button type="button" className="btn btn-plain empty-action" onClick={() => void copyLastWeek()}>
+              <Icon name="copy" size={20} />
+              Όπως την προηγούμενη
+            </button>
+          )}
         </section>
       )}
 

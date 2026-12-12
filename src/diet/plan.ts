@@ -1,5 +1,5 @@
 import { db } from '../db'
-import { addDays, toKey } from '../lib/date'
+import { addDays, fromKey, toKey } from '../lib/date'
 import { SLOTS, planId, type Meal, type MealSlot, type PlanEntry } from './model'
 
 export type Random = () => number
@@ -77,6 +77,16 @@ export function generateWeek({ weekStart, meals, cheatMeals, cheatSlot, random =
 export async function weekEntries(weekStart: Date): Promise<PlanEntry[]> {
   const days = weekDays(weekStart)
   return db.mealPlan.where('date').between(days[0], days[6], true, true).toArray()
+}
+
+/** A week's plan moved some days on: last week's, for this one. */
+export function shiftPlan(entries: PlanEntry[], days: number): PlanEntry[] {
+  return entries.flatMap((e) => {
+    const day = fromKey(e.date)
+    if (!day) return []
+    const date = toKey(addDays(day, days))
+    return [{ ...e, id: planId(date, e.slot), date }]
+  })
 }
 
 /** Replaces the whole week's plan. */
