@@ -19,7 +19,9 @@ import {
   type EventColor,
   type Repeat,
 } from '../../calendar/events'
+import { eventAsIcs, eventAsText, icsName } from '../../calendar/share'
 import { Icon } from '../../components/Icon'
+import { shareText } from '../../lib/share'
 import Segmented from '../../components/Segmented'
 import TopBar, { SaveButton } from '../../components/TopBar'
 import { showToast } from '../../lib/toast'
@@ -148,6 +150,14 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
     })
     showToast('Αποθηκεύτηκε')
     goBack()
+  }
+
+  // This time of it, to someone: as text and as a file their calendar adds.
+  function share() {
+    if (!existing) return
+    const day = occurrence ?? existing.date
+    const file = new File([eventAsIcs(existing, day)], icsName(existing), { type: 'text/calendar' })
+    void shareText(existing.title, eventAsText(existing, day), [file])
   }
 
   async function handleDelete() {
@@ -357,14 +367,20 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
             Αποθήκευση
           </button>
           {existing && (
-            <Link
-              to={`/calendar/event/new?copy=${existing.id}&date=${occurrence ?? existing.date}`}
-              replace
-              className="btn btn-plain"
-            >
-              <Icon name="copy" size={20} />
-              Αντιγραφή
-            </Link>
+            <div className="btn-pair">
+              <button type="button" className="btn btn-plain" onClick={share}>
+                <Icon name="share" size={20} />
+                Κοινοποίηση
+              </button>
+              <Link
+                to={`/calendar/event/new?copy=${existing.id}&date=${occurrence ?? existing.date}`}
+                replace
+                className="btn btn-plain"
+              >
+                <Icon name="copy" size={20} />
+                Αντιγραφή
+              </Link>
+            </div>
           )}
           {existing && (
             <button type="button" className="btn btn-danger" onClick={handleDelete}>

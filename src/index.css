@@ -1190,6 +1190,13 @@ a.entry:active {
   margin: -6px 0 14px;
 }
 
+/* Two quiet actions side by side, e.g. Κοινοποίηση and Αντιγραφή. */
+.btn-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
 .hint-card--warn {
   background: color-mix(in srgb, var(--warning) 10%, var(--surface));
   border-color: color-mix(in srgb, var(--warning) 28%, transparent);

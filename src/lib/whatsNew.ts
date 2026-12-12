@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.69.0',
+    things: [
+      {
+        art: 'calendar',
+        title: 'Στείλε ένα συμβάν',
+        text: 'Άνοιξε ένα συμβάν και πάτα «Κοινοποίηση»: πάει μήνυμα με μέρα, ώρα και τόπο, μαζί με αρχείο που ο άλλος το βάζει στο ημερολόγιό του με ένα πάτημα.',
+        to: '/calendar',
+      },
+    ],
+  },
+  {
     version: '0.68.0',
     things: [
       {
