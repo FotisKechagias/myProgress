@@ -7,6 +7,7 @@ import {
   SPOKEN_EVENT_REMINDER,
   eventDate,
   eventWhen,
+  expenseNote,
   parseEvent,
   formatEuros,
   formatMinutes,
@@ -58,6 +59,32 @@ describe('parseExpense', () => {
     expect(expense('λαϊκή 15')).toMatchObject({ category: 'supermarket' })
     expect(expense('χασάπης 22')).toMatchObject({ category: 'supermarket' })
     expect(expense('σούπερ 30')).toMatchObject({ category: 'supermarket' })
+  })
+
+  it('a shared bill: your part, and the total', () => {
+    expect(expense('πίτσα 30 μοιρασμένο σε 3')).toEqual({
+      amount: 1000,
+      category: 'food',
+      note: 'Πίτσα',
+      shared: { total: 3000, people: 3 },
+    })
+    expect(expense('ταβέρνα 85 μοιραστήκαμε στα 4 άτομα μετρητά')).toMatchObject({
+      amount: 2125,
+      account: 'cash',
+      shared: { total: 8500, people: 4 },
+    })
+    expect(expense('ταξί 12 δια 2')).toMatchObject({ amount: 600, shared: { total: 1200, people: 2 } })
+    expect(expense('σινεμά 20÷2')).toMatchObject({ amount: 1000, category: 'entertainment' })
+    expect(expense('φαγητό 10 / 3')).toMatchObject({ amount: 333 })
+    // Not a split: one, or too many; a fraction in what was bought.
+    expect(expense('πίτσα 30 μοιρασμένο σε 1')?.shared).toBeUndefined()
+    expect(expense('1/2 κιλό φέτα 6')).toMatchObject({ amount: 600 })
+    expect(expenseNote(expense('πίτσα 30 μοιρασμένο σε 3')!)).toBe('Πίτσα · σύνολο 30 € ÷ 3')
+    expect(expenseNote(expense('καφές 2')!)).toBeUndefined()
+    const name = () => 'Revolut'
+    expect(sentenceText(parseSentence('πίτσα 30 μοιρασμένο σε 3 και καφές 2', accounts).items, name)).toBe(
+      'Πίτσα 10 € (μερίδιο από 30 €) από Revolut, Καφές 2 € από Revolut',
+    )
     expect(expense('για το φαγητό 12 ευρώ')).toEqual({ amount: 1200, category: 'food' })
     expect(expense('12,30')).toEqual({ amount: 1230, category: 'other' })
   })

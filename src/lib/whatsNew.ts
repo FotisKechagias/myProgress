@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.74.0',
+    things: [
+      {
+        art: 'mic',
+        title: 'Μοιρασμένα και με μια φράση',
+        text: 'Στο + ή στη Siri: «πίτσα 30 μοιρασμένο σε 3» ή «ταξί 12 δια 2» γράφει μόνο το μερίδιό σου.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.73.0',
     things: [
       {

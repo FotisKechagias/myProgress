@@ -14,6 +14,7 @@ import {
   DEFAULT_SPOKEN_ACCOUNTS,
   SPOKEN_EVENT_REMINDER,
   eventDate,
+  expenseNote,
   formatEuros,
   formatMinutes,
   parseDuration,
@@ -215,7 +216,8 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       if (item.kind === 'expense') {
         const e = item.expense
         const row = { id, kind: 'expense', category: e.category, amount: e.amount, account: e.account ?? usual, date: day, time }
-        await save('transactions', id, { ...row, ...(e.note ? { note: e.note } : {}), createdAt })
+        const note = expenseNote(e)
+        await save('transactions', id, { ...row, ...(note ? { note } : {}), createdAt })
       } else if (item.kind === 'income') {
         const e = item.income
         const row = { id, kind: 'income', amount: e.amount, account: e.account ?? usual, date: day, time }
@@ -268,12 +270,13 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       account,
       date,
       time,
-      ...(phrase.note ? { note: phrase.note } : {}),
+      ...(expenseNote(phrase) ? { note: expenseNote(phrase) } : {}),
       createdAt: now,
     })
     const what = phrase.note ?? CATEGORY_NAMES[phrase.category]
     const from = labelOf(accounts, account)
-    const said1 = `${what}, ${formatEuros(phrase.amount)}${from ? ` από ${from}` : ''}.`
+    const part = phrase.shared ? ` (μερίδιο από ${formatEuros(phrase.shared.total)})` : ''
+    const said1 = `${what}, ${formatEuros(phrase.amount)}${part}${from ? ` από ${from}` : ''}.`
     if (dry || sealed) return said(said1)
     const spent = await sum(
       db,

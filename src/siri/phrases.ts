@@ -195,13 +195,33 @@ export interface SpokenExpense {
   note?: string
   /** An account named in the phrase ("μετρητά"); otherwise the usual one. */
   account?: string
+  /** A bill shared by `people`: `amount` is your part of `total`. */
+  shared?: { total: number; people: number }
 }
 
-/** "καφές 3,50", "φρέντο 3,5 μετρητά", "σούπερ μάρκετ 23,40". Null without an amount. */
+/** "μοιρασμένο σε 3", "μοιραστήκαμε στα 4 άτομα", "δια 2", "÷3", "/ 3": a bill shared by that many. */
+const SHARED =
+  /(?:^|\s)(?:μοιρ[αά]σ\p{L}*|μοιραστ\p{L}*|δι[αά]|÷|\/)\s*(?:σε|στα|στους|στις|με)?\s*(\d{1,2})(?:\s+(?:[άα]τομα|φ[ίι]λους|φ[ίι]λοι))?(?=\s|$)/iu
+
+function takeShared(text: string): { rest: string; people: number | null } {
+  const spaced = text.replace(/÷/g, ' ÷ ')
+  const match = SHARED.exec(spaced)
+  const people = match ? Number(match[1]) : NaN
+  if (!match || people < 2 || people > 20) return { rest: text, people: null }
+  return { rest: spaced.slice(0, match.index) + spaced.slice(match.index + match[0].length), people }
+}
+
+/** The note written for an expense: what it was, and for a shared bill the total. */
+export const expenseNote = (e: SpokenExpense): string | undefined =>
+  [e.note, e.shared && `σύνολο ${formatEuros(e.shared.total)} ÷ ${e.shared.people}`].filter(Boolean).join(' · ') || undefined
+
+/** "καφές 3,50", "φρέντο 3,5 μετρητά", "πίτσα 30 μοιρασμένο σε 3". Null without an amount. */
 export function parseExpense(text: string, accounts: SpokenAccount[]): SpokenExpense | null {
-  const list = tokens(text)
-  const amount = takeAmount(list)
-  if (amount === null || amount <= 0 || amount > 10_000_000) return null
+  const { rest, people } = takeShared(text)
+  const list = tokens(rest)
+  const total = takeAmount(list)
+  if (total === null || total <= 0 || total > 10_000_000) return null
+  const amount = people ? Math.round(total / people) : total
   for (let i = list.length - 1; i >= 0; i--) if (isCurrency(list[i])) list.splice(i, 1)
 
   let account: string | undefined
@@ -231,7 +251,13 @@ export function parseExpense(text: string, accounts: SpokenAccount[]): SpokenExp
   // Only the category's own name ("καφές", "σούπερ μάρκετ"): nothing more to note.
   const ownName = named === words.length && normalize(said).startsWith(normalize(CATEGORY_NAMES[category]).slice(0, 4))
   const note = said && !ownName ? capitalize(said) : undefined
-  return { amount, category, ...(note ? { note } : {}), ...(account ? { account } : {}) }
+  return {
+    amount,
+    category,
+    ...(note ? { note } : {}),
+    ...(account ? { account } : {}),
+    ...(people ? { shared: { total, people } } : {}),
+  }
 }
 
 export interface SpokenIncome {
@@ -505,7 +531,8 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
         case 'expense': {
           const e = item.expense
           const from = accountName(e.account)
-          return `${e.note ?? CATEGORY_NAMES[e.category]} ${formatEuros(e.amount)}${from ? ` από ${from}` : ''}`
+          const part = e.shared ? ` (μερίδιο από ${formatEuros(e.shared.total)})` : ''
+          return `${e.note ?? CATEGORY_NAMES[e.category]} ${formatEuros(e.amount)}${part}${from ? ` από ${from}` : ''}`
         }
         case 'income': {
           const from = accountName(item.income.account)

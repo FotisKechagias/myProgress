@@ -4,7 +4,7 @@ import { db } from '../db'
 import type { AccountId, ExpenseCategory } from '../finance/model'
 import type { ModuleId } from '../modules'
 import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
-import { eventDate, type Sentence, type SentenceItem } from '../siri/phrases'
+import { eventDate, expenseNote, type Sentence, type SentenceItem } from '../siri/phrases'
 import { addDays, nowTime, toKey } from './date'
 import { readValue, writeValue } from './storage'
 
@@ -64,7 +64,7 @@ export async function writeSentence(
           account: e.account ?? account,
           date,
           time,
-          ...(e.note ? { note: e.note } : {}),
+          ...(expenseNote(e) ? { note: expenseNote(e) } : {}),
           createdAt: now.getTime(),
         })
         created.transactions.push(id)

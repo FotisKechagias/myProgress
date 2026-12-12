@@ -85,7 +85,13 @@ export default function QuickEntryPage() {
         return {
           art: info.art,
           title: item.expense.note ?? info.label,
-          meta: `${formatMoney(item.expense.amount)} · ${accountLabel(item.expense.account ?? account, choices)}`,
+          meta: [
+            formatMoney(item.expense.amount),
+            item.expense.shared && `μερίδιο από ${formatMoney(item.expense.shared.total)}`,
+            accountLabel(item.expense.account ?? account, choices),
+          ]
+            .filter(Boolean)
+            .join(' · '),
         }
       }
       case 'income':
