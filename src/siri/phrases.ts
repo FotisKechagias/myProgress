@@ -1139,6 +1139,26 @@ export function parseSentence(
   return { daysAgo, items: joined }
 }
 
+/**
+ * What a part not understood is missing, when it is clear what it was meant to be: "καφές" without an
+ * amount, "έργο" without a time. Null when it is not.
+ */
+export function unknownHint(said: string, learned: LearnedWords = {}): string | null {
+  const list = tokens(said)
+  if (!list.length) return null
+  const shown = said.trim().replace(/\s+/g, ' ')
+  if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'Λείπει πόση ώρα, π.χ. «1 ώρα έργο».'
+  if (list.some((t) => t.norm.startsWith('μελετ'))) return `Λείπει πόση ώρα, π.χ. «${shown} 45 λεπτά».`
+  if (list.some((t) => Object.hasOwn(SLOT_WORDS, t.norm)) && !hasMoney(list)) {
+    return 'Λείπει τι φαγητό, π.χ. «βραδινό μουσακάς».'
+  }
+  if (list.some((t) => isNumber(t))) return null
+  if (list.some(isTransferWord) || list.some(isIncomeWord) || findCategory(trimFiller(list), learned)) {
+    return `Λείπει το ποσό, π.χ. «${shown} 5».`
+  }
+  return null
+}
+
 /** What a sentence wrote, for Siri to say: "Καφές 3,50 € από Revolut, έργο 1 ώρα". */
 export function sentenceText(items: SentenceItem[], accountName: (id: string | undefined) => string): string {
   return items

@@ -24,6 +24,7 @@ import {
   eventEnd,
   findMeal,
   SLOT_NAMES,
+  unknownHint,
   formatMinutes,
   parseSentence,
   resolveReading,
@@ -113,7 +114,7 @@ export default function QuickEntryPage() {
 
   function row(item: SentenceItem): Row {
     if (item.kind === 'unknown')
-      return { art: 'idea', title: `«${item.said}»`, meta: 'Δεν το κατάλαβα, δεν θα γραφτεί.', left: true }
+      return { art: 'idea', title: `«${item.said}»`, meta: unknownHint(item.said, learned) ?? 'Δεν το κατάλαβα, δεν θα γραφτεί.', left: true }
     if (isHiddenKind(item.kind, hidden)) {
       return { art: 'idea', title: `«${item.said}»`, meta: 'Η ενότητα είναι κρυμμένη, δεν θα γραφτεί.', left: true }
     }

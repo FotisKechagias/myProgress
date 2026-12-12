@@ -30,6 +30,7 @@ import {
   parseSentence,
   resolveReading,
   sentenceText,
+  unknownHint,
   workoutReady,
   type SpokenAccount,
   type SpokenExercise,
@@ -286,7 +287,8 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
   if (action === 'sentence') {
     const accounts = await loadAccounts()
     const usual = usualOf(accounts)
-    const parsed = parseSentence(await spokenText(request), accounts, await loadExercises(), await loadLearned())
+    const learned = await loadLearned()
+    const parsed = parseSentence(await spokenText(request), accounts, await loadExercises(), learned)
     const plan = parsed.items.some((i) => i.kind === 'bible' && i.reading.plan) ? await loadPlan() : null
     const sentence = resolveReading(parsed, plan, date)
     const ready = (i: (typeof sentence.items)[number]) =>
@@ -306,6 +308,9 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       .join('')
     if (known.length === 0) {
       if (help) return { status: 200, text: help.trim() }
+      const lost = sentence.items.filter((i) => i.kind === 'unknown')
+      const hint = lost.length === 1 ? unknownHint(lost[0].said, learned) : null
+      if (hint) return { status: 200, text: hint }
       return { status: 200, text: 'Δεν κατάλαβα. Πες για παράδειγμα «καφές 3,50 και 1 ώρα έργο».' }
     }
     const day = shiftDate(date, -sentence.daysAgo)
@@ -374,8 +379,13 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     }
     const name = (id: string | undefined) => labelOf(accounts, id ?? usual)
     const when = sentence.daysAgo === 1 ? ' για χθες' : sentence.daysAgo === 2 ? ' για προχθές' : ''
-    const unknown = sentence.items.filter((i) => i.kind === 'unknown').map((i) => `«${i.said}»`)
-    const missed = unknown.length ? ` Δεν κατάλαβα: ${unknown.join(', ')}.` : ''
+    const unknown = sentence.items.filter((i) => i.kind === 'unknown')
+    const plain = unknown.filter((i) => !unknownHint(i.said, learned)).map((i) => `«${i.said}»`)
+    const hinted = unknown.flatMap((i) => {
+      const hint = unknownHint(i.said, learned)
+      return hint ? [` Για «${i.said}»: ${hint.charAt(0).toLowerCase()}${hint.slice(1)}`] : []
+    })
+    const missed = (plain.length ? ` Δεν κατάλαβα: ${plain.join(', ')}.` : '') + hinted.join('')
     return said(`Έγραψα${when}: ${sentenceText(known, name)}.${missed}${help}`)
   }
 

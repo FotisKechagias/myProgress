@@ -32,6 +32,7 @@ import {
   parseTransfer,
   learnKey,
   noteCategory,
+  unknownHint,
   parseMeal,
   findMeal,
   mealText,
@@ -493,6 +494,25 @@ describe('a note', () => {
     const item = parseSentence('ψώνια γάλα, αυγά', accounts).items[0]
     expect(sentenceText([item], () => '')).toBe('λίστα «Ψώνια» με 2 πράγματα')
     expect(item.kind === 'note' && noteDoc(item.note)).toEqual(checklistDoc(['Γάλα', 'Αυγά']))
+  })
+})
+
+describe('what a part not understood is missing', () => {
+  it('an amount, a time, a meal; nothing to say for what is not clear', () => {
+    expect(unknownHint('καφές')).toBe('Λείπει το ποσό, π.χ. «καφές 5».')
+    expect(unknownHint('σούπερ μάρκετ')).toBe('Λείπει το ποσό, π.χ. «σούπερ μάρκετ 5».')
+    expect(unknownHint('ανάληψη')).toBe('Λείπει το ποσό, π.χ. «ανάληψη 5».')
+    expect(unknownHint('δώρο', { δωρο: 'entertainment' })).toBe('Λείπει το ποσό, π.χ. «δώρο 5».')
+    expect(unknownHint('έργο')).toBe('Λείπει πόση ώρα, π.χ. «1 ώρα έργο».')
+    expect(unknownHint('μελέτη React')).toBe('Λείπει πόση ώρα, π.χ. «μελέτη React 45 λεπτά».')
+    expect(unknownHint('βραδινό')).toBe('Λείπει τι φαγητό, π.χ. «βραδινό μουσακάς».')
+    expect(unknownHint('γεια σου')).toBeNull()
+    expect(unknownHint('δώρο')).toBeNull()
+    expect(unknownHint('')).toBeNull()
+    // Every one of them is not understood as said.
+    for (const said of ['καφές', 'έργο', 'μελέτη React', 'βραδινό', 'ανάληψη']) {
+      expect(parseSentence(said, accounts).items.map((i) => i.kind)).toEqual(['unknown'])
+    }
   })
 })
 

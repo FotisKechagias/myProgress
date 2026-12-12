@@ -251,6 +251,14 @@ describe('what Siri hears', () => {
     ])
   })
 
+  it('says what is missing when it is clear what was meant', async () => {
+    const key = await newKey()
+    expect((await say(key, 'sentence', 'καφές')).text).toBe('Λείπει το ποσό, π.χ. «καφές 5».')
+    expect((await say(key, 'sentence', 'καφές 3 και έργο')).text).toBe(
+      'Έγραψα: Καφές 3 € από Revolut. Για «έργο»: λείπει πόση ώρα, π.χ. «1 ώρα έργο».',
+    )
+  })
+
   it('a reminder: the title without «θύμισέ μου», ringing at its time', async () => {
     const key = await newKey()
     const reply = await say(key, 'sentence', 'θύμισέ μου αύριο στις 9 να πάρω τη γιαγιά')

@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.91.0',
+    things: [
+      {
+        art: 'idea',
+        title: 'Λέει τι λείπει',
+        text: 'Αν στο + ή στη Siri πεις «καφές» χωρίς ποσό ή «έργο» χωρίς ώρα, δεν λέει απλώς «δεν κατάλαβα»: λέει τι λείπει, π.χ. «Λείπει το ποσό, π.χ. «καφές 5»».',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.90.0',
     things: [
       {
