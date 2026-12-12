@@ -302,6 +302,7 @@ export type SentenceItem =
   | { kind: 'water'; said: string; glasses: number }
   | { kind: 'service'; said: string; minutes: number }
   | { kind: 'study'; said: string; minutes: number; note: string }
+  | { kind: 'event'; said: string; event: SpokenEvent }
   | { kind: 'unknown'; said: string }
 
 export interface Sentence {
@@ -311,7 +312,7 @@ export interface Sentence {
 }
 
 const DAY_WORDS: Record<string, number> = { σημερα: 0, χθεσ: 1, χτεσ: 1, εχθεσ: 1, προχθεσ: 2, προχτεσ: 2 }
-type PieceKind = 'water' | 'service' | 'study' | 'other' | 'numbers'
+type PieceKind = 'water' | 'service' | 'study' | 'event' | 'other' | 'numbers'
 
 const isNumber = (t: Token) => /^\d+([.,:]\d+)?$/.test(t.norm)
 const hasMoney = (list: Token[]) => list.some((t) => isCurrency(t) || DECIMAL.test(t.norm))
@@ -327,6 +328,7 @@ function kindOf(piece: string): PieceKind {
   }
   if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'service'
   if (list.some((t) => t.norm.startsWith('μελετ'))) return 'study'
+  if (looksLikeEvent(list)) return 'event'
   if (!hasMoney(list) && list.some((t) => t.norm.startsWith('νερ') || t.norm.startsWith('ποτηρ'))) return 'water'
   return 'other'
 }
@@ -363,7 +365,7 @@ function pieces(text: string): { text: string; kind: PieceKind }[] {
 /** "χθες καφές 3,50 και 1 ώρα έργο": the entries it says, in order, and the parts not understood. */
 export function parseSentence(text: string, accounts: SpokenAccount[]): Sentence {
   let daysAgo = 0
-  const words = text
+  const words = halfHours(text)
     .trim()
     .split(/\s+/)
     .filter((w) => {
@@ -377,6 +379,10 @@ export function parseSentence(text: string, accounts: SpokenAccount[]): Sentence
       const n = tokens(said).find((t) => /^\d+$/.test(t.norm))
       const glasses = n ? Number(n.norm) : 1
       return glasses >= 1 && glasses <= 20 ? { kind, said, glasses } : { kind: 'unknown', said }
+    }
+    if (kind === 'event') {
+      const event = parseEvent(said)
+      if (event) return { kind, said, event }
     }
     if (kind === 'service' || kind === 'study') {
       const d = parseDuration(said)
@@ -405,10 +411,155 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
           return `έργο ${formatMinutes(item.minutes)}`
         case 'study':
           return `μελέτη ${formatMinutes(item.minutes)}${item.note ? `, ${item.note}` : ''}`
+        case 'event':
+          return [item.event.title, eventWhen(item.event)].filter(Boolean).join(' ')
         default:
           return ''
       }
     })
     .filter(Boolean)
     .join(', ')
+}
+
+// ---------- an event: "αύριο 10:00 οδοντίατρος", "την Τρίτη στις 6 καφές με τον Νίκο" ----------
+
+/** When an event is: some days after today, the coming weekday (0 = Monday), or a date. */
+export type EventDay = { inDays: number } | { weekday: number } | { month: number; day: number }
+
+export interface SpokenEvent {
+  title: string
+  /** Null: the sentence's day (today, or "χθες"). */
+  day: EventDay | null
+  /** 'HH:MM'; without one the event lasts all day. */
+  time?: string
+}
+
+/** The reminders the calendar's form starts with (calendar/events.ts; a test keeps them the same). */
+export const SPOKEN_EVENT_REMINDER = { timed: 15, allDay: -540 }
+
+const WEEKDAY_WORDS = ['δευτερα', 'τριτη', 'τεταρτη', 'πεμπτη', 'παρασκευη', 'σαββατο', 'κυριακη']
+const WEEKDAY_ON = ['τη Δευτέρα', 'την Τρίτη', 'την Τετάρτη', 'την Πέμπτη', 'την Παρασκευή', 'το Σάββατο', 'την Κυριακή']
+const MONTH_WORDS = [
+  'ιανουαριου', 'φεβρουαριου', 'μαρτιου', 'απριλιου', 'μαιου', 'ιουνιου', 'ιουλιου', 'αυγουστου', 'σεπτεμβριου',
+  'οκτωβριου', 'νοεμβριου', 'δεκεμβριου',
+]
+const FUTURE_WORDS: Record<string, number> = { αυριο: 1, μεθαυριο: 2, αποψε: 0 }
+const PART_WORDS: Record<string, 'am' | 'pm' | 'noon'> = {
+  πρωι: 'am', πμ: 'am', 'π.μ': 'am', am: 'am', μεσημερι: 'noon', απογευμα: 'pm', βραδυ: 'pm', νυχτα: 'pm', μμ: 'pm', 'μ.μ': 'pm', pm: 'pm',
+}
+/** Said just before a day or a time, and not part of the title: "την Τρίτη", "στις 10". */
+const LEAD_WORDS = new Set(['την', 'τη', 'το', 'τον', 'στισ', 'στη', 'στην', 'στο', 'αυτη', 'αυτην', 'αυτο', 'αυτον', 'μεχρι'])
+const DATE = /^(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?$/
+const isAt = (t: Token | undefined) => t?.norm === 'στισ'
+
+/** "στις 6 και μισή" → "στις 6:30" (else "και" would split it), "στις 7 παρά τέταρτο" → "στις 6:45". */
+function halfHours(text: string): string {
+  return text
+    .replace(/(στις\s+)(\d{1,2})\s+και\s+μισ[ηή]/giu, '$1$2:30')
+    .replace(/(στις\s+)(\d{1,2})\s+και\s+τ[εέ]ταρτο/giu, '$1$2:15')
+    .replace(/(στις\s+)(\d{1,2})\s+παρ[αά]\s+τ[εέ]ταρτο/giu, (_, at: string, h: string) => `${at}${(Number(h) + 23) % 24}:45`)
+}
+
+function dayOf(list: Token[], i: number): { day: EventDay; words: number } | null {
+  const n = list[i].norm
+  if (n in FUTURE_WORDS) return { day: { inDays: FUTURE_WORDS[n] }, words: 1 }
+  if (WEEKDAY_WORDS.includes(n)) return { day: { weekday: WEEKDAY_WORDS.indexOf(n) }, words: 1 }
+  const date = DATE.exec(n)
+  const month = MONTH_WORDS.indexOf(list[i + 1]?.norm ?? '')
+  const [d, m] = date ? [Number(date[1]), Number(date[2])] : /^\d{1,2}$/.test(n) && month >= 0 ? [Number(n), month + 1] : [0, 0]
+  if (d >= 1 && d <= 31 && m >= 1 && m <= 12) return { day: { day: d, month: m }, words: date ? 1 : 2 }
+  return null
+}
+
+/** A day ("αύριο", "Τρίτη", "15/12") or a time of day ("10:00", "στις 6") in a part without money. */
+function looksLikeEvent(list: Token[]): boolean {
+  if (list.some(isCurrency)) return false
+  return list.some(
+    (t, i) => !!dayOf(list, i) || /^\d{1,2}:\d{2}$/.test(t.norm) || (isAt(t) && /^\d{1,2}([:.]\d{2})?$/.test(list[i + 1]?.norm ?? '')),
+  )
+}
+
+/** "αύριο 10:00 οδοντίατρος" → the title, the day and the time; null without a day or a time, or a title. */
+export function parseEvent(text: string): SpokenEvent | null {
+  const list = tokens(halfHours(text))
+  const used = new Set<number>()
+  let day: EventDay | null = null
+  let tonight = false
+  for (let i = 0; i < list.length; i++) {
+    const found = dayOf(list, i)
+    if (!found) continue
+    day = found.day
+    tonight = list[i].norm === 'αποψε'
+    for (let w = 0; w < found.words; w++) used.add(i + w)
+    i += found.words - 1
+  }
+  let hour = -1
+  let minute = 0
+  let written = ''
+  for (let i = 0; i < list.length && hour < 0; i++) {
+    if (used.has(i)) continue
+    const n = list[i].norm
+    const at = isAt(list[i - 1])
+    const clock = /^(\d{1,2})([:.])(\d{2})$/.exec(n)
+    if (clock && (clock[2] === ':' || at || day)) {
+      hour = Number(clock[1])
+      minute = Number(clock[3])
+    } else if (at && /^\d{1,2}$/.test(n)) {
+      hour = Number(n)
+    } else continue
+    written = n
+    used.add(i)
+  }
+  let part: 'am' | 'pm' | 'noon' | null = tonight ? 'pm' : null
+  if (hour >= 0) {
+    for (let i = 0; i < list.length; i++) {
+      if (used.has(i) || !(list[i].norm in PART_WORDS)) continue
+      part = PART_WORDS[list[i].norm]
+      used.add(i)
+    }
+    if (part === 'pm' && hour < 12) hour += 12
+    else if (part === 'noon' && hour < 6) hour += 12
+    else if (part === 'am' && hour === 12) hour = 0
+    // "στις 6" is in the afternoon; "στις 06:00" in the morning.
+    else if (!part && hour >= 1 && hour <= 6 && !written.startsWith('0')) hour += 12
+    if (hour > 23 || minute > 59) return null
+  }
+  if (!day && hour < 0) return null
+  for (let i = list.length - 2; i >= 0; i--) if (used.has(i + 1) && LEAD_WORDS.has(list[i].norm)) used.add(i)
+  const rest = trimFiller(list.filter((_, i) => !used.has(i)))
+  if (!rest.length || rest.some((t) => /\d/.test(t.norm))) return null
+  const time = hour >= 0 ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` : undefined
+  return { title: capitalize(rest.map((t) => t.text).join(' ')), day, ...(time ? { time } : {}) }
+}
+
+/** "αύριο στις 10:00", "την Τρίτη", "15/12 στις 18:30" ('' for the sentence's day, all day). */
+export function eventWhen(event: SpokenEvent): string {
+  const d = event.day
+  const day = !d
+    ? ''
+    : 'inDays' in d
+      ? (['σήμερα', 'αύριο', 'μεθαύριο'][d.inDays] ?? '')
+      : 'weekday' in d
+        ? WEEKDAY_ON[d.weekday]
+        : `${d.day}/${d.month}`
+  return [day, event.time && `στις ${event.time}`].filter(Boolean).join(' ')
+}
+
+/** The event's date, 'YYYY-MM-DD', from today's ('YYYY-MM-DD'); null for a date that does not exist (31/2). */
+export function eventDate(day: EventDay | null, today: string, daysAgo = 0): string | null {
+  const [y, m, d] = today.split('-').map(Number)
+  const DAY = 86_400_000
+  const base = Date.UTC(y, m - 1, d)
+  const key = (t: number) => new Date(t).toISOString().slice(0, 10)
+  if (!day) return key(base - daysAgo * DAY)
+  if ('inDays' in day) return key(base + day.inDays * DAY)
+  if ('weekday' in day) {
+    const todayIndex = (new Date(base).getUTCDay() + 6) % 7
+    return key(base + ((day.weekday - todayIndex + 7) % 7 || 7) * DAY)
+  }
+  // A date already past this year is next year's.
+  const year = day.month < m || (day.month === m && day.day < d) ? y + 1 : y
+  const t = Date.UTC(year, day.month - 1, day.day)
+  const out = new Date(t)
+  return out.getUTCMonth() === day.month - 1 && out.getUTCDate() === day.day ? key(t) : null
 }

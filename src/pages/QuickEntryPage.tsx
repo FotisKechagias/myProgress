@@ -7,7 +7,7 @@ import { accountChoices, pickAccount } from '../finance/accounts'
 import { AccountPicker } from '../finance/components'
 import { accountLabel, categoryInfo, formatMoney, type AccountId } from '../finance/model'
 import { useAccounts } from '../finance/useAccounts'
-import { addDays, formatDayMonth } from '../lib/date'
+import { addDays, formatDayMonth, formatWeekdayDayMonth, fromKey, toKey } from '../lib/date'
 import { haptic } from '../lib/haptics'
 import { getHiddenModules } from '../lib/hiddenModules'
 import { ITEM_MODULE, entryCount, isWritable, writeSentence } from '../lib/quickEntry'
@@ -15,7 +15,7 @@ import { readValue, writeValue } from '../lib/storage'
 import { showToast } from '../lib/toast'
 import { useGoBack } from '../lib/useGoBack'
 import type { ModuleId } from '../modules'
-import { formatMinutes, parseSentence, type SentenceItem } from '../siri/phrases'
+import { eventDate, formatMinutes, parseSentence, type SentenceItem } from '../siri/phrases'
 
 const LAST_ACCOUNT_KEY = 'lastAccount'
 const DAYS = ['Σήμερα', 'Χθες', 'Προχθές']
@@ -26,12 +26,14 @@ const EXAMPLES: { text: string; module: ModuleId }[] = [
   { text: '2 ποτήρια νερό', module: 'diet' },
   { text: '1 ώρα έργο', module: 'jw' },
   { text: 'μελέτη React 45 λεπτά', module: 'programming' },
+  { text: 'αύριο 10:00 οδοντίατρος', module: 'calendar' },
 ]
 const KIND_WORDS: Record<ModuleId, string> = {
   finance: 'έξοδα',
   diet: 'νερό',
   jw: 'έργο',
   programming: 'μελέτη',
+  calendar: 'συμβάντα',
 } as Record<ModuleId, string>
 
 interface Row {
@@ -87,6 +89,15 @@ export default function QuickEntryPage() {
           title: 'Μελέτη',
           meta: [formatMinutes(item.minutes), item.note].filter(Boolean).join(' · '),
         }
+      case 'event': {
+        const on = eventDate(item.event.day, toKey(new Date()), sentence.daysAgo)
+        if (!on) return { art: 'idea', title: `«${item.said}»`, meta: 'Αυτή η μέρα δεν υπάρχει, δεν θα γραφτεί.', left: true }
+        return {
+          art: 'calendar',
+          title: item.event.title,
+          meta: `${formatWeekdayDayMonth(fromKey(on)!)} · ${item.event.time ?? 'όλη μέρα'}`,
+        }
+      }
     }
   }
 
@@ -144,6 +155,7 @@ export default function QuickEntryPage() {
         <p className="group-footer">
           Γράψε ή πάτα το μικρόφωνο του πληκτρολογίου. Χώρισε με «και» ή κόμμα. Καταλαβαίνει {kinds.join(', ')}, και
           «χθες» ή «προχθές».
+          {!hidden.includes('calendar') && ' Ένα συμβάν θέλει μέρα ή ώρα: «αύριο», «την Τρίτη», «15/12», «στις 6».'}
         </p>
       </form>
 

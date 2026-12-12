@@ -190,6 +190,19 @@ describe('what Siri hears', () => {
     expect((await say(key, 'sentence', 'νερό')).text).toBe('Έγραψα: ένα ποτήρι νερό.')
   })
 
+  it('events in a sentence go into the calendar, on their own day', async () => {
+    // Monday 7 December 2026, 00:30 in Athens.
+    const key = await newKey()
+    const reply = await say(key, 'sentence', 'αύριο 10:00 οδοντίατρος και την Παρασκευή γενέθλια Μαρίας')
+    expect(reply.text).toBe('Έγραψα: Οδοντίατρος αύριο στις 10:00, Γενέθλια Μαρίας την Παρασκευή.')
+    const events = (await rows('events')).sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    expect(events).toEqual([
+      expect.objectContaining({ title: 'Οδοντίατρος', date: '2026-12-08', allDay: false, time: '10:00', repeat: 'none', reminder: 15 }),
+      expect.objectContaining({ title: 'Γενέθλια Μαρίας', date: '2026-12-11', allDay: true, repeat: 'none', reminder: -540 }),
+    ])
+    expect(events[1]).not.toHaveProperty('time')
+  })
+
   it('a sealed account: what Siri writes is sealed for the phones, and it says no totals', async () => {
     const key = await newKey({ account: 'u-1' })
     const dataKey = await importDataKey(newDataKey())

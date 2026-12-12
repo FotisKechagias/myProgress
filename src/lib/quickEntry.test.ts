@@ -8,7 +8,13 @@ const NOW = new Date(2026, 11, 11, 18, 30)
 const sentence = (text: string) => parseSentence(text, DEFAULT_SPOKEN_ACCOUNTS)
 
 beforeEach(async () => {
-  await Promise.all([db.transactions.clear(), db.waterLogs.clear(), db.studySessions.clear(), db.service.clear()])
+  await Promise.all([
+    db.transactions.clear(),
+    db.waterLogs.clear(),
+    db.studySessions.clear(),
+    db.service.clear(),
+    db.events.clear(),
+  ])
 })
 
 describe('a sentence, written', () => {
@@ -46,5 +52,18 @@ describe('a sentence, written', () => {
     expect((await db.service.get('2026-12-11'))?.minutes).toBe(120)
     await again()
     expect(await db.service.get('2026-12-11')).toBeUndefined()
+  })
+
+  it('events go into the calendar, on their own day, with the usual reminder; undo takes them out', async () => {
+    // NOW is Friday 11 December 2026.
+    const undo = await writeSentence(sentence('αύριο 10:00 οδοντίατρος και την Τρίτη γενέθλια Μαρίας'), 'revolut', [], NOW)
+    const events = (await db.events.toArray()).sort((a, b) => a.date.localeCompare(b.date))
+    expect(events).toMatchObject([
+      { title: 'Οδοντίατρος', date: '2026-12-12', allDay: false, time: '10:00', repeat: 'none', reminder: 15 },
+      { title: 'Γενέθλια Μαρίας', date: '2026-12-15', allDay: true, repeat: 'none', reminder: -540 },
+    ])
+    expect(events[1]).not.toHaveProperty('time')
+    await undo()
+    expect(await db.events.count()).toBe(0)
   })
 })

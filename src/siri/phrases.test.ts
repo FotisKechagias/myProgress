@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
 import { DEFAULT_ACCOUNTS, EXPENSE_CATEGORIES } from '../finance/model'
 import {
   CATEGORY_NAMES,
   DEFAULT_SPOKEN_ACCOUNTS,
+  SPOKEN_EVENT_REMINDER,
+  eventDate,
+  eventWhen,
+  parseEvent,
   formatEuros,
   formatMinutes,
   parseDuration,
@@ -108,6 +113,8 @@ describe('a whole sentence', () => {
         return `service ${item.minutes}`
       case 'study':
         return `study ${item.minutes}${item.note ? ` ${item.note}` : ''}`
+      case 'event':
+        return `event ${item.event.title} | ${eventWhen(item.event)}`
       default:
         return `? ${item.said}`
     }
@@ -152,5 +159,63 @@ describe('a whole sentence', () => {
     expect(sentenceText(items, name)).toBe(
       'Καφές 3,50 € από Μετρητά, 2 ποτήρια νερό, έργο 1 ώρα, μελέτη 45 λεπτά, React',
     )
+  })
+})
+
+describe('an event', () => {
+  const event = (text: string) => {
+    const e = parseEvent(text)
+    return e && `${e.title} | ${JSON.stringify(e.day)} | ${e.time ?? 'all day'}`
+  }
+
+  it('a day, a time and what it is', () => {
+    expect(event('αύριο 10:00 οδοντίατρος')).toBe('Οδοντίατρος | {"inDays":1} | 10:00')
+    expect(event('την Τρίτη στις 6 καφές με τον Νίκο')).toBe('Καφές με τον Νίκο | {"weekday":1} | 18:00')
+    expect(event('στις 6 και μισή το πρωί τρέξιμο')).toBe('Τρέξιμο | null | 06:30')
+    expect(event('Σάββατο στις 9 το βράδυ σινεμά')).toBe('Σινεμά | {"weekday":5} | 21:00')
+    expect(event('γενέθλια Μαρίας 15/12')).toBe('Γενέθλια Μαρίας | {"day":15,"month":12} | all day')
+    expect(event('στις 3 Ιανουαρίου εξετάσεις στις 9:15')).toBe('Εξετάσεις | {"day":3,"month":1} | 09:15')
+    expect(event('μεθαύριο 18.30 γυμναστήριο')).toBe('Γυμναστήριο | {"inDays":2} | 18:30')
+    expect(event('απόψε στις 9 φαγητό με φίλους')).toBe('Φαγητό με φίλους | {"inDays":0} | 21:00')
+    expect(event('στις 06:00 πτήση')).toBe('Πτήση | null | 06:00')
+    expect(event('στις 8 παρά τέταρτο ραντεβού')).toBe('Ραντεβού | null | 07:45')
+  })
+
+  it('not an event without a day or time, or without a title', () => {
+    expect(event('οδοντίατρος')).toBeNull()
+    expect(event('αύριο στις 10')).toBeNull()
+    expect(event('αύριο καφές 3')).toBeNull()
+    expect(event('στις 25 κάτι')).toBeNull()
+  })
+
+  it('in a sentence, next to other entries; money is never an event', () => {
+    const items = parseSentence('καφές 3,50 και αύριο 10:00 οδοντίατρος', accounts).items
+    expect(items.map((i) => i.kind)).toEqual(['expense', 'event'])
+    expect(parseSentence('αύριο καφές 3', accounts).items.map((i) => i.kind)).toEqual(['expense'])
+    expect(parseSentence('καφές 3,50 στις 10', accounts).items.map((i) => i.kind)).toEqual(['expense'])
+    expect(parseSentence('στις 6 και μισή γιατρός και 1 ώρα έργο', accounts).items.map((i) => i.kind)).toEqual([
+      'event',
+      'service',
+    ])
+    const name = () => 'Revolut'
+    expect(sentenceText(parseSentence('αύριο 10:00 οδοντίατρος', accounts).items, name)).toBe(
+      'Οδοντίατρος αύριο στις 10:00',
+    )
+  })
+
+  it('its date, from today', () => {
+    // 2026-12-12 is a Saturday.
+    expect(eventDate(null, '2026-12-12')).toBe('2026-12-12')
+    expect(eventDate(null, '2026-12-12', 1)).toBe('2026-12-11')
+    expect(eventDate({ inDays: 1 }, '2026-12-31')).toBe('2027-01-01')
+    expect(eventDate({ weekday: 0 }, '2026-12-12')).toBe('2026-12-14')
+    expect(eventDate({ weekday: 5 }, '2026-12-12')).toBe('2026-12-19') // the coming Saturday, not today
+    expect(eventDate({ day: 15, month: 12 }, '2026-12-12')).toBe('2026-12-15')
+    expect(eventDate({ day: 1, month: 12 }, '2026-12-12')).toBe('2027-12-01')
+    expect(eventDate({ day: 31, month: 2 }, '2026-12-12')).toBeNull()
+  })
+
+  it("starts with the calendar form's reminders", () => {
+    expect(SPOKEN_EVENT_REMINDER).toEqual({ timed: DEFAULT_TIMED_REMINDER, allDay: DEFAULT_ALL_DAY_REMINDER })
   })
 })

@@ -12,6 +12,8 @@
 import {
   CATEGORY_NAMES,
   DEFAULT_SPOKEN_ACCOUNTS,
+  SPOKEN_EVENT_REMINDER,
+  eventDate,
   formatEuros,
   formatMinutes,
   parseDuration,
@@ -224,6 +226,14 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       } else if (item.kind === 'study') {
         const duration = item.minutes * 60
         await save('studySessions', id, { id, date: day, startedAt: at - duration * 1000, duration, note: item.note, createdAt })
+      } else if (item.kind === 'event') {
+        const on = eventDate(item.event.day, date, sentence.daysAgo)
+        const time = item.event.time
+        if (on) {
+          const reminder = time ? SPOKEN_EVENT_REMINDER.timed : SPOKEN_EVENT_REMINDER.allDay
+          const row = { id, title: item.event.title, date: on, allDay: !time, repeat: 'none', reminder, createdAt }
+          await save('events', id, time ? { ...row, time } : row)
+        }
       }
     }
     const name = (id: string | undefined) => labelOf(accounts, id ?? usual)

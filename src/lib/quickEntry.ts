@@ -3,7 +3,8 @@
 import { db } from '../db'
 import type { AccountId, ExpenseCategory } from '../finance/model'
 import type { ModuleId } from '../modules'
-import type { Sentence, SentenceItem } from '../siri/phrases'
+import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
+import { eventDate, type Sentence, type SentenceItem } from '../siri/phrases'
 import { addDays, nowTime, toKey } from './date'
 
 /** The section each kind of entry belongs to: one that is hidden takes none. */
@@ -12,6 +13,7 @@ export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, Modul
   water: 'diet',
   service: 'jw',
   study: 'programming',
+  event: 'calendar',
 }
 
 export const isWritable = (item: SentenceItem, hidden: ModuleId[]) =>
@@ -36,10 +38,16 @@ export async function writeSentence(
   const time = nowTime(now)
   // On an earlier day, at this time of day (addDays keeps the date only).
   const at = new Date(day).setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0)
-  const created = { transactions: [] as string[], waterLogs: [] as string[], studySessions: [] as string[] }
+  const created = {
+    transactions: [] as string[],
+    waterLogs: [] as string[],
+    studySessions: [] as string[],
+    events: [] as string[],
+  }
   const serviceBefore = new Map<string, number | undefined>()
 
-  await db.transaction('rw', [db.transactions, db.waterLogs, db.studySessions, db.service], async () => {
+  const tables = [db.transactions, db.waterLogs, db.studySessions, db.service, db.events]
+  await db.transaction('rw', tables, async () => {
     for (const item of sentence.items) {
       if (!isWritable(item, hidden)) continue
       const id = crypto.randomUUID()
@@ -77,13 +85,29 @@ export async function writeSentence(
           createdAt: now.getTime(),
         })
         created.studySessions.push(id)
+      } else if (item.kind === 'event') {
+        const on = eventDate(item.event.day, toKey(now), sentence.daysAgo)
+        if (!on) continue
+        const time = item.event.time
+        await db.events.add({
+          id,
+          title: item.event.title,
+          date: on,
+          allDay: !time,
+          ...(time ? { time } : {}),
+          repeat: 'none',
+          reminder: time ? DEFAULT_TIMED_REMINDER : DEFAULT_ALL_DAY_REMINDER,
+          createdAt: now.getTime(),
+        })
+        created.events.push(id)
       }
     }
   })
 
   return async () => {
-    await db.transaction('rw', [db.transactions, db.waterLogs, db.studySessions, db.service], async () => {
+    await db.transaction('rw', tables, async () => {
       await db.transactions.bulkDelete(created.transactions)
+      await db.events.bulkDelete(created.events)
       await db.waterLogs.bulkDelete(created.waterLogs)
       await db.studySessions.bulkDelete(created.studySessions)
       for (const [key, minutes] of serviceBefore) {
