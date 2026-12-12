@@ -897,3 +897,37 @@ describe('days said from today, next week, of the month', () => {
     expect(unknownHint('τρέξιμο 5 χιλιόμετρα σε 30 λεπτά')).toBeNull()
   })
 })
+
+describe('water in litres, study by subject, meals by the part of the day', () => {
+  const kinds = (text: string) => parseSentence(text, accounts).items.map((i) => i.kind)
+  const first = (text: string) => parseSentence(text, accounts).items[0]
+  const text = (said: string) => sentenceText(parseSentence(said, accounts).items, (id) => id ?? '')
+  it('«μισό λίτρο», «ένα μπουκάλι»: glasses of 250 ml, never money', () => {
+    expect(first('ήπια μισό λίτρο νερό')).toMatchObject({ kind: 'water', glasses: 2 })
+    expect(first('ήπια 1,5 λίτρο νερό')).toMatchObject({ kind: 'water', glasses: 6 })
+    expect(first('ήπια ένα μπουκάλι νερό')).toMatchObject({ kind: 'water', glasses: 2 })
+    expect(first('ήπια 3 νερά')).toMatchObject({ kind: 'water', glasses: 3 })
+    // Litres bought still cost what is said after them.
+    expect(expense('γάλα 1 λίτρο 1,20')).toMatchObject({ amount: 120 })
+  })
+  it('«προγραμματισμός 1 ώρα», «διάβασα React 30 λεπτά»: study; «και» after it is studied too', () => {
+    expect(text('προγραμματισμός 1 ώρα')).toBe('μελέτη 1 ώρα, Προγραμματισμός')
+    expect(text('διάβασα React 30 λεπτά')).toBe('μελέτη 30 λεπτά, React')
+    expect(text('μελέτη 2 ώρες React και TypeScript')).toBe('μελέτη 2 ώρες, React και TypeScript')
+    expect(kinds('μελέτη React 45 λεπτά, καφές 2')).toEqual(['study', 'expense'])
+    // A Bible book read is a reading; without how long, «διάβασμα» is what an event is.
+    expect(first('διάβασα Ψαλμούς 23 σε 10 λεπτά').kind).toBe('bible')
+    expect(first('κάθε βράδυ στις 10 διάβασμα').kind).toBe('event')
+    expect(unknownHint('προγραμματισμός')).toMatch(/πόση ώρα/)
+  })
+  it('«το βράδυ τρώμε πίτσα»: the dinner; with someone it is an event, with a number money', () => {
+    expect(first('το βράδυ τρώμε πίτσα')).toMatchObject({ kind: 'meal', meal: { slot: 'dinner', name: 'Πίτσα' } })
+    expect(text('το πρωί έφαγα δημητριακά και το βράδυ σαλάτα')).toBe('πρωινό: Δημητριακά, βραδινό: Σαλάτα')
+    expect(first('αύριο το βράδυ τρώμε με τους γονείς')).toMatchObject({ kind: 'event', event: { title: 'Τρώμε με τους γονείς', time: '21:00' } })
+    expect(first('το βράδυ τρώμε πίτσα 12').kind).toBe('expense')
+    expect(first('αύριο το βράδυ σινεμά').kind).toBe('event')
+  })
+  it('«είμαι πτώμα», «ψόφια», «ξεθεωμένος»: no energy', () => {
+    for (const said of ['είμαι πτώμα', 'ήμουν ψόφια', 'ξεθεωμένος']) expect(first(said)).toMatchObject({ feeling: { energy: 1 } })
+  })
+})

@@ -129,12 +129,12 @@ const isCurrency = (t: Token | undefined) => !!t && CURRENCY.has(t.norm)
 const DECIMAL = /^(\d+)[.,](\d{1,2})$/
 /** Said after a number that is not money: "30 λεπτά", "2 ώρες", "5 χιλιόμετρα", "2 κιλά". */
 const UNIT_WORD =
-  /^(ωρ(α|εσ|ασ|ων)|λεπτ(α|ο|ου|ων)|δευτερολεπτ\p{L}*|τεταρτ(ο|α)|(η)?μερ(α|εσ)|(ε)?βδομαδ(α|εσ)|χιλιομετρ\p{L}*|χλμ|km|μετρα|κιλα|κιλο|kg|γραμμαρια|ποτηρι(α)?|φορεσ|σελιδεσ)$/u
+  /^(ωρ(α|εσ|ασ|ων)|λεπτ(α|ο|ου|ων)|δευτερολεπτ\p{L}*|τεταρτ(ο|α)|(η)?μερ(α|εσ)|(ε)?βδομαδ(α|εσ)|λιτρ\p{L}*|μπουκαλ\p{L}*|χιλιομετρ\p{L}*|χλμ|km|μετρα|κιλα|κιλο|kg|γραμμαρια|ποτηρι(α)?|φορεσ|σελιδεσ)$/u
 
 /** Finds the amount in cents and takes its words out: "3,50", "3 ευρώ και 50 λεπτά", "τρία πενήντα", "12 €". */
 function takeAmount(list: Token[]): number | null {
-  // A decimal amount wins: "2 φρέντο 7,00".
-  let i = list.findIndex((t) => DECIMAL.test(t.norm))
+  // A decimal amount wins: "2 φρέντο 7,00" (not "μισό λίτρο", "1,5 ώρα").
+  let i = list.findIndex((t, at) => DECIMAL.test(t.norm) && !UNIT_WORD.test(list[at + 1]?.norm ?? ''))
   if (i >= 0) {
     const [, euros, cents] = DECIMAL.exec(list[i].norm)!
     list.splice(i, 1)
@@ -892,7 +892,8 @@ const ENERGY_SAID: [string, number][] = [
 ]
 /** How tired: "κουρασμένος" alone says the energy. */
 const TIRED: [RegExp, number][] = [
-  [/^εξαντλημεν/, 1], [/^ξεκουρασμεν/, 4], [/^κουρασμεν/, 2], [/^κομματια$/, 1],
+  [/^εξαντλημεν/, 1], [/^ξεκουρασμεν/, 4], [/^κουρασμεν/, 2], [/^κομματια$/, 1], [/^πτωμα$/, 1], [/^ψοφι(οσ|α)$/, 1],
+  [/^ξεθεωμεν/, 1],
 ]
 const FEEL_WORDS = new Set(['νιωθω', 'νοιωθω', 'αισθανομαι', 'ειμαι', 'ημουν', 'ημουνα', 'περασα', 'περασαμε'])
 const FEEL_FILLER = new Set(['μου', 'η', 'ειναι', 'ηταν', 'σημερα', 'στο', 'στα', 'σε', 'απο'])
@@ -967,25 +968,42 @@ const EAT_WORDS = new Set(['θα', 'φαω', 'φαμε', 'εφαγα', 'φαγα
 const CHEAT = /^(cheat|τσιτ)$/
 
 /** A meal's name of the day ("πρωινό", "βραδινό"), with no money and no time ("βραδινό στις 9" is an event). */
-function isMeal(list: Token[]): boolean {
+/** "το βράδυ τρώμε πίτσα": with eating said, the part of the day is its meal. */
+const PART_SLOTS: Record<string, SpokenSlot> = { πρωι: 'breakfast', μεσημερι: 'lunch', βραδυ: 'dinner' }
+const EATING = /^(φαω|φαμε|εφαγα|φαγαμε|τρωω|τρωμε|φτιαχνω|φτιαχνουμε|μαγειρευω|μαγειρευουμε)$/
+
+/**
+ * The meal a word names: "βραδινό", or "βράδυ" when eating is said (or was, before "και"). Not with
+ * someone ("τρώμε με τους γονείς" is an event) nor a number ("πίτσα 12" is money).
+ */
+function slotOf(list: Token[], t: Token, eating = false): SpokenSlot | null {
+  if (Object.hasOwn(SLOT_WORDS, t.norm)) return SLOT_WORDS[t.norm]
+  if (!Object.hasOwn(PART_SLOTS, t.norm) || !(eating || list.some((w) => EATING.test(w.norm)))) return null
+  return list.some((w) => w.norm === 'με' || /\d/.test(w.norm)) ? null : PART_SLOTS[t.norm]
+}
+
+/** "το βράδυ σαλάτα", after a meal: another meal. */
+const startsWithPart = (list: Token[]) => list.slice(0, 2).some((t) => Object.hasOwn(PART_SLOTS, t.norm))
+
+function isMeal(list: Token[], eating = false): boolean {
   return (
     !hasMoney(list) &&
-    list.some((t) => Object.hasOwn(SLOT_WORDS, t.norm)) &&
+    list.some((t) => !!slotOf(list, t, eating)) &&
     !list.some((t, i) => isTimeWord(t) || /^\d{1,2}:\d{2}$/.test(t.norm) || (isAt(t) && /^\d/.test(list[i + 1]?.norm ?? '')))
   )
 }
 
 /** "αύριο βραδινό μουσακάς" → dinner, tomorrow, "Μουσακάς". Null without a meal of the day or what is eaten. */
-export function parseMeal(text: string): SpokenMeal | null {
+export function parseMeal(text: string, eating = false): SpokenMeal | null {
   const list = tokens(text)
-  if (!isMeal(list)) return null
+  if (!isMeal(list, eating)) return null
   const used = new Set<number>()
   let slot: SpokenSlot | null = null
   let day: EventDay | null = null
   for (let i = 0; i < list.length; i++) {
     const n = list[i].norm
-    if (!slot && Object.hasOwn(SLOT_WORDS, n)) {
-      slot = SLOT_WORDS[n]
+    if (!slot && slotOf(list, list[i], eating)) {
+      slot = slotOf(list, list[i], eating)
       used.add(i)
       continue
     }
@@ -1049,7 +1067,13 @@ type PieceKind =
   | 'numbers'
 
 const isNumber = (t: Token) => /^\d+([.,:]\d+)?$/.test(t.norm)
-const hasMoney = (list: Token[]) => list.some((t) => isCurrency(t) || DECIMAL.test(t.norm))
+/** "μελέτη", "προγραμματισμός", "κώδικας", "διάβασμα": the study section's time. */
+const isStudyWord = (t: Token) => /^(μελετ|προγραμματισ|κωδικ|διαβασμα$|coding$)/.test(t.norm)
+/** "μελέτη" always; the others with how long ("κάθε βράδυ στις 10 διάβασμα" is an event). */
+const isStudy = (list: Token[]) =>
+  list.some((t) => t.norm.startsWith('μελετ')) || (list.some(isStudyWord) && list.some(isTimeWord) && !hasMoney(list))
+const hasMoney = (list: Token[]) =>
+  list.some((t, i) => isCurrency(t) || (DECIMAL.test(t.norm) && !UNIT_WORD.test(list[i + 1]?.norm ?? '')))
 const isTimeWord = (t: Token) => HOUR.test(t.norm) || MINUTE.test(t.norm) || SECOND.test(t.norm)
 
 function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAccount[]): PieceKind {
@@ -1065,8 +1089,10 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
   if (!hasMoney(list) && hasExercise(list, exercises)) return 'workout'
   if (isFeeling(list) && parseFeeling(piece)) return 'feeling'
   if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'service'
-  if (list.some((t) => t.norm.startsWith('μελετ'))) return 'study'
+  if (isStudy(list)) return 'study'
   if (isReading(list)) return 'bible'
+  // "διάβασα React 30 λεπτά": studied, not a Bible reading (no book).
+  if (list.some((t) => /^διαβασ/.test(t.norm)) && list.some(isTimeWord) && !hasMoney(list)) return 'study'
   if (list.some(isTransferWord) || isPutIn(list, accounts)) return 'transfer'
   if (list.some(isIncomeWord) || givenAt(list) >= 0) return 'income'
   if (isMeal(list)) return 'meal'
@@ -1081,10 +1107,15 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
  * "50") finishes the part next to it that it fits: a time goes with έργο or μελέτη, money with an expense.
  */
 function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccount[]): { text: string; kind: PieceKind }[] {
-  const raw = text
-    .split(/\s*(?:[;\n+]|,(?!\d)|\s(?:και|κι|επίσης)\s)\s*/iu)
-    .map((p) => p.trim())
-    .filter(Boolean)
+  // The parts, and whether "και" came before each one (not a comma).
+  const parts = text.split(/(\s*(?:[;\n+]|,(?!\d)|\s(?:και|κι|επίσης)\s)\s*)/iu)
+  const raw: string[] = []
+  const andBefore: boolean[] = []
+  for (let p = 0; p < parts.length; p += 2) {
+    if (!parts[p].trim()) continue
+    raw.push(parts[p].trim())
+    andBefore.push(p > 0 && /^\s*(και|κι)\s*$/iu.test(parts[p - 1]))
+  }
   const kinds = raw.map((p) => kindOf(p, exercises, accounts))
   // "διάβασα Γένεση 1 και Έξοδο 2": a book after a reading is read too.
   kinds.forEach((kind, i) => {
@@ -1094,7 +1125,15 @@ function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccou
   raw.forEach((piece, i) => {
     // "βραδινό μπριζόλα και σαλάτα": what follows a meal, with no number (an amount), is eaten too.
     const prevOut = out[out.length - 1]
+    // "το πρωί έφαγα αυγά και το βράδυ σαλάτα": another part of the day is another meal.
+    if (kinds[i] === 'other' && prevOut?.kind === 'meal' && startsWithPart(tokens(piece)) && parseMeal(piece, true)) {
+      return void out.push({ text: piece, kind: 'meal' })
+    }
     if (kinds[i] === 'other' && prevOut?.kind === 'meal' && !/\d/.test(piece)) return void (prevOut.text += ` και ${piece}`)
+    // "μελέτη 2 ώρες React και TypeScript": what follows a study, with no number, was studied too.
+    if (kinds[i] === 'other' && prevOut?.kind === 'study' && andBefore[i] && !/\d/.test(piece)) {
+      return void (prevOut.text += ` και ${piece}`)
+    }
     // "θύμισέ μου αύριο να πάρω γάλα και ψωμί": what follows a reminder, with no number, is in it too.
     if (kinds[i] === 'other' && prevOut?.kind === 'event' && remindLead(tokens(prevOut.text)) && !/\d/.test(piece)) {
       return void (prevOut.text += ` και ${piece}`)
@@ -1120,6 +1159,16 @@ function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccou
     else out.push({ text: piece, kind: 'other' })
   })
   return out
+}
+
+/** Glasses of water said: "2 ποτήρια", "μισό λίτρο" (2: a glass is 250 ml), "ένα μπουκάλι" (2), "νερό" (1). */
+function waterGlasses(said: string): number {
+  const list = tokens(said)
+  const at = list.findIndex((t) => /^\d+([.,]\d+)?$/.test(t.norm))
+  const n = at >= 0 ? Number(list[at].norm.replace(',', '.')) : 1
+  const unit = (at >= 0 ? list[at + 1]?.norm : list.find((t) => /^(λιτρ|μπουκαλ)/.test(t.norm))?.norm) ?? ''
+  const per = unit.startsWith('λιτρ') ? 4 : unit.startsWith('μπουκαλ') ? 2 : 1
+  return Math.round(n * per)
 }
 
 /** "χθες καφές 3,50 και 1 ώρα έργο": the entries it says, in order, and the parts not understood. */
@@ -1167,12 +1216,11 @@ export function parseSentence(
       if (feeling) return { kind, said, feeling }
     }
     if (kind === 'meal') {
-      const meal = parseMeal(said)
+      const meal = parseMeal(said) ?? parseMeal(said, true)
       if (meal) return { kind, said, meal }
     }
     if (kind === 'water') {
-      const n = tokens(said).find((t) => /^\d+$/.test(t.norm))
-      const glasses = n ? Number(n.norm) : 1
+      const glasses = waterGlasses(said)
       return glasses >= 1 && glasses <= 20 ? { kind, said, glasses } : { kind: 'unknown', said }
     }
     if (kind === 'event') {
@@ -1225,7 +1273,7 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
   if (!list.length) return null
   const shown = said.trim().replace(/\s+/g, ' ')
   if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'Λείπει πόση ώρα, π.χ. «1 ώρα έργο».'
-  if (list.some((t) => t.norm.startsWith('μελετ'))) return `Λείπει πόση ώρα, π.χ. «${shown} 45 λεπτά».`
+  if (list.some(isStudyWord)) return `Λείπει πόση ώρα, π.χ. «${shown} 45 λεπτά».`
   if (list.some((t) => Object.hasOwn(SLOT_WORDS, t.norm)) && !hasMoney(list)) {
     return 'Λείπει τι φαγητό, π.χ. «βραδινό μουσακάς».'
   }
