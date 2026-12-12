@@ -166,6 +166,17 @@ describe('a sentence, written', () => {
     expect(await db.journal.get('2026-12-10')).toBeUndefined()
   })
 
+  it('a repeating event: its weekdays, from the first of them; a birthday every year', async () => {
+    // NOW is Friday 11/12.
+    await writeSentence(sentence('κάθε Δευτέρα και Πέμπτη στις 19:00 αγγλικά και γενέθλια Νίκου 15/3'), 'revolut', [], NOW)
+    const events = (await db.events.toArray()).sort((a, b) => a.date.localeCompare(b.date))
+    expect(events).toMatchObject([
+      { title: 'Αγγλικά', date: '2026-12-14', time: '19:00', repeat: 'weekly', weekdays: [0, 3] },
+      { title: 'Γενέθλια Νίκου', date: '2027-03-15', allDay: true, repeat: 'yearly' },
+    ])
+    expect(events[1]).not.toHaveProperty('weekdays')
+  })
+
   it('a reminder rings at its time; a plain event 15 minutes before', async () => {
     await writeSentence(sentence('θύμισέ μου αύριο στις 9 να πάρω τη γιαγιά και την Τρίτη στις 10 οδοντίατρος'), 'revolut', [], NOW)
     const events = (await db.events.toArray()).sort((a, b) => a.date.localeCompare(b.date))

@@ -19,6 +19,7 @@ import {
   eventEnd,
   expenseNote,
   findMeal,
+  firstDay,
   formatEuros,
   formatMinutes,
   parseDuration,
@@ -346,12 +347,14 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
         const duration = item.minutes * 60
         await save('studySessions', id, { id, date: day, startedAt: at - duration * 1000, duration, note: item.note, createdAt })
       } else if (item.kind === 'event') {
-        const on = eventDate(item.event.day, date, sentence.daysAgo)
-        const time = item.event.time
-        if (on) {
+        const day = eventDate(item.event.day, date, sentence.daysAgo)
+        const { time, weekdays } = item.event
+        if (day) {
+          const on = firstDay(item.event, day)
           const reminder = spokenReminder(item.event)
           const endDate = eventEnd(item.event, on)
-          const row = { id, title: item.event.title, date: on, allDay: !time, repeat: 'none', reminder, createdAt }
+          const repeat = item.event.repeat ?? 'none'
+          const row = { id, title: item.event.title, date: on, allDay: !time, repeat, ...(weekdays ? { weekdays } : {}), reminder, createdAt }
           await save('events', id, time ? { ...row, time } : endDate ? { ...row, endDate } : row)
         }
       } else if (item.kind === 'workout') {

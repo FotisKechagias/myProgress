@@ -1067,7 +1067,7 @@ export function parseSentence(
     break
   }
   let daysAgo = 0
-  const words = halfHours(spanDates(text.replace(/(έτσι|ετσι) (κι|και) (έτσι|ετσι)/giu, 'μέτρια')))
+  const words = halfHours(spanDates(joinEvery(text.replace(/(έτσι|ετσι) (κι|και) (έτσι|ετσι)/giu, 'μέτρια'))))
     .trim()
     .split(/\s+/)
     .filter((w) => {
@@ -1076,7 +1076,9 @@ export function parseSentence(
       daysAgo = DAY_WORDS[n]
       return false
     })
-  const items = pieces(words.join(' '), exercises).map(({ text: said, kind }): SentenceItem => {
+  const items = pieces(words.join(' '), exercises).map(({ text, kind }): SentenceItem => {
+    // As said: "κάθε Δευτέρα_Πέμπτη" (joinEvery) back to "κάθε Δευτέρα και Πέμπτη".
+    const said = text.replace(/(\p{L})_(?=\p{L})/gu, '$1 και ')
     if (kind === 'workout') {
       const workout = parseWorkout(said, exercises)
       if (workout) return { kind, said, workout }
@@ -1099,7 +1101,7 @@ export function parseSentence(
       return glasses >= 1 && glasses <= 20 ? { kind, said, glasses } : { kind: 'unknown', said }
     }
     if (kind === 'event') {
-      const event = parseEvent(said)
+      const event = parseEvent(text)
       if (event) return { kind, said, event }
     }
     if (kind === 'income') {
@@ -1222,6 +1224,86 @@ export interface SpokenEvent {
   until?: { day: number; month: number }
   /** Said as a reminder ("θύμισέ μου αύριο στις 9 …"): it rings at the time itself. */
   remind?: boolean
+  /** "κάθε Τρίτη", "κάθε μέρα"; a birthday or a name day with its date is every year. */
+  repeat?: SpokenRepeat
+  /** Weekly: 0 = Monday … 6 = Sunday ("κάθε Δευτέρα και Πέμπτη"). */
+  weekdays?: number[]
+}
+
+export type SpokenRepeat = 'daily' | 'weekly' | 'monthly' | 'yearly'
+const REPEAT_WORDS: Record<string, SpokenRepeat> = {
+  μερα: 'daily',
+  ημερα: 'daily',
+  εβδομαδα: 'weekly',
+  βδομαδα: 'weekly',
+  μηνα: 'monthly',
+  χρονο: 'yearly',
+  ετοσ: 'yearly',
+}
+const WEEKDAY_NAMES = ['Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο', 'Κυριακή']
+/** Every year, given a date ("γενέθλια Νίκου 15/3"). */
+const YEARLY_TITLE = /^(γενεθλια|γιορτη|ονομαστικη|επετειοσ)/
+
+/** "κάθε Δευτέρα και Πέμπτη" → "κάθε Δευτέρα_Πέμπτη": one word, not split at "και" into two parts. */
+function joinEvery(text: string): string {
+  const words = text.split(/\s+/)
+  const day = (w: string | undefined) => (w === undefined ? -1 : WEEKDAY_WORDS.indexOf(normalize(w.replace(/[^\p{L}]/gu, ''))))
+  const out: string[] = []
+  for (let i = 0; i < words.length; i++) {
+    out.push(words[i])
+    if (normalize(words[i]) !== 'καθε' || day(words[i + 1]) < 0) continue
+    const days = [words[i + 1].replace(/[^\p{L}]/gu, '')]
+    let j = i + 2
+    for (;;) {
+      if (/^(και|κι)$/iu.test(words[j] ?? '') && day(words[j + 1]) >= 0) j++
+      else if (!/,$/.test(words[j - 1]) || day(words[j]) < 0) break
+      days.push(words[j].replace(/[^\p{L}]/gu, ''))
+      j++
+    }
+    out.push(days.join('_'))
+    i = j - 1
+  }
+  return out.join(' ')
+}
+
+/** "κάθε Τρίτη", "κάθε μέρα", "κάθε βράδυ" (every day; the part of the day stays for the time) at `i`. */
+function repeatAt(list: Token[], i: number): { repeat: SpokenRepeat; weekdays?: number[]; words: number } | null {
+  if (list[i]?.norm !== 'καθε' || !list[i + 1]) return null
+  const n = list[i + 1].norm
+  const days = n.split('_').map((w) => WEEKDAY_WORDS.indexOf(w))
+  if (days.every((d) => d >= 0)) return { repeat: 'weekly', weekdays: [...new Set(days)].sort(), words: 2 }
+  if (Object.hasOwn(REPEAT_WORDS, n)) return { repeat: REPEAT_WORDS[n], words: 2 }
+  if (Object.hasOwn(PART_WORDS, n)) return { repeat: 'daily', words: 1 }
+  return null
+}
+
+/** The first day it happens from `date` on: a weekly one on its weekdays. */
+export function firstDay(event: SpokenEvent, date: string): string {
+  if (event.repeat !== 'weekly' || !event.weekdays?.length) return date
+  const t = Date.parse(`${date}T12:00:00Z`)
+  for (let n = 0; n < 7; n++) {
+    const d = new Date(t + n * 86_400_000)
+    if (event.weekdays.includes((d.getUTCDay() + 6) % 7)) return d.toISOString().slice(0, 10)
+  }
+  return date
+}
+
+/** "κάθε Δευτέρα και Πέμπτη", "κάθε μέρα"; '' for a one-off. */
+export function repeatText(event: SpokenEvent): string {
+  switch (event.repeat) {
+    case 'daily':
+      return 'κάθε μέρα'
+    case 'weekly': {
+      const names = (event.weekdays ?? []).map((d) => WEEKDAY_NAMES[d])
+      return names.length ? `κάθε ${names.length > 1 ? `${names.slice(0, -1).join(', ')} και ${names.at(-1)}` : names[0]}` : 'κάθε εβδομάδα'
+    }
+    case 'monthly':
+      return 'κάθε μήνα'
+    case 'yearly':
+      return 'κάθε χρόνο'
+    default:
+      return ''
+  }
 }
 
 /** The reminders the calendar's form starts with (calendar/events.ts; a test keeps them the same). */
@@ -1330,17 +1412,23 @@ function dayOf(list: Token[], i: number): { day: EventDay; words: number } | nul
 function looksLikeEvent(list: Token[]): boolean {
   if (list.some(isCurrency)) return false
   return list.some(
-    (t, i) => !!dayOf(list, i) || /^\d{1,2}:\d{2}$/.test(t.norm) || (isAt(t) && /^\d{1,2}([:.]\d{2})?$/.test(list[i + 1]?.norm ?? '')),
+    (t, i) => !!dayOf(list, i) || !!repeatAt(list, i) || /^\d{1,2}:\d{2}$/.test(t.norm) || (isAt(t) && /^\d{1,2}([:.]\d{2})?$/.test(list[i + 1]?.norm ?? '')),
   )
 }
 
 /** "αύριο 10:00 οδοντίατρος" → the title, the day and the time; null without a day or a time, or a title. */
 export function parseEvent(text: string): SpokenEvent | null {
-  const list = tokens(halfHours(spanDates(text)))
+  const list = tokens(halfHours(spanDates(joinEvery(text))))
   const used = new Set<number>()
   // "θύμισέ μου …": not part of the title.
   const remind = remindLead(list)
   for (let i = 0; i < remind; i++) used.add(i)
+  // "κάθε Τρίτη": not a day of its own, nor part of the title.
+  let every: ReturnType<typeof repeatAt> = null
+  for (let i = 0; i < list.length && !every; i++) {
+    every = repeatAt(list, i)
+    for (let w = 0; every && w < every.words; w++) used.add(i + w)
+  }
   let day: EventDay | null = null
   let until: EventDay | null = null
   // "20/12 έως 27/12": the first day and the last.
@@ -1395,24 +1483,29 @@ export function parseEvent(text: string): SpokenEvent | null {
     else if (!part && hour >= 1 && hour <= 6 && !written.startsWith('0')) hour += 12
     if (hour > 23 || minute > 59) return null
   }
-  if (!day && hour < 0) return null
+  if (!day && hour < 0 && !every) return null
   for (let i = list.length - 2; i >= 0; i--) if (used.has(i + 1) && LEAD_WORDS.has(list[i].norm)) used.add(i)
   const rest = trimFiller(list.filter((_, i) => !used.has(i)))
   if (!rest.length || rest.some((t) => /\d/.test(t.norm))) return null
   const time = hour >= 0 ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` : undefined
+  const title = capitalize(rest.map((t) => t.text).join(' '))
+  const repeat = every?.repeat ?? (day && 'day' in day && YEARLY_TITLE.test(normalize(title)) ? 'yearly' : undefined)
   return {
-    title: capitalize(rest.map((t) => t.text).join(' ')),
-    day,
+    title,
+    // "κάθε Τρίτη" starts at the first Tuesday from today (firstDay), not a week on.
+    day: every?.weekdays ? null : day,
     ...(time ? { time } : {}),
-    // With a time it is that one day.
-    ...(until && 'day' in until && !time ? { until } : {}),
+    // With a time it is that one day; a repeating one does not last days.
+    ...(until && 'day' in until && !time && !repeat ? { until } : {}),
     ...(remind ? { remind: true } : {}),
+    ...(repeat ? { repeat } : {}),
+    ...(every?.weekdays ? { weekdays: every.weekdays } : {}),
   }
 }
 
 /** "αύριο στις 10:00", "την Τρίτη", "15/12 στις 18:30" ('' for the sentence's day, all day). */
 export function eventWhen(event: SpokenEvent): string {
-  const day = dayText(event.day)
+  const day = [repeatText(event), dayText(event.day)].filter(Boolean).join(' ')
   const span = event.until && !event.time ? ` έως ${event.until.day}/${event.until.month}` : ''
   return [day + span, event.time && `στις ${event.time}`].filter(Boolean).join(' ')
 }

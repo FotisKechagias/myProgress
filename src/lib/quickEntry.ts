@@ -9,6 +9,7 @@ import {
   eventEnd,
   expenseNote,
   findMeal,
+  firstDay,
   noteDoc,
   noteText,
   spokenReminder,
@@ -162,9 +163,10 @@ export async function writeSentence(
         })
         created.studySessions.push(id)
       } else if (item.kind === 'event') {
-        const on = eventDate(item.event.day, toKey(now), sentence.daysAgo)
-        if (!on) continue
-        const time = item.event.time
+        const day = eventDate(item.event.day, toKey(now), sentence.daysAgo)
+        if (!day) continue
+        const on = firstDay(item.event, day)
+        const { time, weekdays } = item.event
         const endDate = eventEnd(item.event, on)
         await db.events.add({
           id,
@@ -173,7 +175,8 @@ export async function writeSentence(
           allDay: !time,
           ...(time ? { time } : {}),
           ...(endDate ? { endDate } : {}),
-          repeat: 'none',
+          repeat: item.event.repeat ?? 'none',
+          ...(weekdays ? { weekdays } : {}),
           reminder: spokenReminder(item.event),
           createdAt: now.getTime(),
         })

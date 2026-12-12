@@ -23,6 +23,8 @@ import {
   eventDate,
   eventEnd,
   findMeal,
+  firstDay,
+  repeatText,
   SLOT_NAMES,
   unknownHint,
   formatMinutes,
@@ -165,17 +167,21 @@ export default function QuickEntryPage() {
           meta: [formatMinutes(item.minutes), item.note].filter(Boolean).join(' · '),
         }
       case 'event': {
-        const on = eventDate(item.event.day, toKey(new Date()), sentence.daysAgo)
-        if (!on) return { art: 'idea', title: `«${item.said}»`, meta: 'Αυτή η μέρα δεν υπάρχει, δεν θα γραφτεί.', left: true }
+        const day = eventDate(item.event.day, toKey(new Date()), sentence.daysAgo)
+        if (!day) return { art: 'idea', title: `«${item.said}»`, meta: 'Αυτή η μέρα δεν υπάρχει, δεν θα γραφτεί.', left: true }
+        const on = firstDay(item.event, day)
+        const every = repeatText(item.event)
         const end = eventEnd(item.event, on)
         const days = end ? Math.round((fromKey(end)!.getTime() - fromKey(on)!.getTime()) / 86_400_000) + 1 : 0
         return {
           art: 'calendar',
           title: item.event.title,
           meta: [
-            end
-              ? `${formatWeekdayDayMonth(fromKey(on)!)} έως ${formatDayMonth(fromKey(end)!)} · ${days} μέρες`
-              : `${formatWeekdayDayMonth(fromKey(on)!)} · ${item.event.time ?? 'όλη μέρα'}`,
+            every
+              ? `${every.charAt(0).toUpperCase()}${every.slice(1)} · ${item.event.time ?? 'όλη μέρα'} · από ${formatWeekdayDayMonth(fromKey(on)!)}`
+              : end
+                ? `${formatWeekdayDayMonth(fromKey(on)!)} έως ${formatDayMonth(fromKey(end)!)} · ${days} μέρες`
+                : `${formatWeekdayDayMonth(fromKey(on)!)} · ${item.event.time ?? 'όλη μέρα'}`,
             item.event.remind && (item.event.time ? 'υπενθύμιση τότε' : 'υπενθύμιση 09:00'),
           ]
             .filter(Boolean)
@@ -302,7 +308,7 @@ export default function QuickEntryPage() {
           Γράψε ή πάτα το μικρόφωνο του πληκτρολογίου. Χώρισε με «και» ή κόμμα. Καταλαβαίνει {kinds.join(', ')}, και
           «χθες» ή «προχθές».
           {!hidden.includes('finance') && ' Τα χρήματα είναι έξοδο, εκτός αν πεις «μισθός», «έσοδο» ή «πληρώθηκα». «Ανάληψη 50» ή «μεταφορά 100 από Πειραιώς στη Revolut» μετακινεί χρήματα.'}
-          {!hidden.includes('calendar') && ' Ένα συμβάν θέλει μέρα ή ώρα: «αύριο», «την Τρίτη», «15/12», «στις 6».'}
+          {!hidden.includes('calendar') && ' Ένα συμβάν θέλει μέρα ή ώρα: «αύριο», «την Τρίτη», «15/12», «στις 6», ή «κάθε Τρίτη».'}
           {!hidden.includes('finance') && ' Πάτα «Κατηγορία» σε ένα έξοδο για να την αλλάξεις: η λέξη θα τη θυμάται.'}
         </p>
         {!typing && Object.keys(learned).length > 0 && (

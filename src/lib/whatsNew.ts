@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.92.0',
+    things: [
+      {
+        art: 'calendar',
+        title: '«Κάθε Τρίτη…» με μια πρόταση',
+        text: 'Στο + ή στη Siri: «κάθε Δευτέρα και Πέμπτη στις 7 γυμναστήριο», «κάθε μέρα στις 9 φάρμακο». Και «γενέθλια Νίκου 15/3» μπαίνει κάθε χρόνο.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.91.0',
     things: [
       {

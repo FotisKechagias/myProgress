@@ -33,6 +33,7 @@ import {
   learnKey,
   noteCategory,
   unknownHint,
+  firstDay,
   parseMeal,
   findMeal,
   mealText,
@@ -513,6 +514,41 @@ describe('what a part not understood is missing', () => {
     for (const said of ['καφές', 'έργο', 'μελέτη React', 'βραδινό', 'ανάληψη']) {
       expect(parseSentence(said, accounts).items.map((i) => i.kind)).toEqual(['unknown'])
     }
+  })
+})
+
+describe('a repeating event', () => {
+  const first = (text: string) => parseSentence(text, accounts).items[0]
+  it('«κάθε …»: the weekdays, every day, month or year; a birthday with its date every year', () => {
+    expect(first('κάθε Τρίτη στις 7 γυμναστήριο')).toMatchObject({
+      kind: 'event',
+      event: { title: 'Γυμναστήριο', day: null, time: '07:00', repeat: 'weekly', weekdays: [1] },
+    })
+    expect(first('κάθε Δευτέρα και Πέμπτη στις 19:00 αγγλικά')).toMatchObject({
+      said: 'κάθε Δευτέρα και Πέμπτη στις 19:00 αγγλικά',
+      event: { title: 'Αγγλικά', repeat: 'weekly', weekdays: [0, 3] },
+    })
+    expect(first('κάθε Δευτέρα, Τετάρτη και Παρασκευή γυμναστήριο')).toMatchObject({ event: { weekdays: [0, 2, 4] } })
+    expect(first('κάθε μέρα στις 9 φάρμακο')).toMatchObject({ event: { title: 'Φάρμακο', time: '09:00', repeat: 'daily' } })
+    expect(first('κάθε βράδυ στις 10 διάβασμα')).toMatchObject({ event: { title: 'Διάβασμα', time: '22:00', repeat: 'daily' } })
+    expect(first('γενέθλια Νίκου 15/3')).toMatchObject({ event: { day: { day: 15, month: 3 }, repeat: 'yearly' } })
+    expect(first('κάθε μήνα 1/1 ενοίκιο')).toMatchObject({ event: { title: 'Ενοίκιο', repeat: 'monthly' } })
+    // One-offs stay one-off; money stays money.
+    expect(first('αύριο 10:00 οδοντίατρος')).not.toHaveProperty('event.repeat')
+    expect(first('γενέθλια Νίκου αύριο')).not.toHaveProperty('event.repeat')
+    expect(first('καφές 3 κάθε μέρα')).toMatchObject({ kind: 'expense', expense: { amount: 300 } })
+    expect(parseSentence('κάθε Τρίτη στις 7 γυμναστήριο και καφές 3', accounts).items.map((i) => i.kind)).toEqual(['event', 'expense'])
+  })
+
+  it('starts on the first of its weekdays from today; says when', () => {
+    const tuesday = parseEvent('κάθε Τρίτη στις 7 γυμναστήριο')!
+    expect(firstDay(tuesday, '2026-12-12')).toBe('2026-12-15')
+    expect(firstDay(tuesday, '2026-12-15')).toBe('2026-12-15')
+    expect(firstDay(parseEvent('κάθε μέρα στις 9 φάρμακο')!, '2026-12-12')).toBe('2026-12-12')
+    expect(eventWhen(parseEvent('κάθε Δευτέρα, Τετάρτη και Παρασκευή στις 18:00 γυμναστήριο')!)).toBe(
+      'κάθε Δευτέρα, Τετάρτη και Παρασκευή στις 18:00',
+    )
+    expect(eventWhen(parseEvent('γενέθλια Νίκου 15/3')!)).toBe('κάθε χρόνο 15/3')
   })
 })
 
