@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.72.0',
+    things: [
+      {
+        art: 'calendar',
+        title: 'Τα πολυήμερα στον μήνα',
+        text: 'Ένα ταξίδι ή διακοπές φαίνονται στον μήνα σαν μια χρωματιστή λωρίδα που ενώνει τις μέρες τους.',
+        to: '/calendar',
+      },
+    ],
+  },
+  {
     version: '0.71.0',
     things: [
       {

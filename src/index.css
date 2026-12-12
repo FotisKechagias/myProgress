@@ -744,6 +744,39 @@ svg {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent);
 }
 
+/* A multi-day event: a pale band of its colour behind the numbers, rounded where it starts and ends
+   (and where a week row breaks it). */
+.cal-day {
+  position: relative;
+}
+
+.cal-day > :not(.cal-span) {
+  position: relative;
+}
+
+.cal-span {
+  position: absolute;
+  top: calc(50% - 22.5px);
+  left: -1px;
+  right: -1px;
+  height: 36px;
+  background: color-mix(in srgb, var(--span) 22%, transparent);
+}
+
+.cal-span.is-start,
+.cal-grid > .cal-day:nth-child(7n + 1) > .cal-span {
+  left: calc(50% - 18px);
+  border-top-left-radius: 18px;
+  border-bottom-left-radius: 18px;
+}
+
+.cal-span.is-end,
+.cal-grid > .cal-day:nth-child(7n) > .cal-span {
+  right: calc(50% - 18px);
+  border-top-right-radius: 18px;
+  border-bottom-right-radius: 18px;
+}
+
 .cal-dots {
   display: flex;
   align-items: center;

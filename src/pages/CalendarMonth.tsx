@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import type { CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { colorVar, eventColor, occurrencesBetween, startsOnly, type Occurrence } from '../calendar/events'
+import { colorVar, eventColor, isMultiDay, occurrencesBetween, startsOnly, type Occurrence } from '../calendar/events'
 import { entriesForDay } from '../calendar/providers'
 import { EventCard, UpcomingList } from '../components/EventCard'
 import { Icon } from '../components/Icon'
@@ -99,6 +100,9 @@ export default function CalendarMonth() {
           {days.map((d) => {
             const key = toKey(d)
             const list = byDay.get(key) ?? []
+            // Several days: a band of its colour joining them, instead of a dot on each.
+            const span = list.find((o) => isMultiDay(o.event))
+            const dots = list.filter((o) => !isMultiDay(o.event))
             const classes = ['cal-day']
             if (d.getMonth() !== month.getMonth()) classes.push('is-out')
             if (key === todayKey) classes.push('is-today')
@@ -113,12 +117,25 @@ export default function CalendarMonth() {
                 aria-label={`${formatDayMonthYear(d)}${list.length ? `, ${list.length} ${list.length === 1 ? 'συμβάν' : 'συμβάντα'}` : ''}`}
                 onClick={() => select(key)}
               >
+                {span && (
+                  <span
+                    className={[
+                      'cal-span',
+                      key === span.event.date && 'is-start',
+                      key === span.event.endDate && 'is-end',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--span': colorVar(eventColor(span.event)) } as CSSProperties}
+                    aria-hidden="true"
+                  />
+                )}
                 <span className="cal-num">{d.getDate()}</span>
                 <span className="cal-dots">
-                  {list.slice(0, MAX_DOTS).map((o) => (
+                  {dots.slice(0, MAX_DOTS).map((o) => (
                     <i key={o.event.id} style={{ background: colorVar(eventColor(o.event)) }} />
                   ))}
-                  {list.length > MAX_DOTS && <b>+</b>}
+                  {dots.length > MAX_DOTS && <b>+</b>}
                 </span>
               </button>
             )
