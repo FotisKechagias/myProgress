@@ -9,7 +9,7 @@ export const getAccounts = accountsStore.get
 /** An account with money or entries in it is only hidden when taken out, so its history keeps its name. */
 export async function accountUsed(id: AccountId): Promise<boolean> {
   const [tx, fixed, row] = await Promise.all([
-    db.transactions.filter((t) => t.account === id).first(),
+    db.transactions.filter((t) => t.account === id || t.toAccount === id).first(),
     db.fixedExpenses.filter((f) => f.account === id).first(),
     db.accounts.get(id),
   ])

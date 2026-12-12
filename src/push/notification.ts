@@ -72,7 +72,7 @@ async function dayFacts(now: Date): Promise<DayFacts> {
       jw: shown('jw'),
     },
     expense: summarize(list).expense,
-    transactions: list.length,
+    transactions: list.filter((t) => t.kind !== 'transfer').length,
     serviceMinutes: service?.minutes ?? 0,
     waterYes: countYes(logs),
     waterGoal: prefs.water.goal,
@@ -114,7 +114,11 @@ export async function notificationFor(message: PushMessage, now = new Date()): P
         // Straight to a new expense for today.
         url: `#/finance/new?kind=expense&date=${today}`,
         ...financeMessage(
-          { transactions: list.length, spent: summarize(list).expense, dailyAverage: summarize(before).expense / 30 },
+          {
+            transactions: list.filter((t) => t.kind !== 'transfer').length,
+            spent: summarize(list).expense,
+            dailyAverage: summarize(before).expense / 30,
+          },
           now,
         ),
       }

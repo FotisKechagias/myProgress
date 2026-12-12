@@ -55,6 +55,7 @@ export default function FinanceOverview() {
             )}
             <MoreMenu
               items={[
+                { label: 'Μεταφορά', icon: 'transfer', to: '/finance/new?kind=transfer' },
                 { label: 'Πάγια', icon: 'repeat', to: '/finance/fixed', meta: fixedCount ? String(fixedCount) : undefined },
                 { label: 'Όρια μήνα', icon: 'gauge', to: '/finance/budgets', meta: budgetCount ? String(budgetCount) : undefined },
                 { label: 'Αρχείο', icon: 'archive', to: '/finance/history' },

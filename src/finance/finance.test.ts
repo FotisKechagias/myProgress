@@ -129,6 +129,19 @@ describe('balances', () => {
   it('are not set up until the user enters them', async () => {
     expect((await getBalances()).isSetUp).toBe(false)
   })
+
+  it('a transfer moves money between accounts: the total stays, nothing is spent or earned', async () => {
+    await setBalances({ revolut: 10000, piraeus: 50000, cash: 0 })
+    await saveTransaction(tx({ kind: 'transfer', amount: 6000, account: 'piraeus', toAccount: 'cash', note: 'Ανάληψη' }))
+    const b = await getBalances()
+    expect(b.byAccount).toEqual({ revolut: 10000, piraeus: 44000, cash: 6000 })
+    expect(b.total).toBe(60000)
+    expect(summarize(await db.transactions.toArray())).toMatchObject({ income: 0, expense: 0, net: 0 })
+    // Setting a balance later keeps the transfer counted.
+    await setBalances({ cash: 5000 })
+    expect((await getBalances()).byAccount).toEqual({ revolut: 10000, piraeus: 44000, cash: 5000 })
+    expect(await accountUsed('cash')).toBe(true)
+  })
 })
 
 describe('summaries', () => {

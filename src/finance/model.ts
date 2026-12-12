@@ -4,7 +4,8 @@ import type { NamedItem } from '../lib/namedList'
 
 /** The app's own accounts are 'revolut', 'piraeus' and 'cash'; the user can add, rename and take out accounts. */
 export type AccountId = string
-export type TxKind = 'expense' | 'income'
+/** A transfer moves money between two of the user's accounts: neither spent nor earned. */
+export type TxKind = 'expense' | 'income' | 'transfer'
 export type ExpenseCategory = 'fixed' | 'entertainment' | 'coffee' | 'food' | 'supermarket' | 'other'
 
 /** Amounts are stored in cents (integers) to avoid rounding errors. */
@@ -14,7 +15,10 @@ export interface Transaction {
   amount: number
   /** Only for expenses. */
   category?: ExpenseCategory
+  /** Where it was paid from or went into; for a transfer, where it came from. */
   account: AccountId
+  /** Transfers only: where the money went. */
+  toAccount?: AccountId
   /** 'YYYY-MM-DD' */
   date: string
   /** 'HH:MM' */
@@ -74,6 +78,7 @@ export const EXPENSE_CATEGORIES: CategoryInfo[] = [
 export const CATEGORY_ORDER: ExpenseCategory[] = ['coffee', 'food', 'supermarket', 'entertainment', 'other', 'fixed']
 
 const INCOME_INFO = { label: 'Έσοδο', icon: 'banknote' as IconName, art: 'euro' as ArtName, color: 'var(--pos)' }
+const TRANSFER_INFO = { label: 'Μεταφορά', icon: 'transfer' as IconName, art: 'transfer' as ArtName, color: '#8e8e93' }
 
 export const accountLabel = (id: AccountId, accounts: Account[]) => accounts.find((a) => a.id === id)?.label ?? id
 
@@ -82,7 +87,7 @@ export const categoryInfo = (id: ExpenseCategory | undefined) =>
 
 /** Label, icon and colour for a transaction. */
 export const txInfo = (t: Pick<Transaction, 'kind' | 'category'>) =>
-  t.kind === 'income' ? INCOME_INFO : categoryInfo(t.category)
+  t.kind === 'income' ? INCOME_INFO : t.kind === 'transfer' ? TRANSFER_INFO : categoryInfo(t.category)
 
 const eur = new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR' })
 

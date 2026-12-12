@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.62.0',
+    things: [
+      {
+        art: 'transfer',
+        title: 'Μεταφορά ανάμεσα σε λογαριασμούς',
+        text: 'Οικονομικά → ⋯ → Μεταφορά, π.χ. ανάληψη από την τράπεζα στα μετρητά. Αλλάζει τα υπόλοιπα, όχι τα έξοδα.',
+        to: '/finance/new?kind=transfer',
+      },
+    ],
+  },
+  {
     version: '0.61.0',
     things: [
       {

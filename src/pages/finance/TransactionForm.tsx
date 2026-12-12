@@ -103,11 +103,18 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
   const goBack = useGoBack('/finance')
   const dateParam = params.get('date')
 
-  const [kind, setKind] = useState<TxKind>(existing?.kind ?? (params.get('kind') === 'income' ? 'income' : 'expense'))
+  const kindParam = params.get('kind')
+  const [kind, setKind] = useState<TxKind>(existing?.kind ?? (kindParam === 'income' || kindParam === 'transfer' ? kindParam : 'expense'))
   const [amount, setAmount] = useState(existing ? centsToInput(existing.amount) : '')
   const [category, setCategory] = useState<ExpenseCategory | null>(existing?.category ?? null)
   const [picked, setAccount] = useState<AccountId>(existing?.account ?? lastUsedAccount())
-  const account = pickAccount(accountChoices(useAccounts(), existing?.account), picked)
+  const accounts = useAccounts()
+  const account = pickAccount(accountChoices(accounts, existing?.account), picked)
+  // A transfer goes to another account: cash first (the ATM), else the next one.
+  const toChoices = accountChoices(accounts, existing?.toAccount)
+  const [pickedTo, setToAccount] = useState<AccountId | null>(existing?.toAccount ?? null)
+  const toAccount =
+    pickedTo ?? (toChoices.find((a) => a.id === 'cash' && a.id !== account) ?? toChoices.find((a) => a.id !== account))?.id ?? account
   const [date, setDate] = useState(existing?.date ?? (dateParam && fromKey(dateParam) ? dateParam : toKey(new Date())))
   const [time, setTime] = useState(existing?.time ?? nowTime())
   const [note, setNote] = useState(existing?.note ?? '')
@@ -119,6 +126,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
     const cents = parseMoney(amount)
     if (!cents || cents <= 0) return setError('Γράψε ένα ποσό, π.χ. 4,50')
     if (kind === 'expense' && !category) return setError('Διάλεξε κατηγορία')
+    if (kind === 'transfer' && toAccount === account) return setError('Διάλεξε δύο διαφορετικούς λογαριασμούς')
     if (!fromKey(date)) return setError('Διάλεξε ημερομηνία')
     if (!/^\d{2}:\d{2}$/.test(time)) return setError('Διάλεξε ώρα')
 
@@ -129,6 +137,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
       amount: cents,
       category: kind === 'expense' ? (category ?? 'other') : undefined,
       account,
+      toAccount: kind === 'transfer' ? toAccount : undefined,
       date,
       time,
       note: note.trim() || undefined,
@@ -146,7 +155,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
     goBack()
   }
 
-  const title = existing ? 'Επεξεργασία' : kind === 'income' ? 'Νέο έσοδο' : 'Νέο έξοδο'
+  const title = existing ? 'Επεξεργασία' : kind === 'income' ? 'Νέο έσοδο' : kind === 'transfer' ? 'Νέα μεταφορά' : 'Νέο έξοδο'
 
   return (
     <main className="page" style={accentStyle('finance')}>
@@ -159,6 +168,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
           options={[
             { value: 'expense', label: 'Έξοδο' },
             { value: 'income', label: 'Έσοδο' },
+            { value: 'transfer', label: 'Μεταφορά' },
           ]}
           value={kind}
           onChange={setKind}
@@ -205,9 +215,18 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
         )}
 
         <div className="field">
-          <span className="field-label">{kind === 'expense' ? 'Πώς πληρώθηκε' : 'Πού μπήκαν τα χρήματα'}</span>
+          <span className="field-label">
+            {kind === 'expense' ? 'Πώς πληρώθηκε' : kind === 'transfer' ? 'Από' : 'Πού μπήκαν τα χρήματα'}
+          </span>
           <AccountPicker value={account} onChange={setAccount} current={existing?.account} />
         </div>
+        {kind === 'transfer' && (
+          <div className="field">
+            <span className="field-label">Προς</span>
+            <AccountPicker value={toAccount} onChange={setToAccount} current={existing?.toAccount} />
+            <p className="form-note">Δεν μετράει ούτε για έξοδο ούτε για έσοδο: αλλάζει μόνο τα υπόλοιπα.</p>
+          </div>
+        )}
 
         <div className="field-row">
           <label className="field">
@@ -227,7 +246,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
             className="input"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={kind === 'income' ? 'π.χ. Μισθός' : 'π.χ. Σινεμά'}
+            placeholder={kind === 'income' ? 'π.χ. Μισθός' : kind === 'transfer' ? 'π.χ. Ανάληψη από ATM' : 'π.χ. Σινεμά'}
           />
         </label>
 

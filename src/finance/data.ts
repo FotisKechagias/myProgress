@@ -30,7 +30,7 @@ export function summarize(list: Transaction[]): Summary {
   for (const t of list) {
     if (t.kind === 'income') {
       income += t.amount
-    } else {
+    } else if (t.kind === 'expense') {
       expense += t.amount
       byCategory[t.category ?? 'other'] += t.amount
     }
@@ -61,7 +61,10 @@ export function groupByDay(list: Transaction[]): DayGroup[] {
 
 function flowsByAccount(list: Transaction[]): Record<AccountId, number> {
   const flows: Record<AccountId, number> = {}
-  for (const t of list) flows[t.account] = (flows[t.account] ?? 0) + (t.kind === 'income' ? t.amount : -t.amount)
+  for (const t of list) {
+    flows[t.account] = (flows[t.account] ?? 0) + (t.kind === 'income' ? t.amount : -t.amount)
+    if (t.kind === 'transfer' && t.toAccount) flows[t.toAccount] = (flows[t.toAccount] ?? 0) + t.amount
+  }
   return flows
 }
 

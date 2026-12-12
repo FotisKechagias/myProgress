@@ -1798,6 +1798,11 @@ a.list-row:active {
   white-space: nowrap;
 }
 
+/* A transfer: neither spent nor earned. */
+.tx-amount.is-moved {
+  color: var(--text-2);
+}
+
 /* ---------- Diet ---------- */
 
 .weekday-picker--3 {

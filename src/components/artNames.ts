@@ -44,6 +44,7 @@ export type ArtName =
   | 'sun'
   | 'target'
   | 'tickets'
+  | 'transfer'
   | 'trophy'
   | 'wallet'
   | 'water'
@@ -94,6 +95,7 @@ export const ART: Record<ArtName, { glyph: GlyphName; color: string }> = {
   tickets: { glyph: 'ticket-fill', color: 'var(--cat-entertainment)' },
   trophy: { glyph: 'trophy-fill', color: 'var(--gold)' },
   wallet: { glyph: 'wallet-fill', color: 'var(--c-finance)' },
+  transfer: { glyph: 'arrows-left-right-fill', color: '#8e8e93' },
   water: { glyph: 'drop-fill', color: 'var(--water)' },
   workout: { glyph: 'barbell-fill', color: 'var(--c-workout)' },
 }

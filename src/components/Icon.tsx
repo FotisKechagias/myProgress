@@ -70,6 +70,7 @@ const GLYPH: Record<IconName, GlyphName> = {
   pin: 'push-pin-bold',
   unpin: 'push-pin-slash-bold',
   place: 'map-pin-bold',
+  transfer: 'arrows-left-right-bold',
 }
 
 /** One Phosphor glyph, in the text colour (or the colour given). Decorative: the text beside it says what it is. */
