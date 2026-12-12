@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.94.0',
+    things: [
+      {
+        art: 'calendar',
+        title: 'Κάθε Πέμπτη και Κυριακή',
+        text: 'Τα συμβάντα που επαναλαμβάνονται γράφουν τις μέρες τους όπως τις λες. Η εφαρμογή ανοίγει και λίγο πιο γρήγορα.',
+        to: '/calendar',
+      },
+    ],
+  },
+  {
     version: '0.93.0',
     things: [
       {

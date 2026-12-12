@@ -4,7 +4,6 @@
 // that syncs adds it in and deletes it; both changes then sync like any other.
 import { db } from '../db'
 import { isSlot, type MealSlot } from '../diet/model'
-import { findMeal } from '../siri/phrases'
 
 export type InboxItem =
   | {
@@ -39,6 +38,10 @@ const score = (n: unknown) => (typeof n === 'number' && n >= 1 && n <= 5 ? n : u
 
 /** Adds what waits in the inbox to its rows. Returns how many it took. */
 export async function applyInbox(now = Date.now()): Promise<number> {
+  const waiting = await db.inbox.toArray()
+  if (!waiting.length) return 0
+  // Only for a meal: the phrases (finding a meal by its name) stay out of the app's first load.
+  const findMeal = waiting.some((i) => i.kind === 'meal') ? (await import('../siri/phrases')).findMeal : null
   return db.transaction('rw', [db.inbox, db.service, db.journal, db.meals, db.mealPlan], async () => {
     const items = await db.inbox.toArray()
     for (const item of items.sort((a, b) => a.createdAt - b.createdAt)) {
@@ -58,7 +61,7 @@ export async function applyInbox(now = Date.now()): Promise<number> {
         if (!item.cheat && !name) continue
         let mealId: string | null = null
         if (!item.cheat) {
-          mealId = findMeal(await db.meals.toArray(), name)?.id ?? null
+          mealId = findMeal?.(await db.meals.toArray(), name)?.id ?? null
           if (!mealId) {
             mealId = crypto.randomUUID()
             await db.meals.add({ id: mealId, name, slots: [item.slot], ingredients: [], recipe: '', createdAt: now })

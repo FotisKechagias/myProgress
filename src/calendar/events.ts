@@ -195,7 +195,7 @@ export function titleWithYears(e: Pick<CalendarEvent, 'title' | 'repeat' | 'date
   return years ? `${e.title} (${years})` : e.title
 }
 
-/** e.g. "Κάθε Δευτέρα, Τετάρτη" (+ " · έως 31 Δεκεμβρίου"), or null for one-off events. */
+/** e.g. "Κάθε Δευτέρα και Τετάρτη" (+ " · έως 31 Δεκεμβρίου"), or null for one-off events. */
 export function repeatLabel(e: CalendarEvent): string | null {
   const label = repeatOnly(e)
   const until = fromKey(e.until)
@@ -211,7 +211,8 @@ function repeatOnly(e: CalendarEvent): string | null {
       return 'Κάθε μέρα'
     case 'weekly': {
       const days = e.weekdays?.length ? [...e.weekdays].sort() : first ? [weekdayIndex(first)] : []
-      return `Κάθε ${days.map((i) => WEEKDAY_NAMES[i]).join(', ')}`
+      const names = days.map((i) => WEEKDAY_NAMES[i])
+      return `Κάθε ${names.length > 1 ? `${names.slice(0, -1).join(', ')} και ${names.at(-1)}` : (names[0] ?? 'εβδομάδα')}`
     }
     case 'monthly':
       return `Κάθε μήνα, στις ${first?.getDate()}`

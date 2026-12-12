@@ -103,7 +103,7 @@ describe('occurrencesBetween', () => {
 describe('repeatLabel', () => {
   it('describes the repetition in Greek', () => {
     expect(repeatLabel(ev({}))).toBeNull()
-    expect(repeatLabel(ev({ repeat: 'weekly', weekdays: [2, 0] }))).toBe('Κάθε Δευτέρα, Τετάρτη')
+    expect(repeatLabel(ev({ repeat: 'weekly', weekdays: [2, 0] }))).toBe('Κάθε Δευτέρα και Τετάρτη')
     expect(repeatLabel(ev({ repeat: 'monthly' }))).toBe('Κάθε μήνα, στις 1')
     expect(repeatLabel(ev({ repeat: 'daily', until: '2027-01-15' }))).toBe('Κάθε μέρα · έως 15 Ιανουαρίου')
   })
