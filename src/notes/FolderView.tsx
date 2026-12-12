@@ -6,6 +6,7 @@ import { relativeDayLabel, toKey } from '../lib/date'
 import { areaInfo } from './areas'
 import { createFolder, foldersOf, notesOf } from './data'
 import { checklist, firstTextLine, noteTitle, type Note, type NoteArea } from './model'
+import { sortNotes, useNoteSort } from './sort'
 import { Art } from '../components/Art'
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -57,6 +58,7 @@ interface FolderViewProps {
 /** Subfolders and notes of one folder (or of the area's top level), with a "new note" button. */
 export default function FolderView({ area, folderId, onNewFolder }: FolderViewProps) {
   const navigate = useNavigate()
+  const sort = useNoteSort()
   const data = useLiveQuery(async () => {
     const [folders, notes] = await Promise.all([foldersOf(area), notesOf(area)])
     return { folders, notes }
@@ -65,7 +67,10 @@ export default function FolderView({ area, folderId, onNewFolder }: FolderViewPr
 
   const info = areaInfo(area)
   const subfolders = data.folders.filter((f) => f.parentId === folderId)
-  const notes = data.notes.filter((n) => n.folderId === folderId)
+  const notes = sortNotes(
+    data.notes.filter((n) => n.folderId === folderId),
+    sort,
+  )
   const pinned = notes.filter((n) => n.pinned)
   const others = notes.filter((n) => !n.pinned)
   const contents = (id: string) => {

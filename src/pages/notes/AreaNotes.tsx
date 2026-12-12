@@ -7,6 +7,7 @@ import { accentStyle } from '../../modules'
 import { areaInfo } from '../../notes/areas'
 import { notesOf, searchNotes } from '../../notes/data'
 import FolderView, { NewFolderSheet, NoteRow } from '../../notes/FolderView'
+import { sortMenuItem, useNoteSort } from '../../notes/sort'
 import type { NoteArea } from '../../notes/model'
 
 interface AreaNotesProps {
@@ -20,6 +21,7 @@ interface AreaNotesProps {
 export default function AreaNotes({ area, back, backLabel }: AreaNotesProps) {
   const [query, setQuery] = useState('')
   const [naming, setNaming] = useState(false)
+  const sort = useNoteSort()
   const notes = useLiveQuery(() => notesOf(area), [area])
 
   const info = areaInfo(area)
@@ -30,7 +32,11 @@ export default function AreaNotes({ area, back, backLabel }: AreaNotesProps) {
       <TopBar
         back={back}
         backLabel={backLabel}
-        right={<MoreMenu items={[{ label: 'Νέος φάκελος', icon: 'folder', onClick: () => setNaming(true) }]} />}
+        right={
+          <MoreMenu
+            items={[{ label: 'Νέος φάκελος', icon: 'folder', onClick: () => setNaming(true) }, sortMenuItem(sort)]}
+          />
+        }
       />
       {naming && <NewFolderSheet area={area} parentId={null} onClose={() => setNaming(false)} />}
       <h1 className="large-title">{info.label}</h1>

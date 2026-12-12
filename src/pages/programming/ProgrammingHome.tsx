@@ -12,6 +12,7 @@ import { useStopwatch } from '../../lib/useStopwatch'
 import { accentStyle } from '../../modules'
 import { notesOf, searchNotes } from '../../notes/data'
 import FolderView, { NewFolderSheet, NoteRow } from '../../notes/FolderView'
+import { sortMenuItem, useNoteSort } from '../../notes/sort'
 import { studyBetween, totalSeconds } from '../../programming/study'
 
 export const STUDY_TIMER = 'stopwatch:study'
@@ -22,6 +23,7 @@ export default function ProgrammingHome() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [naming, setNaming] = useState(false)
+  const sort = useNoteSort()
   const todayKey = toKey(new Date())
   const stats = useLiveQuery(async () => {
     const monday = startOfWeek(new Date())
@@ -36,7 +38,11 @@ export default function ProgrammingHome() {
       <TopBar
         back="/apps"
         backLabel="Εφαρμογές"
-        right={<MoreMenu items={[{ label: 'Νέος φάκελος', icon: 'folder', onClick: () => setNaming(true) }]} />}
+        right={
+          <MoreMenu
+            items={[{ label: 'Νέος φάκελος', icon: 'folder', onClick: () => setNaming(true) }, sortMenuItem(sort)]}
+          />
+        }
       />
       {naming && <NewFolderSheet area={AREA} parentId={null} onClose={() => setNaming(false)} />}
       <h1 className="large-title">Προγραμματισμός</h1>

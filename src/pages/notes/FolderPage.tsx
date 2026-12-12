@@ -9,6 +9,7 @@ import { accentStyle } from '../../modules'
 import { areaInfo } from '../../notes/areas'
 import { deleteFolder, folderContents, folderPath, foldersOf, renameFolder } from '../../notes/data'
 import FolderView, { NewFolderSheet } from '../../notes/FolderView'
+import { sortMenuItem, useNoteSort } from '../../notes/sort'
 import type { NoteArea } from '../../notes/model'
 
 /** One folder of an area, e.g. /programming/folder/:id */
@@ -17,6 +18,7 @@ export default function FolderPage({ area }: { area: NoteArea }) {
   const navigate = useNavigate()
   const [renaming, setRenaming] = useState(false)
   const [naming, setNaming] = useState(false)
+  const sort = useNoteSort()
   const folders = useLiveQuery(() => foldersOf(area), [area])
   if (!folders) return null
 
@@ -54,6 +56,7 @@ export default function FolderPage({ area }: { area: NoteArea }) {
             items={[
               { label: 'Νέος φάκελος', icon: 'folder', onClick: () => setNaming(true) },
               { label: 'Μετονομασία', icon: 'pencil', onClick: () => setRenaming(true) },
+              sortMenuItem(sort),
               { label: 'Διαγραφή φακέλου', icon: 'trash', danger: true, onClick: () => void remove() },
             ]}
           />

@@ -66,3 +66,4 @@ export type IconName =
   | 'place'
   | 'transfer'
   | 'copy'
+  | 'sort'

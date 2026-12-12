@@ -17,6 +17,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.68.0',
+    things: [
+      {
+        art: 'notebook',
+        title: 'Σημειώσεις κατά όνομα',
+        text: 'Στο ⋯ των σημειώσεων: ταξινόμηση κατά όνομα ή κατά τελευταία αλλαγή. Το θυμάται.',
+        to: '/notebook',
+      },
+      {
+        art: 'receipt',
+        title: 'Λογαριασμοί και ψώνια, σωστά από τη φράση',
+        text: '«ΔΕΗ 45», «Cosmote 25», «κοινόχρηστα 40» πάνε στα Πάγια· «μανάβης 8», «λαϊκή 15» στο σούπερ μάρκετ.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.67.0',
     things: [
       {

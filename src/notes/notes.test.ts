@@ -13,6 +13,7 @@ import {
   searchNotes,
 } from './data'
 import { checklist, checklistDoc, noteAsText, noteTitle, type Note } from './model'
+import { sortNotes } from './sort'
 
 const note = (id: string, folderId: string | null, title: string, text = '', area = 'programming'): Note => ({
   id,
@@ -146,5 +147,13 @@ describe('lists to tick off', () => {
     const made = checklistDoc(['400 g κοτόπουλο', 'ψωμί'])
     expect(checklist(made)).toEqual({ done: 0, total: 2 })
     expect(noteAsText({ title: 'Ψώνια', text: '', content: made })).toBe('Ψώνια\n\n☐ 400 g κοτόπουλο\n☐ ψωμί')
+  })
+})
+describe('sorting notes', () => {
+  const at = (title: string, updatedAt: number) => ({ id: title, area: 'notebook', folderId: null, title, content: null, text: '', createdAt: 0, updatedAt }) as Note
+  const list = [at('Σημείωση 10', 3), at('άλφα', 1), at('Σημείωση 2', 2)]
+  it('last changed first, or by name with numbers in order', () => {
+    expect(sortNotes(list, 'updated').map((n) => n.title)).toEqual(['Σημείωση 10', 'Σημείωση 2', 'άλφα'])
+    expect(sortNotes(list, 'title').map((n) => n.title)).toEqual(['άλφα', 'Σημείωση 2', 'Σημείωση 10'])
   })
 })
