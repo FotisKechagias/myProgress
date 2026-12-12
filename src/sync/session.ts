@@ -2,7 +2,6 @@
 import { SYNC_SESSION_KEY, SYNC_STATE_KEY, db, getMeta, setMeta } from '../db'
 import { PUSH_SERVER_URL } from '../push/config'
 import { revokeSiri } from '../siri/client'
-import type { GoogleAnswer } from './google'
 import { forgetKey } from './crypto'
 
 export interface SyncSession {
@@ -14,6 +13,9 @@ export interface SyncSession {
 }
 
 export const getSession = () => getMeta<SyncSession>(SYNC_SESSION_KEY)
+
+/** What Google sent back to the app after signing in (sync/google.ts takes it from the address). */
+export type GoogleAnswer = { idToken: string; nonce: string } | { error: string }
 
 export type SignInResult = { ok: true; email: string } | { ok: false; error: string }
 

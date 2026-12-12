@@ -4,6 +4,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { logWater } from './diet/water'
 import { syncFromWorker } from './push/sync'
 import { notificationFor } from './push/notification'
+import { whenSynced } from './sync/sync'
 import type { PushMessage } from './push/protocol'
 
 declare let self: ServiceWorkerGlobalScope & {
@@ -36,11 +37,18 @@ function readMessage(event: PushEvent): PushMessage {
   }
 }
 
+/** Pushes whose text tells of the day (today's events, expenses, water…), read from this phone's data. */
+const FRESH_KINDS = new Set(['morning', 'day-close', 'finance-evening', 'water', 'jw-ask', 'week-summary', 'month-summary'])
+/** iOS wants the notification shown promptly: an answer that is slower than this waits for the next time. */
+const FRESH_WAIT_MS = 4000
+
 self.addEventListener('push', (event) => {
   // iOS stops delivering pushes to apps that receive one without showing a notification.
   event.waitUntil(
     (async () => {
       const message = readMessage(event)
+      // What it tells of the day is read here: first bring in what Siri wrote meanwhile, if it is quick.
+      if (FRESH_KINDS.has(message.kind)) await whenSynced(FRESH_WAIT_MS)
       const shown = await notificationFor(message)
       const options: NotificationOptions & { actions?: { action: string; title: string }[] } = {
         body: shown.body,

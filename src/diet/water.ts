@@ -2,6 +2,9 @@
 import { db } from '../db'
 import { nowTime, toKey } from '../lib/date'
 import type { WaterLog } from './model'
+import { quietAfterYes } from './waterQuiet'
+
+export { quietAfterYes }
 
 export interface WaterPref {
   on: boolean
@@ -33,9 +36,6 @@ export function remindersPerDay(pref: WaterPref): number {
 }
 
 const MINUTE = 60_000
-
-/** After a «yes», reminders stay quiet for half the interval (at least 30'). */
-export const quietAfterYes = (every: number) => Math.max(30, Math.round(every / 2))
 
 /**
  * Until when reminders are held back (ms), if at all:

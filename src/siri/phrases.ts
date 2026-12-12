@@ -3,6 +3,9 @@
 // so nothing here may import the app's modules: the category names and the default accounts repeat
 // finance/model.ts (a test keeps them the same). jw/books.ts is the exception: plain data, no database.
 import { BOOKS, chapterIndex, dayChapters, daysBetween, formatChapters, type ReadingPlan } from '../jw/books'
+import { PRIORITY_MAX, addPriorities, findMeal, normalize } from './words'
+
+export { PRIORITY_MAX, addPriorities, findMeal, normalize }
 
 export type SpokenCategory = 'fixed' | 'entertainment' | 'coffee' | 'food' | 'supermarket' | 'other'
 
@@ -28,13 +31,6 @@ export const DEFAULT_SPOKEN_ACCOUNTS: SpokenAccount[] = [
   { id: 'cash', label: 'Μετρητά' },
 ]
 
-/** Lower case, no accents, σ for ς: "Καφές" → "καφεσ". */
-export const normalize = (text: string) =>
-  text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ς/g, 'σ')
 
 // How words that name a category start: "καφε" is καφές, καφέδες, καφετέρια. Several words match in a row.
 const CATEGORY_WORDS: [SpokenCategory, string[]][] = [
@@ -832,8 +828,6 @@ export interface SpokenPriority {
   week?: 'this' | 'next'
 }
 
-/** At most this many a week (lib/priorities.ts MAX_PRIORITIES; a test keeps them the same). */
-export const PRIORITY_MAX = 3
 const PRIORITY_WORDS = new Set(['προτεραιοτητα', 'προτεραιοτητεσ'])
 const PRIORITY_VERBS = new Set(['βαλε', 'προσθεσε', 'νεα', 'νεεσ'])
 const WEEK_WORDS = new Set(['τησ', 'την', 'για', 'αυτη', 'αυτησ', 'αυτην', 'επομενη', 'επομενησ', 'αλλη', 'αλλησ', 'εβδομαδα', 'εβδομαδασ', 'βδομαδα', 'βδομαδασ'])
@@ -872,18 +866,6 @@ export function priorityMonday(p: SpokenPriority, today: string): string {
   return new Date(base + ((next ? 7 : 0) - weekday) * 86_400_000).toISOString().slice(0, 10)
 }
 
-/** The week's list with the new ones added (not twice, at most PRIORITY_MAX), and how many were added. */
-export function addPriorities(list: { text: string; done: boolean }[], texts: string[]): { list: { text: string; done: boolean }[]; added: number } {
-  const out: { text: string; done: boolean }[] = list.filter((p) => p && typeof p.text === 'string')
-  let added = 0
-  for (const text of texts) {
-    if (out.length >= PRIORITY_MAX) break
-    if (out.some((p) => normalize(p.text) === normalize(text))) continue
-    out.push({ text, done: false })
-    added++
-  }
-  return { list: out, added }
-}
 
 // ---------- the day's mood and energy: "διάθεση καλή", "ενέργεια 2", "νιώθω τέλεια", "κουρασμένος" ----------
 
@@ -1022,15 +1004,6 @@ export function parseMeal(text: string): SpokenMeal | null {
   return { slot, day, name: cheat ? '' : capitalize(rest.map((t) => t.text).join(' ')), cheat }
 }
 
-/** The user's meal a name says: the same name, else one that starts with it, or it with the meal's ("σουβλάκια"). */
-export function findMeal<T extends { name: string }>(meals: T[], said: string): T | null {
-  const n = normalize(said).trim()
-  if (!n) return null
-  const names = meals.map((m) => normalize(m.name).trim())
-  let i = names.indexOf(n)
-  if (i < 0) i = names.findIndex((m) => Math.min(m.length, n.length) >= 4 && (m.startsWith(n) || n.startsWith(m)))
-  return i >= 0 ? meals[i] : null
-}
 
 /** "βραδινό αύριο: Μουσακάς". */
 export function mealText(meal: SpokenMeal): string {

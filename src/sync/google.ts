@@ -12,7 +12,9 @@ interface Pending {
   nonce: string
 }
 
-export type GoogleAnswer = { idToken: string; nonce: string } | { error: string }
+import type { GoogleAnswer } from './session'
+
+export type { GoogleAnswer }
 
 const randomText = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(24))

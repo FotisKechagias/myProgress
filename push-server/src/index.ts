@@ -1,7 +1,8 @@
 import type { DeviceUpdate, PushMessage, Rule, SubscriptionJSON } from '../../src/push/protocol'
 import { AuthError, SESSION_TTL_S, bearer, emailAllowed, newSessionToken, verifyGoogleIdToken, type Session } from './auth'
-import { QUICK_ACTIONS, QuickError, quick, revokeQuickKey, saveQuickKey, type QuickAction } from './quick'
-import { dueRules } from './schedule'
+import { quietAfterYes } from '../../src/diet/waterQuiet'
+import { QUICK_ACTIONS, QuickError, quick, revokeQuickKey, saveQuickKey, type PhoneChange, type QuickAction } from './quick'
+import { dueRules, localTime, zonedToUtc } from './schedule'
 import { SyncError, pullItems, pushItems } from './sync'
 import { isText, isTimeZone, sha256 } from './util'
 import { sendPush, type VapidKeys } from './webpush'
@@ -207,15 +208,34 @@ async function signedIn(request: Request, env: Env): Promise<string | null> {
   }
 }
 
-/** Adds rules to the phones of an account (a reminder said to Siri), until each phone sends its own schedule again. */
-async function addRules(env: Env, sub: string, rules: Rule[]): Promise<void> {
-  if (!rules.length) return
+/**
+ * What Siri wrote, on the phones of its account until each sends its own schedule again: the reminders of
+ * events, and a glass of water holding the water reminders back as the phone does (diet/water.ts).
+ */
+async function updatePhones(env: Env, change: PhoneChange, now: number): Promise<void> {
+  if (!change.rules.length && !change.drank) return
   const state = await loadState(env)
-  const phones = Object.values(state.devices).filter((d) => d.sub === sub)
+  const phones = Object.values(state.devices).filter((d) => d.sub === change.sub)
   if (!phones.length) return
-  const ids = new Set(rules.map((r) => r.id))
-  for (const phone of phones) phone.rules = [...phone.rules.filter((r) => !ids.has(r.id)), ...rules].slice(-MAX_RULES)
+  const ids = new Set(change.rules.map((r) => r.id))
+  for (const phone of phones) {
+    const rules = [...phone.rules.filter((r) => !ids.has(r.id)), ...change.rules].slice(-MAX_RULES)
+    phone.rules = rules.map((r) =>
+      change.drank && r.id === 'water' && r.type === 'interval'
+        ? { ...r, pausedUntil: waterPause(r, phone.timeZone, now, change.drank) }
+        : r,
+    )
+  }
   await saveState(env, state)
+}
+
+/** Until when the water reminders hold back: the next midnight once the goal is met, else a while after the glass. */
+function waterPause(rule: Extract<Rule, { type: 'interval' }>, timeZone: string, now: number, drank: 'glass' | 'goal'): number {
+  if (drank === 'goal') {
+    const t = localTime(now, timeZone)
+    return zonedToUtc(new Date(Date.UTC(t.year, t.month - 1, t.day + 1)).toISOString().slice(0, 10), 0, timeZone)
+  }
+  return Math.max(rule.pausedUntil ?? 0, now + quietAfterYes(rule.every) * 60_000)
 }
 
 // ---------- sign-in ----------
@@ -311,7 +331,7 @@ async function handleQuick(key: string, action: QuickAction, request: Request, e
   if (request.method !== 'POST') return reply(405, 'Η συντόμευση χρειάζεται Μέθοδο POST.')
   try {
     const answer = await quick(env, key, action, request)
-    if ('alarms' in answer && answer.alarms) await addRules(env, answer.alarms.sub, answer.alarms.rules)
+    if ('phones' in answer && answer.phones) await updatePhones(env, answer.phones, Date.now())
     return reply(answer.status, answer.text)
   } catch (err) {
     console.error(err)

@@ -62,6 +62,15 @@ export interface QuickKey {
 /** `sentence`: several at once, "χθες καφές 3,50 και 1 ώρα έργο". */
 export const QUICK_ACTIONS = ['expense', 'water', 'service', 'study', 'sentence'] as const
 
+/** What changes on the account's phones after Siri wrote something, till each sends its own schedule again. */
+export interface PhoneChange {
+  sub: string
+  /** Reminders of the events written. */
+  rules: Rule[]
+  /** A glass of water today: 'goal' once the day's goal is met. */
+  drank?: 'glass' | 'goal'
+}
+
 /** How far ahead a reminder said to Siri is sent to the phones (the phone's own schedule covers more). */
 const ALARM_DAYS = 30
 const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
@@ -204,6 +213,22 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     await write(db, sub, tbl, rowKey, d, Math.max(now, after + 1))
   }
   const said = (text: string) => ({ status: 200, text: dry ? `Δοκιμή, δεν γράφτηκε: ${text}` : text })
+  // Today's glasses and the goal; null when sealed (the worker cannot read them).
+  const waterToday = async () => {
+    if (sealed) return null
+    const glasses = await sum(
+      db,
+      `SELECT count(*) AS total FROM items WHERE account = ?1 AND tbl = 'waterLogs' AND data IS NOT NULL
+       AND json_extract(data, '$.date') = ?2 AND json_extract(data, '$.drank') = 1`,
+      sub,
+      date,
+    )
+    const prefs = (await readRow<{ value?: { water?: { goal?: number } } }>(db, sub, 'meta', 'notificationPrefs')).value
+    return { glasses, goal: prefs?.value?.water?.goal ?? 8 }
+  }
+  /** A glass today: the phones' water reminders hold back for a while, or for the day once the goal is met (index.ts). */
+  const drank = (today: { glasses: number; goal: number } | null): PhoneChange['drank'] =>
+    today && today.goal > 0 && today.glasses >= today.goal ? 'goal' : 'glass'
 
   // The user's accounts (sealed: only the usual names, and the phone's own choice is trusted).
   const loadAccounts = async () => {
@@ -429,7 +454,9 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const missed = (plain.length ? ` Δεν κατάλαβα: ${plain.join(', ')}.` : '') + hinted.join('')
     const fullText = full ? ` Η εβδομάδα έχει ήδη ${PRIORITY_MAX} προτεραιότητες.` : ''
     if (!written.length) return said(`${fullText.trim()}${missed}${help}`)
-    return { ...said(`Έγραψα${when}: ${sentenceText(written, name)}.${fullText}${missed}${help}`), alarms: { sub, rules: alarms } }
+    const glass = !dry && day === date && written.some((i) => i.kind === 'water')
+    const phones: PhoneChange = { sub, rules: alarms, ...(glass ? { drank: drank(await waterToday()) } : {}) }
+    return { ...said(`Έγραψα${when}: ${sentenceText(written, name)}.${fullText}${missed}${help}`), phones }
   }
 
   if (action === 'expense') {
@@ -467,20 +494,16 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
   if (action === 'water') {
     const id = crypto.randomUUID()
     await save('waterLogs', id, { id, date, time, drank: true, createdAt: now })
-    if (sealed) return said('Ένα ποτήρι νερό.')
+    const today = await waterToday()
+    const phones: PhoneChange | undefined = dry ? undefined : { sub, rules: [], drank: drank(today) }
+    const reply = (text: string) => ({ ...said(text), ...(phones ? { phones } : {}) })
+    if (!today) return reply('Ένα ποτήρι νερό.')
     // A try writes nothing: count the glass it would add.
-    const glasses = (dry ? 1 : 0) + (await sum(
-      db,
-      `SELECT count(*) AS total FROM items WHERE account = ?1 AND tbl = 'waterLogs' AND data IS NOT NULL
-       AND json_extract(data, '$.date') = ?2 AND json_extract(data, '$.drank') = 1`,
-      sub,
-      date,
-    ))
-    const prefs = (await readRow<{ value?: { water?: { goal?: number } } }>(db, sub, 'meta', 'notificationPrefs')).value
-    const goal = prefs?.value?.water?.goal ?? 8
-    if (!goal) return said(`Ένα ποτήρι νερό. Σήμερα ${glasses}.`)
-    if (glasses >= goal) return said(`Ένα ποτήρι νερό. Σήμερα ${glasses}, ο στόχος των ${goal} έγινε.`)
-    return said(`Ένα ποτήρι νερό. Σήμερα ${glasses} από ${goal}.`)
+    const glasses = today.glasses + (dry ? 1 : 0)
+    const { goal } = today
+    if (!goal) return reply(`Ένα ποτήρι νερό. Σήμερα ${glasses}.`)
+    if (glasses >= goal) return reply(`Ένα ποτήρι νερό. Σήμερα ${glasses}, ο στόχος των ${goal} έγινε.`)
+    return reply(`Ένα ποτήρι νερό. Σήμερα ${glasses} από ${goal}.`)
   }
 
   const duration = parseDuration(await spokenText(request))

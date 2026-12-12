@@ -4,6 +4,7 @@
 // that syncs adds it in and deletes it; both changes then sync like any other.
 import { db } from '../db'
 import { isSlot, type MealSlot } from '../diet/model'
+import { addPriorities, findMeal } from '../siri/words'
 
 export type InboxItem =
   | {
@@ -48,8 +49,6 @@ const score = (n: unknown) => (typeof n === 'number' && n >= 1 && n <= 5 ? n : u
 export async function applyInbox(now = Date.now()): Promise<number> {
   const waiting = await db.inbox.toArray()
   if (!waiting.length) return 0
-  // Only for a meal or priorities: the phrases (a meal by its name, a week's list) stay out of the app's first load.
-  const phrases = waiting.some((i) => i.kind === 'meal' || i.kind === 'priority') ? await import('../siri/phrases') : null
   return db.transaction('rw', [db.inbox, db.service, db.journal, db.meals, db.mealPlan, db.meta], async () => {
     const items = await db.inbox.toArray()
     for (const item of items.sort((a, b) => a.createdAt - b.createdAt)) {
@@ -69,7 +68,7 @@ export async function applyInbox(now = Date.now()): Promise<number> {
         if (!item.cheat && !name) continue
         let mealId: string | null = null
         if (!item.cheat) {
-          mealId = phrases?.findMeal(await db.meals.toArray(), name)?.id ?? null
+          mealId = findMeal(await db.meals.toArray(), name)?.id ?? null
           if (!mealId) {
             mealId = crypto.randomUUID()
             await db.meals.add({ id: mealId, name, slots: [item.slot], ingredients: [], recipe: '', createdAt: now })
@@ -77,11 +76,11 @@ export async function applyInbox(now = Date.now()): Promise<number> {
         }
         const id = `${item.date}:${item.slot}`
         await db.mealPlan.put({ id, date: item.date, slot: item.slot, mealId, cheat: !!item.cheat })
-      } else if (item.kind === 'priority' && phrases && /^\d{4}-\d{2}-\d{2}$/.test(item.monday) && Array.isArray(item.texts)) {
+      } else if (item.kind === 'priority' && /^\d{4}-\d{2}-\d{2}$/.test(item.monday) && Array.isArray(item.texts)) {
         const key = `priorities:${item.monday}`
         const had = (await db.meta.get(key))?.value
         const texts = item.texts.filter((t): t is string => typeof t === 'string' && t.trim() !== '').map((t) => t.trim())
-        const { list, added } = phrases.addPriorities(Array.isArray(had) ? had : [], texts)
+        const { list, added } = addPriorities(Array.isArray(had) ? had : [], texts)
         if (added) await db.meta.put({ key, value: list })
       }
     }

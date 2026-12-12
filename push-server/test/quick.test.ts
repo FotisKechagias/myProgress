@@ -336,6 +336,30 @@ describe('what Siri hears', () => {
     expect(JSON.parse(store.get('state')!).devices[MINE]).not.toHaveProperty('sub')
   })
 
+  it('a glass said to Siri holds the water reminders back on the phones, for the day once the goal is met', async () => {
+    const key = await newKey()
+    const PHONE = '0b6f6c54-0d3e-4c5e-9d8a-2f1b9e7c1a11'
+    const water = { id: 'water', type: 'interval', from: '08:00', to: '22:00', every: 90, push: { kind: 'water', title: 'Νερό', body: 'Ήπιες;', url: '#/diet/water' } }
+    await call(`/devices/${PHONE}`, {
+      body: JSON.stringify({
+        secret: 's'.repeat(43),
+        subscription: { endpoint: 'https://web.push.apple.com/x', keys: { p256dh: 'p', auth: 'a' } },
+        timeZone: 'Europe/Athens',
+        rules: [water],
+      }),
+      type: 'application/json',
+      token: TOKEN,
+    })
+    const paused = () => JSON.parse(store.get('state')!).devices[PHONE].rules.find((r: { id: string }) => r.id === 'water').pausedUntil
+    await pushRow('meta', 'notificationPrefs', { key: 'notificationPrefs', value: { water: { goal: 2 } } })
+    // A «yes»: quiet for half the interval.
+    await say(key, 'water')
+    expect(paused()).toBe(NOW + 45 * 60_000)
+    // The goal: quiet till midnight in Athens (UTC+2).
+    await say(key, 'sentence', 'ήπια ένα ποτήρι νερό')
+    expect(paused()).toBe(Date.UTC(2026, 11, 7, 22, 0))
+  })
+
   it('«κάθε 1 του μήνα» on its day of the month; «σε 3 μέρες» days on', async () => {
     const key = await newKey()
     const reply = await say(key, 'sentence', 'κάθε 1 του μήνα ενοίκιο και σε 3 μέρες λογιστής')

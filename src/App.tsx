@@ -20,7 +20,8 @@ import { watchTyping } from './lib/unsaved'
 import { AccountsProvider } from './finance/useAccounts'
 import { syncNotifications } from './push/client'
 import { PREFS_KEY, migratePrefs } from './push/rules'
-import { startAutoSync, whenSynced } from './sync/sync'
+import { startAutoSync } from './sync/autoSync'
+import { whenSynced } from './sync/sync'
 
 /** Modules that have their own screens; the rest show what is coming. */
 const BUILT: ModuleId[] = ['finance', 'calendar', 'diet', 'workout', 'programming', 'jw', 'notes']
