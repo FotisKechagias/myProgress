@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Fragment } from 'react'
 import { Link, useParams } from 'react-router'
 import { Art } from '../../components/Art'
 import BarChart from '../../components/BarChart'
 import { Icon } from '../../components/Icon'
 import TopBar from '../../components/TopBar'
-import { formatDayMonth, formatDayMonthNumeric, fromKey, relativeDayLabel } from '../../lib/date'
+import { formatDayMonth, formatDayMonthNumeric, formatMonthYear, fromKey, groupByMonth, relativeDayLabel } from '../../lib/date'
 import { accentStyle } from '../../modules'
 import { allWorkouts } from '../../workout/data'
 import { getExercises } from '../../workout/exercises'
@@ -85,20 +86,28 @@ export default function ExercisePage() {
           <h2 className="section-title">
             Όλες οι φορές <span className="section-meta">{history.length}</span>
           </h2>
-          <section className="card list-card">
-            {history.map((e) => (
-              <Link key={e.workoutId} to={`/workout/${e.workoutId}`} className="list-row">
-                <span className="list-text">
-                  <span className="list-title">{relativeDayLabel(e.date)}</span>
-                  {e.sets && <span className="list-meta">{setsText(e.sets)}</span>}
-                </span>
-                {e.workoutId === stats.best.workoutId && <Art name="trophy" size={16} plain />}
-                {e.delta !== null && <span className={deltaClass(e.delta)}>{signed(e.delta)}</span>}
-                <span className="list-value">{e.reps}</span>
-                <Icon name="chevronRight" size={18} className="chevron" />
-              </Link>
-            ))}
-          </section>
+          {groupByMonth(history).map(({ month, items }) => (
+            <Fragment key={month}>
+              <h3 className="group-title">
+                {formatMonthYear(fromKey(`${month}-01`)!)} · {items.length} {items.length === 1 ? 'φορά' : 'φορές'} · έως{' '}
+                {Math.max(...items.map((e) => e.reps))}
+              </h3>
+              <section className="card list-card">
+                {items.map((e) => (
+                  <Link key={e.workoutId} to={`/workout/${e.workoutId}`} className="list-row">
+                    <span className="list-text">
+                      <span className="list-title">{relativeDayLabel(e.date)}</span>
+                      {e.sets && <span className="list-meta">{setsText(e.sets)}</span>}
+                    </span>
+                    {e.workoutId === stats.best.workoutId && <Art name="trophy" size={16} plain />}
+                    {e.delta !== null && <span className={deltaClass(e.delta)}>{signed(e.delta)}</span>}
+                    <span className="list-value">{e.reps}</span>
+                    <Icon name="chevronRight" size={18} className="chevron" />
+                  </Link>
+                ))}
+              </section>
+            </Fragment>
+          ))}
         </>
       )}
     </main>

@@ -5,7 +5,7 @@ import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import BarChart from '../../components/BarChart'
-import { formatDayMonthNumeric, formatMonthYear, fromKey, relativeDayLabel } from '../../lib/date'
+import { formatDayMonthNumeric, formatMonthYear, fromKey, groupByMonth, relativeDayLabel } from '../../lib/date'
 import { formatClock } from '../../lib/duration'
 import { startStopwatch } from '../../lib/stopwatch'
 import { useStopwatch } from '../../lib/useStopwatch'
@@ -20,7 +20,6 @@ import {
   repsPerMinute,
   totalReps,
   type Comparison,
-  type WorkoutSession,
 } from '../../workout/model'
 import { clearSets } from '../../workout/sets'
 import { Art } from '../../components/Art'
@@ -130,7 +129,7 @@ export default function WorkoutHome() {
           </p>
         </section>
       ) : (
-        monthsOf(list).map(({ month, workouts }) => (
+        groupByMonth(list).map(({ month, items: workouts }) => (
           <Fragment key={month}>
             <h2 className="group-title">
               {formatMonthYear(fromKey(`${month}-01`)!)} · {workouts.length}{' '}
@@ -164,12 +163,6 @@ export default function WorkoutHome() {
 }
 
 /** One card per month, newest first (the list comes newest first). */
-function monthsOf(list: WorkoutSession[]): { month: string; workouts: WorkoutSession[] }[] {
-  const months = new Map<string, WorkoutSession[]>()
-  for (const w of list) months.set(w.date.slice(0, 7), [...(months.get(w.date.slice(0, 7)) ?? []), w])
-  return [...months].map(([month, workouts]) => ({ month, workouts }))
-}
-
 /** Under the reps, against the workout before: "+3" in green, "−4" in red; "=" for the same reps. */
 function RepsDelta({ c }: { c: Comparison }) {
   if (c.verdict === 'first') return null

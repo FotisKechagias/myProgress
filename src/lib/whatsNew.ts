@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.90.0',
+    things: [
+      {
+        art: 'workout',
+        title: 'Κάθε άσκηση ανά μήνα',
+        text: 'Στη σελίδα μιας άσκησης, οι φορές χωρίζονται ανά μήνα, με το πόσες ήταν και το καλύτερο του μήνα: «Δεκέμβριος · 5 φορές · έως 25».',
+        to: '/workout/exercises',
+      },
+    ],
+  },
+  {
     version: '0.89.0',
     things: [
       {

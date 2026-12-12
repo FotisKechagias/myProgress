@@ -91,3 +91,14 @@ export function relativeDayLabel(key: string) {
   if (key === toKey(addDays(today, 1))) return 'Αύριο'
   return formatWeekdayDayMonth(d)
 }
+/** Rows by their month ('YYYY-MM'), in the order given: newest first stays newest first. */
+export function groupByMonth<T extends { date: string }>(list: T[]): { month: string; items: T[] }[] {
+  const months = new Map<string, T[]>()
+  for (const item of list) {
+    const month = item.date.slice(0, 7)
+    const items = months.get(month)
+    if (items) items.push(item)
+    else months.set(month, [item])
+  }
+  return [...months].map(([month, items]) => ({ month, items }))
+}
