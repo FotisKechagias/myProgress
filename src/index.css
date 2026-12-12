@@ -2273,15 +2273,19 @@ button.list-row + button.list-row {
 }
 
 .note-title {
+  display: block;
   width: 100%;
   padding: 4px 0 10px;
+  overflow: hidden;
   border: 0;
   background: transparent;
   color: var(--text);
   font: inherit;
   font-size: calc(28px * var(--ts, 1));
   font-weight: 700;
+  line-height: 1.2;
   letter-spacing: -0.02em;
+  resize: none;
 }
 
 .note-title:focus {

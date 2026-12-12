@@ -169,6 +169,16 @@ export function shoppingList(entries: PlanEntry[], meals: Map<string, Meal>): Sh
   return [...items.values()].sort((a, b) => itemName(a.text).localeCompare(itemName(b.text), 'el'))
 }
 
+/** "400 g κοτόπουλο", or the line as written with "×2" when the amounts do not add up. */
+export const shoppingLine = (item: ShoppingItem) =>
+  totalAmount(item.text, item.count) ?? (item.count > 1 ? `${item.text} ×${item.count}` : item.text)
+
+/** What is still to buy, to send or keep as a note; everything when all is ticked. */
+export function shoppingLines(items: ShoppingItem[], checked: Set<string>): string[] {
+  const left = items.filter((i) => !checked.has(i.key))
+  return (left.length ? left : items).map(shoppingLine)
+}
+
 /** Total kcal of the given entries, or null when no meal has calories. */
 export function caloriesOf(entries: PlanEntry[], meals: Map<string, Meal>): number | null {
   let total = 0

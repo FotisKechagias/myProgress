@@ -2,7 +2,7 @@ import Image from '@tiptap/extension-image'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { EditorContent, useEditor, useEditorState, type Content, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
@@ -12,6 +12,7 @@ import { db } from '../../db'
 import { accentStyle } from '../../modules'
 import { areaInfo, notePlace } from '../../notes/areas'
 import { deleteWithUndo } from '../../lib/undo'
+import { shareText } from '../../lib/share'
 import { showToast } from '../../lib/toast'
 import { saveNote } from '../../notes/data'
 import { imageToDataUrl } from '../../notes/images'
@@ -125,24 +126,10 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
     showToast(next ? 'Καρφιτσώθηκε στην κορυφή' : 'Ξεκαρφιτσώθηκε', { glyph: 'push-pin-fill', color: 'var(--accent)' })
   }
 
-  // To Messages, Viber, mail…: the note as text, lists with ☐/☑ (copied where sharing is not offered).
+  // The note as text, lists with ☐/☑.
   async function share() {
     const note = latest.current
-    const text = noteAsText(note)
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: noteTitle(note), text })
-      } catch {
-        // closed without sending
-      }
-      return
-    }
-    try {
-      await navigator.clipboard.writeText(text)
-      showToast('Αντιγράφηκε')
-    } catch {
-      showToast('Δεν έγινε αντιγραφή', { glyph: 'warning-circle-fill', color: 'var(--warning)' })
-    }
+    await shareText(noteTitle(note), noteAsText(note))
   }
 
   async function remove() {
@@ -184,16 +171,14 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
       />
       {/* For VoiceOver: the page's heading is the note, whose title is a field. */}
       <h1 className="sr-only">{title.trim() || 'Νέα σημείωση'}</h1>
-      <input
-        className="note-title"
+      <TitleField
         value={title}
-        placeholder="Τίτλος"
-        aria-label="Τίτλος"
         autoFocus={!stored}
-        onChange={(e) => {
-          setTitle(e.target.value)
-          change({ title: e.target.value })
+        onChange={(value) => {
+          setTitle(value)
+          change({ title: value })
         }}
+        onEnter={() => editor?.commands.focus('start')}
       />
       {editor && <Toolbar editor={editor} />}
       <EditorContent editor={editor} className="note-editor" />
@@ -290,5 +275,51 @@ function Toolbar({ editor }: { editor: Editor }) {
       {tool('Αναίρεση', false, () => chain().undo().run(), 'undo', !s.canUndo)}
       {tool('Επανάληψη', false, () => chain().redo().run(), 'redo', !s.canRedo)}
     </div>
+  )
+}
+/** The title wraps onto more lines like the rest of the note; Return goes on to the text. */
+function TitleField({
+  value,
+  autoFocus,
+  onChange,
+  onEnter,
+}: {
+  value: string
+  autoFocus: boolean
+  onChange: (value: string) => void
+  onEnter: () => void
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const fit = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [])
+  useLayoutEffect(fit, [value, fit])
+  useEffect(() => {
+    // A narrower or wider screen, or another Text Size, wraps it differently.
+    const observer = new ResizeObserver(fit)
+    if (ref.current) observer.observe(ref.current)
+    return () => observer.disconnect()
+  }, [fit])
+  return (
+    <textarea
+      ref={ref}
+      className="note-title"
+      rows={1}
+      value={value}
+      placeholder="Τίτλος"
+      aria-label="Τίτλος"
+      autoFocus={autoFocus}
+      enterKeyHint="next"
+      onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, ' '))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+          e.preventDefault()
+          onEnter()
+        }
+      }}
+    />
   )
 }

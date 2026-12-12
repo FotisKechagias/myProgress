@@ -25,6 +25,23 @@ export interface Note {
   updatedAt: number
 }
 
+/** A note's document that is one list to tick off, e.g. what to buy. */
+export function checklistDoc(lines: string[]) {
+  return {
+    type: 'doc',
+    content: [
+      {
+        type: 'taskList',
+        content: lines.map((text) => ({
+          type: 'taskItem',
+          attrs: { checked: false },
+          content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+        })),
+      },
+    ],
+  }
+}
+
 export const firstTextLine = (text: string) =>
   text
     .split('\n')

@@ -12,7 +12,7 @@ import {
   saveNote,
   searchNotes,
 } from './data'
-import { checklist, noteAsText, noteTitle, type Note } from './model'
+import { checklist, checklistDoc, noteAsText, noteTitle, type Note } from './model'
 
 const note = (id: string, folderId: string | null, title: string, text = '', area = 'programming'): Note => ({
   id,
@@ -142,5 +142,9 @@ describe('lists to tick off', () => {
       ['Ψώνια', '', 'Για το Σάββατο', '', '☑ Γάλα', '☐ Αυγά', '   ☐ Βιολογικά', '1. Πρώτα', '2. Μετά', '• Κάτι', '> Μην ξεχάσεις'].join('\n'),
     )
     expect(noteAsText({ title: '', text: 'μόνο κείμενο ', content: null })).toBe('μόνο κείμενο')
+    // A list made by the app (Πρόγραμμα → Λίστα αγορών ως σημείωση) reads like one written by hand.
+    const made = checklistDoc(['400 g κοτόπουλο', 'ψωμί'])
+    expect(checklist(made)).toEqual({ done: 0, total: 2 })
+    expect(noteAsText({ title: 'Ψώνια', text: '', content: made })).toBe('Ψώνια\n\n☐ 400 g κοτόπουλο\n☐ ψωμί')
   })
 })

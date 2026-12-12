@@ -1,12 +1,24 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import { db, getMeta, setMeta } from '../../db'
 import { CHEAT_LABEL, SLOTS, formatKcal } from '../../diet/model'
-import { caloriesOf, portions, shoppingList, totalAmount, weekDays, weekEntries, type ShoppingItem } from '../../diet/plan'
+import {
+  caloriesOf,
+  portions,
+  shoppingLines,
+  shoppingList,
+  totalAmount,
+  weekDays,
+  weekEntries,
+  type ShoppingItem,
+} from '../../diet/plan'
 import { addDays, formatWeekRange, fromKey, relativeDayLabel, startOfWeek, toKey } from '../../lib/date'
+import { getHiddenModules } from '../../lib/hiddenModules'
+import { shareText } from '../../lib/share'
+import { checklistDoc } from '../../notes/model'
 import { accentStyle } from '../../modules'
 import { Art } from '../../components/Art'
 
@@ -15,26 +27,55 @@ const shoppingKey = (weekKey: string) => `shopping:${weekKey}`
 export default function WeekPlan() {
   const todayKey = toKey(new Date())
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const today = new Date()
   const weekStart = startOfWeek(fromKey(params.get('w') ?? undefined) ?? today)
   const weekKey = toKey(weekStart)
   const isThisWeek = weekKey === toKey(startOfWeek(today))
 
   const data = useLiveQuery(async () => {
-    const [entries, meals, checked] = await Promise.all([
+    const [entries, meals, checked, hidden] = await Promise.all([
       weekEntries(weekStart),
       db.meals.toArray(),
       getMeta<string[]>(shoppingKey(weekKey)),
+      getHiddenModules(),
     ])
-    return { entries, meals: new Map(meals.map((m) => [m.id, m])), checked: new Set(checked ?? []) }
+    return {
+      entries,
+      meals: new Map(meals.map((m) => [m.id, m])),
+      checked: new Set(checked ?? []),
+      notes: !hidden.includes('notes'),
+    }
   }, [weekKey]) // weekStart is derived from weekKey
 
   const showWeek = (delta: number) => setParams({ w: toKey(addDays(weekStart, delta * 7)) }, { replace: true })
   if (!data) return null
 
-  const { entries, meals, checked } = data
+  const { entries, meals, checked, notes } = data
   const prep = portions(entries, meals)
   const shopping = shoppingList(entries, meals)
+  const listTitle = `Ψώνια · ${formatWeekRange(weekStart)}`
+  // What is still to buy: to someone going to the shop, or kept as a note to tick off there.
+  const shareList = () => {
+    const lines = shoppingLines(shopping, checked)
+    void shareText(listTitle, `${listTitle}\n\n${lines.map((l) => `• ${l}`).join('\n')}`)
+  }
+  const listAsNote = async () => {
+    const lines = shoppingLines(shopping, checked)
+    const id = crypto.randomUUID()
+    const now = Date.now()
+    await db.notes.add({
+      id,
+      area: 'notebook',
+      folderId: null,
+      title: listTitle,
+      content: checklistDoc(lines),
+      text: lines.join('\n'),
+      createdAt: now,
+      updatedAt: now,
+    })
+    navigate(`/notes/${id}`)
+  }
   const randomPath = `/diet/plan/random?w=${weekKey}`
   const toggle = (key: string) => {
     const next = new Set(checked)
@@ -58,6 +99,9 @@ export default function WeekPlan() {
             <MoreMenu
               items={[
                 entries.length > 0 && { label: 'Νέο τυχαίο πρόγραμμα', icon: 'repeat', to: randomPath },
+                shopping.length > 0 && { label: 'Κοινοποίηση λίστας αγορών', icon: 'share', onClick: shareList },
+                shopping.length > 0 &&
+                  notes && { label: 'Λίστα αγορών ως σημείωση', icon: 'checklist', onClick: () => void listAsNote() },
                 { label: 'Γεύματα', icon: 'bowl', to: '/diet/meals', meta: meals.size ? String(meals.size) : undefined },
               ]}
             />

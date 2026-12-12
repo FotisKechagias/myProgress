@@ -11,6 +11,7 @@ import {
   itemName,
   portions,
   replaceWeek,
+  shoppingLines,
   shoppingList,
   totalAmount,
   weekDays,
@@ -124,6 +125,12 @@ describe('meal prep and shopping', () => {
     expect(list).toHaveLength(4)
     expect(list.find((i) => i.text === '1 κ.σ. ελαιόλαδο')?.count).toBe(3)
     expect(list.find((i) => i.text === '200 g κοτόπουλο')?.count).toBe(2)
+  })
+
+  it('sends what is still to buy, amounts added up; everything when all is ticked', () => {
+    const list = shoppingList(entries, meals)
+    expect(shoppingLines(list, new Set(['100 g ρύζι']))).toEqual(['3 κ.σ. ελαιόλαδο', '400 g κοτόπουλο', '100 g φακές'])
+    expect(shoppingLines(list, new Set(list.map((i) => i.key)))).toHaveLength(4)
   })
 
   it('sorts the shopping list by what you buy, not by quantity', () => {
