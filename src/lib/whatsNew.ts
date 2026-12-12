@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.63.0',
+    things: [
+      {
+        art: 'transfer',
+        title: 'Μεταφορές και με μια φράση',
+        text: 'Στο + ή στη Siri: «ανάληψη 50» πάει στα μετρητά, «μεταφορά 100 από Πειραιώς στη Revolut» ανάμεσα σε λογαριασμούς.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.62.0',
     things: [
       {

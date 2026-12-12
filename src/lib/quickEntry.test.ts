@@ -50,6 +50,21 @@ describe('a sentence, written', () => {
     expect(await db.transactions.count()).toBe(0)
   })
 
+  it('a transfer moves money between accounts, from the usual one unless said; undo takes it out', async () => {
+    const undo = await writeSentence(sentence('ανάληψη 50 και μεταφορά 100 από Πειραιώς στη Revolut'), 'revolut', [], NOW)
+    const txs = (await db.transactions.toArray()).sort((a, b) => a.amount - b.amount)
+    expect(txs).toMatchObject([
+      { kind: 'transfer', amount: 5000, account: 'revolut', toAccount: 'cash', note: 'Ανάληψη', date: '2026-12-11' },
+      { kind: 'transfer', amount: 10000, account: 'piraeus', toAccount: 'revolut' },
+    ])
+    expect(txs[1]).not.toHaveProperty('note')
+    await undo()
+    expect(await db.transactions.count()).toBe(0)
+    // From the usual account into itself: nothing.
+    await writeSentence(sentence('ανάληψη 50'), 'cash', [], NOW)
+    expect(await db.transactions.count()).toBe(0)
+  })
+
   it('takes them all back together, and leaves out hidden sections', async () => {
     await db.service.put({ date: '2026-12-11', minutes: 30, updatedAt: 1 })
     const undo = await writeSentence(sentence('καφές 2 και 1 ώρα έργο και νερό'), 'revolut', ['diet'], NOW)

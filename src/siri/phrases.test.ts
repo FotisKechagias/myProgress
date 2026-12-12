@@ -13,6 +13,7 @@ import {
   parseDuration,
   parseExpense,
   parseSentence,
+  parseTransfer,
   sentenceText,
   type SentenceItem,
   type SpokenAccount,
@@ -109,6 +110,8 @@ describe('a whole sentence', () => {
         return `expense ${item.expense.amount} ${item.expense.category}${item.expense.note ? ` ${item.expense.note}` : ''}${item.expense.account ? ` @${item.expense.account}` : ''}`
       case 'income':
         return `income ${item.income.amount}${item.income.note ? ` ${item.income.note}` : ''}${item.income.account ? ` @${item.income.account}` : ''}`
+      case 'transfer':
+        return `transfer ${item.transfer.amount} ${item.transfer.from ?? '-'}>${item.transfer.to}${item.transfer.note ? ` ${item.transfer.note}` : ''}`
       case 'water':
         return `water ${item.glasses}`
       case 'service':
@@ -229,6 +232,40 @@ describe('an event', () => {
   })
 
   it("starts with the calendar form's reminders", () => {
+    expect(SPOKEN_EVENT_REMINDER).toEqual({ timed: DEFAULT_TIMED_REMINDER, allDay: DEFAULT_ALL_DAY_REMINDER })
+  })
+})
+
+describe('a transfer', () => {
+  const transfer = (text: string) => parseTransfer(text, accounts)
+
+  it('a withdrawal goes to cash, from the usual account unless one is said', () => {
+    expect(transfer('ανάληψη 50')).toEqual({ amount: 5000, to: 'cash', note: 'Ανάληψη' })
+    expect(transfer('ανάληψη 50 € από Πειραιώς')).toEqual({ amount: 5000, from: 'piraeus', to: 'cash', note: 'Ανάληψη' })
+    expect(transfer('ανάληψη 20 Revolut')).toEqual({ amount: 2000, from: 'revolut', to: 'cash', note: 'Ανάληψη' })
+  })
+
+  it('a transfer needs where it goes; "από" and "στη" say which is which', () => {
+    expect(transfer('μεταφορά 100 από Πειραιώς στη Revolut')).toEqual({ amount: 10000, from: 'piraeus', to: 'revolut' })
+    expect(transfer('μεταφορά 100 στη Revolut από Πειραιώς')).toEqual({ amount: 10000, from: 'piraeus', to: 'revolut' })
+    expect(transfer('μεταφορά 30 Πειραιώς Εθνική Τράπεζα')).toEqual({ amount: 3000, from: 'piraeus', to: 'u-1' })
+    expect(transfer('μεταφορά 20 στα μετρητά')).toEqual({ amount: 2000, to: 'cash' })
+    expect(transfer('μεταφορά 20')).toBeNull()
+    expect(transfer('μεταφορά από Πειραιώς στη Revolut')).toBeNull()
+    expect(transfer('μεταφορά 20 από Revolut στη Revolut')).toBeNull()
+  })
+
+  it('in a sentence, beside other things; transport costs stay an expense', () => {
+    const items = parseSentence('ανάληψη 50 και καφές 2 μετρητά', accounts).items
+    expect(items.map((i) => i.kind)).toEqual(['transfer', 'expense'])
+    expect(parseSentence('μεταφορικά 5', accounts).items.map((i) => i.kind)).toEqual(['expense'])
+    const name = (id?: string) => accounts.find((a) => a.id === (id ?? 'revolut'))!.label
+    expect(sentenceText(parseSentence('ανάληψη 50 και μεταφορά 100 από Πειραιώς στη Revolut', accounts).items, name)).toBe(
+      'ανάληψη 50 € από Revolut σε Μετρητά, μεταφορά 100 € από Πειραιώς σε Revolut',
+    )
+  })
+
+  it("keeps the calendar form's reminders", () => {
     expect(SPOKEN_EVENT_REMINDER).toEqual({ timed: DEFAULT_TIMED_REMINDER, allDay: DEFAULT_ALL_DAY_REMINDER })
   })
 })

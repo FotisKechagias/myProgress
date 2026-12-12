@@ -256,6 +256,53 @@ export function parseIncome(text: string, accounts: SpokenAccount[]): SpokenInco
   return { amount, ...(note ? { note: capitalize(note) } : {}), ...(account ? { account } : {}) }
 }
 
+export interface SpokenTransfer {
+  /** cents */
+  amount: number
+  /** Said, or else the usual account. */
+  from?: string
+  to: string
+  note?: string
+}
+
+/** Said before an account it goes to: "στα μετρητά", "στη Revolut", "προς Πειραιώς". */
+const TO_WORDS = new Set(['σε', 'στη', 'στην', 'στο', 'στον', 'στα', 'προσ'])
+const isTransferWord = (t: Token) =>
+  t.norm.startsWith('αναληψ') || (t.norm.startsWith('μεταφορ') && !t.norm.startsWith('μεταφορικ'))
+
+/**
+ * "ανάληψη 50" (from the usual account to cash), "ανάληψη 50 από Πειραιώς", "μεταφορά 100 από Πειραιώς στη
+ * Revolut", "μεταφορά 20 στα μετρητά". Null without an amount, without where it goes, or to the same account.
+ */
+export function parseTransfer(text: string, accounts: SpokenAccount[]): SpokenTransfer | null {
+  const list = tokens(text)
+  const amount = takeAmount(list)
+  if (amount === null || amount <= 0 || amount > 100_000_000) return null
+  const withdrawal = list.some((t) => t.norm.startsWith('αναληψ'))
+  // Accounts named, in order, with the word before each ("από", "στα").
+  const named: { id: string; at: number; before?: string }[] = []
+  for (const a of accounts) {
+    const words = normalize(a.label).split(/\s+/)
+    for (let i = 0; i + words.length <= list.length; i++) {
+      if (words.every((w, j) => list[i + j].norm === w)) {
+        named.push({ id: a.id, at: i, before: list[i - 1]?.norm })
+        break
+      }
+    }
+  }
+  named.sort((a, b) => a.at - b.at)
+  let from = named.find((n) => n.before === 'απο')?.id
+  let to = named.find((n) => n.before && TO_WORDS.has(n.before) && n.id !== from)?.id
+  for (const n of named) {
+    if (n.id === from || n.id === to) continue
+    if (!from) from = n.id
+    else if (!to && !withdrawal) to = n.id
+  }
+  if (!to && withdrawal && accounts.some((a) => a.id === 'cash')) to = 'cash'
+  if (!to || from === to) return null
+  return { amount, ...(from ? { from } : {}), to, ...(withdrawal ? { note: 'Ανάληψη' } : {}) }
+}
+
 /** "45 λεπτά", "1 ώρα και 30", "μιάμιση ώρα", "1:30", "2" (hours) → minutes, and the other words. Null without a time. */
 export function parseDuration(text: string): { minutes: number; rest: string } | null {
   const list = tokens(text)
@@ -332,6 +379,7 @@ export function formatMinutes(total: number): string {
 export type SentenceItem =
   | { kind: 'expense'; said: string; expense: SpokenExpense }
   | { kind: 'income'; said: string; income: SpokenIncome }
+  | { kind: 'transfer'; said: string; transfer: SpokenTransfer }
   | { kind: 'water'; said: string; glasses: number }
   | { kind: 'service'; said: string; minutes: number }
   | { kind: 'study'; said: string; minutes: number; note: string }
@@ -345,7 +393,7 @@ export interface Sentence {
 }
 
 const DAY_WORDS: Record<string, number> = { σημερα: 0, χθεσ: 1, χτεσ: 1, εχθεσ: 1, προχθεσ: 2, προχτεσ: 2 }
-type PieceKind = 'water' | 'service' | 'study' | 'event' | 'income' | 'other' | 'numbers'
+type PieceKind = 'water' | 'service' | 'study' | 'event' | 'income' | 'transfer' | 'other' | 'numbers'
 
 const isNumber = (t: Token) => /^\d+([.,:]\d+)?$/.test(t.norm)
 const hasMoney = (list: Token[]) => list.some((t) => isCurrency(t) || DECIMAL.test(t.norm))
@@ -361,6 +409,7 @@ function kindOf(piece: string): PieceKind {
   }
   if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'service'
   if (list.some((t) => t.norm.startsWith('μελετ'))) return 'study'
+  if (list.some(isTransferWord)) return 'transfer'
   if (list.some(isIncomeWord)) return 'income'
   if (looksLikeEvent(list)) return 'event'
   if (!hasMoney(list) && list.some((t) => t.norm.startsWith('νερ') || t.norm.startsWith('ποτηρ'))) return 'water'
@@ -386,7 +435,8 @@ function pieces(text: string): { text: string; kind: PieceKind }[] {
     // "3 ευρώ και 50 λεπτά": cents, after an amount in euros.
     const cents = !!prev && hasMoney(tokens(prev.text)) && list.some((t) => MINUTE.test(t.norm))
     const time = !cents && list.some(isTimeWord)
-    const fits = (kind: PieceKind) => (time ? kind === 'service' || kind === 'study' : kind === 'other' || kind === 'income')
+    const fits = (kind: PieceKind) =>
+      time ? kind === 'service' || kind === 'study' : kind === 'other' || kind === 'income' || kind === 'transfer'
     if (prev && (cents || fits(prev.kind))) prev.text += ` και ${piece}`
     else if (next >= 0 && fits(kinds[next])) raw[next] = `${piece} και ${raw[next]}`
     else if (prev) prev.text += ` και ${piece}`
@@ -422,6 +472,10 @@ export function parseSentence(text: string, accounts: SpokenAccount[]): Sentence
       const income = parseIncome(said, accounts)
       return income ? { kind, said, income } : { kind: 'unknown', said }
     }
+    if (kind === 'transfer') {
+      const transfer = parseTransfer(said, accounts)
+      return transfer ? { kind, said, transfer } : { kind: 'unknown', said }
+    }
     if (kind === 'service' || kind === 'study') {
       const d = parseDuration(said)
       if (!d) return { kind: 'unknown', said }
@@ -446,6 +500,11 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
         case 'income': {
           const from = accountName(item.income.account)
           return `έσοδο ${item.income.note ? `${item.income.note} ` : ''}${formatEuros(item.income.amount)}${from ? ` σε ${from}` : ''}`
+        }
+        case 'transfer': {
+          const t = item.transfer
+          const what = t.note === 'Ανάληψη' ? 'ανάληψη' : 'μεταφορά'
+          return `${what} ${formatEuros(t.amount)} από ${accountName(t.from)} σε ${accountName(t.to)}`
         }
         case 'water':
           return item.glasses === 1 ? 'ένα ποτήρι νερό' : `${item.glasses} ποτήρια νερό`

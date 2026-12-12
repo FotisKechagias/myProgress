@@ -213,6 +213,16 @@ describe('what Siri hears', () => {
     expect(txs[1]).toEqual(expect.objectContaining({ kind: 'expense', amount: 200, category: 'coffee' }))
   })
 
+  it('a withdrawal in a sentence is a transfer to cash', async () => {
+    const key = await newKey()
+    const reply = await say(key, 'sentence', 'ανάληψη 50')
+    expect(reply.text).toBe('Έγραψα: ανάληψη 50 € από Revolut σε Μετρητά.')
+    const txs = await rows('transactions')
+    expect(txs).toEqual([
+      expect.objectContaining({ kind: 'transfer', amount: 5000, account: 'revolut', toAccount: 'cash', note: 'Ανάληψη', date: '2026-12-07' }),
+    ])
+  })
+
   it('a sealed account: what Siri writes is sealed for the phones, and it says no totals', async () => {
     const key = await newKey({ account: 'u-1' })
     const dataKey = await importDataKey(newDataKey())

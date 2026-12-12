@@ -12,6 +12,7 @@ import { readValue, writeValue } from './storage'
 export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, ModuleId> = {
   expense: 'finance',
   income: 'finance',
+  transfer: 'finance',
   water: 'diet',
   service: 'jw',
   study: 'programming',
@@ -77,6 +78,22 @@ export async function writeSentence(
           date,
           time,
           ...(e.note ? { note: e.note } : {}),
+          createdAt: now.getTime(),
+        })
+        created.transactions.push(id)
+      } else if (item.kind === 'transfer') {
+        const t = item.transfer
+        // The usual account may be where it goes: nothing to move then.
+        if ((t.from ?? account) === t.to) continue
+        await db.transactions.add({
+          id,
+          kind: 'transfer',
+          amount: t.amount,
+          account: t.from ?? account,
+          toAccount: t.to,
+          date,
+          time,
+          ...(t.note ? { note: t.note } : {}),
           createdAt: now.getTime(),
         })
         created.transactions.push(id)

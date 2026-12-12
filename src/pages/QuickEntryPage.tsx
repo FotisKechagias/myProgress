@@ -61,7 +61,10 @@ export default function QuickEntryPage() {
   const writable = sentence.items.filter((i) => isWritable(i, hidden))
   const count = entryCount(writable)
   const needsAccount = writable.some(
-    (i) => (i.kind === 'expense' && !i.expense.account) || (i.kind === 'income' && !i.income.account),
+    (i) =>
+      (i.kind === 'expense' && !i.expense.account) ||
+      (i.kind === 'income' && !i.income.account) ||
+      (i.kind === 'transfer' && !i.transfer.from),
   )
   const day = addDays(new Date(), -sentence.daysAgo)
   const examples = EXAMPLES.filter((e) => !hidden.includes(e.module))
@@ -91,6 +94,17 @@ export default function QuickEntryPage() {
           title: item.income.note ?? 'Έσοδο',
           meta: `+${formatMoney(item.income.amount)} · έσοδο · ${accountLabel(item.income.account ?? account, choices)}`,
         }
+      case 'transfer': {
+        const t = item.transfer
+        const from = t.from ?? account
+        if (from === t.to)
+          return { art: 'idea', title: `«${item.said}»`, meta: 'Από και προς τον ίδιο λογαριασμό, δεν θα γραφτεί.', left: true }
+        return {
+          art: 'transfer',
+          title: t.note ?? 'Μεταφορά',
+          meta: `${formatMoney(t.amount)} · ${accountLabel(from, choices)} → ${accountLabel(t.to, choices)}`,
+        }
+      }
       case 'water':
         return { art: 'water', title: 'Νερό', meta: item.glasses === 1 ? '1 ποτήρι' : `${item.glasses} ποτήρια` }
       case 'service':
@@ -171,7 +185,7 @@ export default function QuickEntryPage() {
         <p className="group-footer">
           Γράψε ή πάτα το μικρόφωνο του πληκτρολογίου. Χώρισε με «και» ή κόμμα. Καταλαβαίνει {kinds.join(', ')}, και
           «χθες» ή «προχθές».
-          {!hidden.includes('finance') && ' Τα χρήματα είναι έξοδο, εκτός αν πεις «μισθός», «έσοδο» ή «πληρώθηκα».'}
+          {!hidden.includes('finance') && ' Τα χρήματα είναι έξοδο, εκτός αν πεις «μισθός», «έσοδο» ή «πληρώθηκα». «Ανάληψη 50» ή «μεταφορά 100 από Πειραιώς στη Revolut» μετακινεί χρήματα.'}
           {!hidden.includes('calendar') && ' Ένα συμβάν θέλει μέρα ή ώρα: «αύριο», «την Τρίτη», «15/12», «στις 6».'}
         </p>
       </form>

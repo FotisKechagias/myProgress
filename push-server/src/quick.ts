@@ -220,6 +220,13 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
         const e = item.income
         const row = { id, kind: 'income', amount: e.amount, account: e.account ?? usual, date: day, time }
         await save('transactions', id, { ...row, ...(e.note ? { note: e.note } : {}), createdAt })
+      } else if (item.kind === 'transfer') {
+        const t = item.transfer
+        const from = t.from ?? usual
+        if (from !== t.to) {
+          const row = { id, kind: 'transfer', amount: t.amount, account: from, toAccount: t.to, date: day, time }
+          await save('transactions', id, { ...row, ...(t.note ? { note: t.note } : {}), createdAt })
+        }
       } else if (item.kind === 'water') {
         for (let g = 0; g < item.glasses; g++) {
           const glass = g === 0 ? id : crypto.randomUUID()
