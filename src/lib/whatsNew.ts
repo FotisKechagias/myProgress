@@ -1,0 +1,142 @@
+// «Τι νέο»: after an update the home page shows once what the new versions brought (components/WhatsNew),
+// and Ρυθμίσεις → Τι νέο shows it again. Newest first; a release that brings nothing to see is left out.
+import type { ArtName } from '../components/artNames'
+
+export interface NewThing {
+  art: ArtName
+  title: string
+  text: string
+  /** Where to try it. */
+  to?: string
+}
+
+export interface Release {
+  version: string
+  things: NewThing[]
+}
+
+export const RELEASES: Release[] = [
+  {
+    version: '0.58.0',
+    things: [
+      {
+        art: 'sparkles',
+        title: 'Τα νέα με μια ματιά',
+        text: 'Μετά από κάθε ενημέρωση εμφανίζονται εδώ, μία φορά. Ξανά από τις Ρυθμίσεις → Τι νέο.',
+      },
+    ],
+  },
+  {
+    version: '0.57.0',
+    things: [
+      {
+        art: 'euro',
+        title: 'Έσοδα με μία πρόταση',
+        text: 'Στο + γράψε «μισθός 1.450» ή «πληρώθηκα 300 μετρητά». Και με τη Siri.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
+    version: '0.56.0',
+    things: [
+      {
+        art: 'moon',
+        title: 'Φωτεινό ή σκούρο',
+        text: 'Ρυθμίσεις → Εμφάνιση: Αυτόματο όπως το iPhone, πάντα Φωτεινό ή πάντα Σκούρο.',
+        to: '/settings',
+      },
+    ],
+  },
+  {
+    version: '0.55.0',
+    things: [
+      {
+        art: 'notebook',
+        title: 'Καρφίτσωμα σημειώσεων',
+        text: 'Σε μια σημείωση, ⋯ → Καρφίτσωμα: μένει πρώτη στον φάκελο.',
+        to: '/notebook',
+      },
+    ],
+  },
+  {
+    version: '0.54.0',
+    things: [
+      {
+        art: 'calendar',
+        title: 'Μόνο αυτή τη φορά',
+        text: 'Πάτα ένα επαναλαμβανόμενο συμβάν για να αλλάξεις ή να σβήσεις μόνο εκείνη τη μέρα. Και «Τελειώνει» για τη λήξη.',
+        to: '/calendar',
+      },
+    ],
+  },
+  {
+    version: '0.53.0',
+    things: [
+      {
+        art: 'workout',
+        title: 'Πρόοδος ανά άσκηση',
+        text: 'Γυμναστική → πάτα ένα ρεκόρ: γράφημα, μέσος όρος και όλες οι φορές.',
+        to: '/workout',
+      },
+    ],
+  },
+  {
+    version: '0.52.0',
+    things: [
+      {
+        art: 'memo',
+        title: 'Λίστες με κουτάκια',
+        text: 'Στις σημειώσεις, το κουμπί με τα κουτάκια: για ψώνια ή για ό,τι έχεις να κάνεις.',
+        to: '/notebook',
+      },
+    ],
+  },
+  {
+    version: '0.51.0',
+    things: [
+      {
+        art: 'calendar',
+        title: 'Συμβάντα με μία πρόταση',
+        text: 'Στο + γράψε «αύριο 10:00 οδοντίατρος» ή «την Τρίτη στις 6 καφές με τον Νίκο».',
+        to: '/quick',
+      },
+    ],
+  },
+]
+
+const KEY = 'seenVersion'
+/** Someone who used the app before «Τι νέο» existed sees what came since this one. */
+const BEFORE_WHATS_NEW = '0.50.0'
+
+/** -1, 0 or 1, comparing "0.57.0" and "0.58.0" number by number. */
+export function compareVersions(a: string, b: string): number {
+  const x = a.split('.').map(Number)
+  const y = b.split('.').map(Number)
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0)
+    if (d) return Math.sign(d)
+  }
+  return 0
+}
+
+/** The releases after `seen`, up to `current`, newest first. */
+export const releasesSince = (seen: string, current: string, list = RELEASES) =>
+  list.filter((r) => compareVersions(r.version, seen) > 0 && compareVersions(r.version, current) <= 0)
+
+/**
+ * What to show now, once. A new install (still on the welcome screen) has nothing new to see: everything is.
+ * `usedBefore` is whether the app was set up before (the welcome screen done).
+ */
+export function takeUnseen(current: string, usedBefore: boolean): Release[] {
+  const stored = localStorage.getItem(KEY)
+  if (!usedBefore) {
+    localStorage.setItem(KEY, current)
+    return []
+  }
+  const seen = stored ?? BEFORE_WHATS_NEW
+  if (compareVersions(seen, current) >= 0) return []
+  return releasesSince(seen, current)
+}
+
+export const markSeen = (current: string) => localStorage.setItem(KEY, current)

@@ -6,6 +6,7 @@ import EdgeSwipeBack from './components/EdgeSwipeBack'
 import TabBar from './components/TabBar'
 import Toaster from './components/Toaster'
 import UpdatePrompt from './components/UpdatePrompt'
+import WhatsNew from './components/WhatsNew'
 import { PUSH_DEVICE_KEY, db, getMeta } from './db'
 import { addDueFixedExpenses } from './finance/fixed'
 import { migrateReadBefore } from './jw/bible'
@@ -351,6 +352,7 @@ export default function App() {
       <TabBar />
       <EdgeSwipeBack />
       <UpdatePrompt />
+      <WhatsNew />
       <Toaster />
     </AccountsProvider>
   )

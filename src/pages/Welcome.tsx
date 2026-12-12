@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon'
 import ListEditor from '../components/ListEditor'
 import { accountUsed, accountsStore } from '../finance/accounts'
 import { getHiddenModules } from '../lib/hiddenModules'
+import { markSeen } from '../lib/whatsNew'
 import { isStandalone, readFlag, requestPersistentStorage, writeFlag } from '../lib/storage'
 import { startGoogleSignIn } from '../sync/google'
 import { exerciseUsed, exercisesStore, renamed } from '../workout/exercises'
@@ -29,6 +30,7 @@ export default function Welcome() {
 
   function start() {
     writeFlag(WELCOME_FLAG, true)
+    markSeen(__APP_VERSION__) // everything is new: no «Τι νέο» list
     // Asked here, on a tap, when the app is on the home screen: the best moment for the device to say yes.
     void requestPersistentStorage()
     void navigate('/', { replace: true })
@@ -37,6 +39,7 @@ export default function Welcome() {
   /** A second device: sign in, and the data comes from the account (Google brings the app back to Settings). */
   function fromAccount() {
     writeFlag(WELCOME_FLAG, true)
+    markSeen(__APP_VERSION__)
     void requestPersistentStorage()
     startGoogleSignIn()
   }

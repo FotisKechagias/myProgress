@@ -7,10 +7,12 @@ import LockSettings from '../components/LockSettings'
 import NotificationSettings from '../components/NotificationSettings'
 import Segmented from '../components/Segmented'
 import TopBar from '../components/TopBar'
+import { WhatsNewSheet } from '../components/WhatsNew'
 import { CRYPTO_DEVICE_KEY, LAST_BACKUP_KEY, getMeta, setMeta } from '../db'
 import { BackupFileError, createBackupFile, deliverBackupFile, restoreFromFile } from '../lib/backup'
 import { formatDateTime } from '../lib/date'
 import { getScheme, setScheme, type Scheme } from '../lib/scheme'
+import { RELEASES } from '../lib/whatsNew'
 import { isStoragePersisted, requestPersistentStorage, storageUsage } from '../lib/storage'
 import { getSiri } from '../siri/client'
 import { getSession } from '../sync/session'
@@ -43,6 +45,7 @@ export default function Settings() {
   const [persistRefused, setPersistRefused] = useState(false)
   const [usage, setUsage] = useState<number | null>(null)
   const [scheme, pickScheme] = useState<Scheme>(getScheme)
+  const [showNew, setShowNew] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -264,7 +267,12 @@ export default function Settings() {
           <span className="row-label">Τελευταία ενημέρωση</span>
           <span className="row-value">{formatDateTime(new Date(__BUILD_TIME__))}</span>
         </div>
+        <button type="button" className="row row-btn" onClick={() => setShowNew(true)}>
+          <span className="row-label">Τι νέο</span>
+          <Icon name="chevronRight" size={18} className="chevron" />
+        </button>
       </section>
+      {showNew && <WhatsNewSheet releases={RELEASES} onClose={() => setShowNew(false)} />}
     </main>
   )
 }

@@ -558,6 +558,24 @@ svg {
   border-top: 1px solid var(--border);
 }
 
+/* A row that opens something (Ρυθμίσεις → Τι νέο). */
+.row-btn {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.row + .row-btn {
+  border-top: 1px solid var(--border);
+}
+
+.row-btn .row-label {
+  color: var(--text);
+}
+
 .card-text + .row {
   margin-top: 6px;
 }
@@ -2564,6 +2582,55 @@ html[data-nav='POP'] .page {
 .sheet-title {
   font-size: calc(18px * var(--ts, 1));
   font-weight: 700;
+}
+
+/* «Τι νέο» (components/WhatsNew): a list that scrolls inside the panel when long. */
+.whats-new-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.whats-new-version {
+  font-size: calc(13px * var(--ts, 1));
+  color: var(--text-2);
+}
+
+.whats-new-list {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - env(safe-area-inset-top) - 260px);
+  margin: 0 -8px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.whats-new-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.whats-new-item:disabled {
+  opacity: 1;
+}
+
+.whats-new-item:not(:disabled):active {
+  background: var(--pressed);
+}
+
+.whats-new-item .list-meta {
+  white-space: normal;
 }
 
 @keyframes fade-in {
