@@ -160,6 +160,15 @@ export function eventState(e: CalendarEvent, date: string, now: Date): EventStat
 }
 
 /** e.g. "Κάθε Δευτέρα, Τετάρτη" (+ " · έως 31 Δεκεμβρίου"), or null for one-off events. */
+/** A yearly event first set in an earlier year (a birthday with the year of birth): how many years on that day. */
+export function yearsOn(e: Pick<CalendarEvent, 'repeat' | 'date'>, date: string): number | null {
+  if (e.repeat !== 'yearly') return null
+  const years = Number(date.slice(0, 4)) - Number(e.date.slice(0, 4))
+  return years > 0 ? years : null
+}
+
+export const yearsLabel = (years: number) => (years === 1 ? '1 χρόνος' : `${years} χρόνια`)
+
 export function repeatLabel(e: CalendarEvent): string | null {
   const label = repeatOnly(e)
   const until = fromKey(e.until)

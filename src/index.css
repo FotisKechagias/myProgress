@@ -1171,6 +1171,15 @@ a.entry:active {
   color: var(--neg);
 }
 
+.day-close-gap {
+  margin-top: 8px;
+}
+
+.event-years {
+  color: var(--ink);
+  font-weight: 650;
+}
+
 /* A quieter action beside the main one, e.g. Αντιγραφή. */
 .btn-plain {
   background: transparent;

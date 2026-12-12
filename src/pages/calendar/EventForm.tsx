@@ -284,6 +284,13 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
           </label>
         )}
 
+        {!once && repeat === 'yearly' && (
+          <p className="form-note">
+            Για γενέθλια ή επέτειο, βάλε στην ημερομηνία την πρώτη χρονιά (π.χ. της γέννησης) και θα βλέπεις πόσα χρόνια
+            κλείνει.
+          </p>
+        )}
+
         {!once && repeat === 'weekly' && (
           <div className="field">
             <span className="field-label">Ποιες μέρες</span>

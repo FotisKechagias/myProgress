@@ -8,6 +8,8 @@ import {
   occurrencesBetween,
   occursOn,
   repeatLabel,
+  yearsLabel,
+  yearsOn,
   timeLabel,
   type CalendarEvent,
 } from './events'
@@ -134,5 +136,14 @@ describe('how an event looks', () => {
     const short = ev({ duration: 15 })
     expect(eventState(short, '2026-12-01', at(18, 20))).toBe('past')
     expect(eventState(ev({ allDay: true }), '2026-12-01', at(23, 59))).toBe('now')
+  })
+})
+describe('years of a yearly event', () => {
+  it('counts from the year it was first set', () => {
+    expect(yearsOn({ repeat: 'yearly', date: '1994-12-16' }, '2026-12-16')).toBe(32)
+    expect(yearsOn({ repeat: 'yearly', date: '2025-03-01' }, '2026-03-01')).toBe(1)
+    expect(yearsOn({ repeat: 'yearly', date: '2026-12-16' }, '2026-12-16')).toBeNull()
+    expect(yearsOn({ repeat: 'weekly', date: '1994-12-16' }, '2026-12-16')).toBeNull()
+    expect([1, 32].map(yearsLabel)).toEqual(['1 χρόνος', '32 χρόνια'])
   })
 })
