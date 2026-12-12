@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.80.0',
+    things: [
+      {
+        art: 'mic',
+        title: 'Το + χωράει πάνω από το πληκτρολόγιο',
+        text: 'Όσο γράφεις, τα παραδείγματα γίνονται μία σειρά που σύρεις, και βλέπεις αμέσως τι θα γραφτεί.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.79.0',
     things: [
       {

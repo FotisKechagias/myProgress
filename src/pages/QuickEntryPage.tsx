@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Art } from '../components/Art'
 import type { ArtName } from '../components/artNames'
 import TopBar, { SaveButton } from '../components/TopBar'
@@ -63,7 +63,16 @@ export default function QuickEntryPage() {
   const [picked, setPicked] = useState<AccountId>(() => readValue(LAST_ACCOUNT_KEY) ?? 'revolut')
   const [frequent] = useState(() => frequentItems(8))
   const goBack = useGoBack('/')
+  const input = useRef<HTMLTextAreaElement>(null)
+  // The box grows with what is written, and no more: the rows to be written stay above the keyboard.
+  useLayoutEffect(() => {
+    const el = input.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [text, hiddenList, exerciseList, planRow])
   if (!hiddenList || !exerciseList || !planRow) return null
+  const typing = text.trim() !== ''
   const { plan } = planRow
   const today = toKey(new Date())
   const hidden = hiddenList
@@ -215,8 +224,9 @@ export default function QuickEntryPage() {
       <h1 className="large-title">Καταχώριση</h1>
 
       <form id="quick-form" onSubmit={(e) => void save(e)}>
-        <section className="card quick-card">
+        <section className={typing ? 'card quick-card is-typing' : 'card quick-card'}>
           <textarea
+            ref={input}
             className="quick-input"
             aria-label="Τι να γραφτεί"
             value={text}
@@ -228,13 +238,13 @@ export default function QuickEntryPage() {
               }
             }}
             placeholder="π.χ. χθες καφές 3,50 και 1 ώρα έργο"
-            rows={3}
+            rows={1}
             enterKeyHint="done"
             autoFocus
           />
           {chips.length > 0 && (
             <>
-              <p className="quick-caption">{own.length ? 'Συχνά' : 'Για παράδειγμα'}</p>
+              <p className="quick-caption">{typing ? 'Πρόσθεσε' : own.length ? 'Συχνά' : 'Για παράδειγμα'}</p>
               <div className="quick-examples">
                 {chips.map((said) => (
                   <button
@@ -250,7 +260,7 @@ export default function QuickEntryPage() {
             </>
           )}
         </section>
-        <p className="group-footer">
+        <p className="group-footer" hidden={typing}>
           Γράψε ή πάτα το μικρόφωνο του πληκτρολογίου. Χώρισε με «και» ή κόμμα. Καταλαβαίνει {kinds.join(', ')}, και
           «χθες» ή «προχθές».
           {!hidden.includes('finance') && ' Τα χρήματα είναι έξοδο, εκτός αν πεις «μισθός», «έσοδο» ή «πληρώθηκα». «Ανάληψη 50» ή «μεταφορά 100 από Πειραιώς στη Revolut» μετακινεί χρήματα.'}
