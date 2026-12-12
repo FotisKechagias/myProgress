@@ -36,7 +36,7 @@ export default function ListEditor<T extends NamedItem>({ items, words, meta, is
 
   async function apply(change: ListChange<T>, toast?: string) {
     if (change.error !== undefined) {
-      showToast(change.error)
+      showToast(change.error, { glyph: 'warning-circle-fill', color: 'var(--warning)' })
       return false
     }
     const before = items

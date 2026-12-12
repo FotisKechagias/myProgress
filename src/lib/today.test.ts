@@ -71,7 +71,7 @@ describe('the home page widgets', () => {
     expect(t.meals).toEqual([
       { slot: 'breakfast', label: 'Πρωινό', name: null },
       { slot: 'lunch', label: 'Μεσημεριανό', name: 'Κοτόπουλο με ρύζι' },
-      { slot: 'dinner', label: 'Βραδινό', name: 'Cheat meal 🎉' },
+      { slot: 'dinner', label: 'Βραδινό', name: 'Cheat meal' },
     ])
     expect(t.waterYes).toBe(2)
     expect(t.spent).toBe(250)

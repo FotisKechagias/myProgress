@@ -92,7 +92,7 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
       duration: allDay || !duration ? undefined : duration,
       createdAt: existing?.createdAt ?? Date.now(),
     })
-    showToast('Αποθηκεύτηκε ✓')
+    showToast('Αποθηκεύτηκε')
     goBack()
   }
 

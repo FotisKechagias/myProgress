@@ -45,7 +45,7 @@ function FixedExpenseForm({ existing }: { existing?: FixedExpense }) {
     const input = { name: name.trim(), amount: cents, account, dayOfMonth }
     if (existing) await updateFixedExpense(existing.id, input)
     else await createFixedExpense(input, includeThisMonth)
-    showToast('Αποθηκεύτηκε ✓')
+    showToast('Αποθηκεύτηκε')
     goBack()
   }
 

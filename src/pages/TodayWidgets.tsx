@@ -277,9 +277,10 @@ function Reading({ data, todayKey }: { data: Today; todayKey: string }) {
   async function markRead() {
     haptic();
     await setRead(unread, true);
-    showToast(`📖 ${formatChapters(unread)} ✓`, {
-      label: "Αναίρεση",
-      run: () => void setRead(unread, false),
+    showToast(`Διάβασες: ${formatChapters(unread)}`, {
+      action: { label: "Αναίρεση", run: () => void setRead(unread, false) },
+      glyph: "book-open-fill",
+      color: "var(--c-jw)",
     });
   }
 

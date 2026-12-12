@@ -277,7 +277,7 @@ function TimesGoalCard({
         <span style={{ width: `${Math.min(1, done / goal) * 100}%` }} />
       </span>
       <span className="list-meta">
-        {left === 0 ? 'Έφτασες τον στόχο! 🎉' : `${left === 1 ? 'Μένει' : 'Μένουν'} ${left} σε ${days(daysLeft)}.`}
+        {left === 0 ? 'Έφτασες τον στόχο!' : `${left === 1 ? 'Μένει' : 'Μένουν'} ${left} σε ${days(daysLeft)}.`}
       </span>
     </button>
   )

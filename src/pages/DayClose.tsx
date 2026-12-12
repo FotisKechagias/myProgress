@@ -58,7 +58,7 @@ export default function DayClose() {
   function finish() {
     haptic()
     void setMeta(DAY_CLOSED_KEY, todayKey)
-    showToast('Καληνύχτα! 🌙')
+    showToast('Καληνύχτα!', { glyph: 'moon-stars-fill', color: 'var(--mood-4, #5e5ce6)' })
     void navigate('/')
   }
 

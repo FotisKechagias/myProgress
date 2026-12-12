@@ -56,7 +56,7 @@ function MealForm({ existing }: { existing?: Meal }) {
       recipe: recipe.trim(),
       createdAt: existing?.createdAt ?? Date.now(),
     })
-    showToast('Αποθηκεύτηκε ✓')
+    showToast('Αποθηκεύτηκε')
     if (existing) goBack()
     else void navigate(`/diet/meals/${id}`, { replace: true })
   }

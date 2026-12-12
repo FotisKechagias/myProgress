@@ -108,7 +108,7 @@ export default function GoalCard({ title, goalHours, doneMinutes, daysLeft, onCh
       </span>
       <span className="list-meta">
         {status.reached
-          ? 'Έφτασες τον στόχο! 🎉'
+          ? 'Έφτασες τον στόχο!'
           : `Μένουν ${formatHM(status.leftMinutes * 60)} σε ${days(daysLeft)}: περίπου ${formatHM(status.perDay * 60)} τη μέρα.`}
       </span>
     </button>

@@ -6560,3 +6560,30 @@ body.has-tabbar:has(.home-page)::after {
 .crypto-form .field + .field {
   margin-top: 12px;
 }
+
+/* ---------- v0.49: icons in place of emoji ---------- */
+
+.toast-glyph {
+  flex: none;
+}
+
+.inline-glyph {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 6px;
+}
+
+.inline-glyph--water {
+  color: var(--water);
+}
+
+.btn-water svg {
+  flex: none;
+}
+
+/* The folder path above a title: a bigger place to tap, the same look. */
+.breadcrumb a {
+  display: inline-block;
+  padding: 8px 4px;
+  margin: -8px -4px;
+}

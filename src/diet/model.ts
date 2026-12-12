@@ -9,7 +9,7 @@ export const SLOTS: { id: MealSlot; label: string }[] = [
 export const isSlot = (value: unknown): value is MealSlot => SLOTS.some((s) => s.id === value)
 export const slotLabel = (slot: MealSlot) => SLOTS.find((s) => s.id === slot)?.label ?? slot
 
-export const CHEAT_LABEL = 'Cheat meal 🎉'
+export const CHEAT_LABEL = 'Cheat meal'
 
 export interface Meal {
   id: string

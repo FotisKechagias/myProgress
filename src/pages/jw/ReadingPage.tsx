@@ -465,7 +465,7 @@ function PlanForm({ plan, read, todayKey, edit, onDone }: PlanFormProps) {
 
       {count === 0 ? (
         <p className="message message--ok" role="status">
-          Τα έχεις διαβάσει όλα! 🎉
+          Τα έχεις διαβάσει όλα!
         </p>
       ) : end && days ? (
         <div className="plan-summary" aria-live="polite">

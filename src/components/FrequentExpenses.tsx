@@ -31,7 +31,7 @@ export async function saveFrequent(f: FrequentExpense, date: string, time = nowT
     note: f.note,
     createdAt: Date.now(),
   })
-  showToast(`${f.note ?? categoryInfo(f.category).label} ${formatMoney(f.amount)} ✓`, {
+  showToast(`${f.note ?? categoryInfo(f.category).label} ${formatMoney(f.amount)}`, {
     label: 'Αναίρεση',
     run: () => void deleteTransaction(id),
   })

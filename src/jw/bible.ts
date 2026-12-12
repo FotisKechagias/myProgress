@@ -332,7 +332,7 @@ export function planStatus(plan: ReadingPlan, read: Set<number>, todayKey: strin
 
 /** "Πίσω κατά 5 κεφάλαια", "Μπροστά κατά 1 κεφάλαιο", "Στο πρόγραμμα" */
 export function statusText(s: PlanStatus): string {
-  if (s.done) return 'Τελείωσες όλο το πρόγραμμα! 🎉'
+  if (s.done) return 'Τελείωσες όλο το πρόγραμμα!'
   if (s.behind.length) return `Πίσω κατά ${s.behind.length} ${chaptersWord(s.behind.length)}`
   if (s.ahead) return `Μπροστά κατά ${s.ahead} ${chaptersWord(s.ahead)}`
   return 'Στο πρόγραμμα'

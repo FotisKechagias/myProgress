@@ -64,22 +64,33 @@ export default function AppsPage() {
           </Link>
         </section>
       )}
-      {goals && (
+      {shown.length > 0 && (
         <nav className="module-list goals-link" aria-label="Πρόοδος">
           <AppRow
-            to="/goals"
-            title="Στόχοι"
-            sub="Σερί και ορόσημα"
-            art="target"
-            style={{ '--accent': 'var(--streak)' } as CSSProperties}
-          />
-          <AppRow
-            to="/insights"
-            title="Μοτίβα"
-            sub="Τι φέρνει καλή διάθεση"
-            art="chart"
+            to="/summary/week"
+            title="Σύνοψη"
+            sub="Η εβδομάδα και ο μήνας σε αριθμούς"
+            art="summary"
             style={{ '--accent': 'var(--c-week)' } as CSSProperties}
           />
+          {goals && (
+            <>
+              <AppRow
+                to="/goals"
+                title="Στόχοι"
+                sub="Σερί και ορόσημα"
+                art="target"
+                style={{ '--accent': 'var(--streak)' } as CSSProperties}
+              />
+              <AppRow
+                to="/insights"
+                title="Μοτίβα"
+                sub="Τι φέρνει καλή διάθεση"
+                art="chart"
+                style={{ '--accent': 'var(--c-week)' } as CSSProperties}
+              />
+            </>
+          )}
         </nav>
       )}
     </main>

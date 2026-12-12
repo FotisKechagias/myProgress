@@ -16,7 +16,8 @@ export async function deleteWithUndo<T>(
   await table.delete(key)
   after?.()
   showToast(message, {
-    label: 'Αναίρεση',
-    run: () => void table.put(row).then(() => after?.()),
+    action: { label: 'Αναίρεση', run: () => void table.put(row).then(() => after?.()) },
+    glyph: 'trash-fill',
+    color: 'var(--text-2)',
   })
 }

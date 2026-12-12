@@ -68,7 +68,7 @@ export default function PrioritiesCard({ monday, label }: { monday: string; labe
         </button>
       ))}
       <div className="priorities-foot">
-        <span className="list-meta">{done === list.length ? 'Έγιναν όλες 🎉' : `Έγιναν ${done} από ${list.length}`}</span>
+        <span className="list-meta">{done === list.length ? 'Έγιναν όλες' : `Έγιναν ${done} από ${list.length}`}</span>
         <button
           type="button"
           className="text-btn"

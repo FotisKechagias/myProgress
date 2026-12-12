@@ -187,7 +187,10 @@ export async function checkMilestones(totals: Totals, todayKey: string, say = sh
   if (!checkedBefore) return []
   const hidden = await getHiddenModules()
   const shown = fresh.filter((m) => !hidden.includes(m.module))
-  if (shown.length) say(`🎉 ${shown[shown.length - 1].text}${shown.length > 1 ? ` (+${shown.length - 1})` : ''}`)
+  if (shown.length) say(`${shown[shown.length - 1].text}${shown.length > 1 ? ` (+${shown.length - 1})` : ''}`, {
+      glyph: 'trophy-fill',
+      color: 'var(--gold)',
+    })
   return shown
 }
 

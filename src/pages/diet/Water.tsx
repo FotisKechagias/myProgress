@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { weekdayIndex } from '../../calendar/events'
-import { Icon } from '../../components/Icon'
+import { Glyph, Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
 import TopBar, { DoneButton } from '../../components/TopBar'
 import WaterCard, { answerWater } from '../../components/WaterCard'
@@ -83,7 +83,16 @@ export default function Water() {
             {[...today].reverse().map((log) => (
               <div key={log.id} className="list-row">
                 <span className="list-text">
-                  <span className="list-title">{log.drank ? '💧 Ναι' : 'Όχι'}</span>
+                  <span className="list-title">
+                    {log.drank ? (
+                      <>
+                        <Glyph name="drop-fill" size={16} className="inline-glyph inline-glyph--water" />
+                        Ναι
+                      </>
+                    ) : (
+                      'Όχι'
+                    )}
+                  </span>
                   <span className="list-meta">{log.time}</span>
                 </span>
                 {editing && (

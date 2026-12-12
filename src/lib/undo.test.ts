@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
-import { onToast, type ToastAction } from './toast'
+import { onToast, type Toast } from './toast'
 import { deleteWithUndo } from './undo'
 
 beforeEach(async () => {
@@ -13,14 +13,17 @@ describe('deleteWithUndo', () => {
   it('deletes at once and "Αναίρεση" brings the same item back', async () => {
     const row = { id: 'w1', date: '2026-12-02', time: '09:00', drank: true, createdAt: 1 }
     await db.waterLogs.put(row)
-    let shown: { text: string; action?: ToastAction } | undefined
-    const stop = onToast((text, action) => (shown = { text, action }))
+    let shown: Toast | undefined
+    const stop = onToast((toast) => {
+      shown = toast
+    })
     let after = 0
 
     await deleteWithUndo(db.waterLogs, 'w1', 'Η απάντηση διαγράφηκε', () => after++)
     expect(await db.waterLogs.get('w1')).toBeUndefined()
     expect(shown?.text).toBe('Η απάντηση διαγράφηκε')
     expect(shown?.action?.label).toBe('Αναίρεση')
+    expect(shown?.glyph).toBe('trash-fill')
 
     shown!.action!.run()
     await new Promise((r) => setTimeout(r, 20))

@@ -36,7 +36,11 @@ export default function WeekChip({ week }: { week: Week }) {
   function markDone() {
     haptic()
     void setPriorityDone(week.monday, next, true)
-    showToast(`🎯 ${text} ✓`, { label: 'Αναίρεση', run: () => void setPriorityDone(week.monday, next, false) })
+    showToast(text, {
+      action: { label: 'Αναίρεση', run: () => void setPriorityDone(week.monday, next, false) },
+      glyph: 'target-fill',
+      color: 'var(--accent)',
+    })
   }
 
   return (

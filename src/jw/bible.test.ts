@@ -153,7 +153,7 @@ describe('the plan', () => {
     expect(after.behind).toHaveLength(TOTAL_CHAPTERS - 1)
 
     const all = new Set(Array.from({ length: TOTAL_CHAPTERS }, (_, i) => i))
-    expect(statusText(planStatus(year, all, '2027-02-01'))).toBe('Τελείωσες όλο το πρόγραμμα! 🎉')
+    expect(statusText(planStatus(year, all, '2027-02-01'))).toBe('Τελείωσες όλο το πρόγραμμα!')
   })
 
   it('a plan from a later book ignores the chapters before it', () => {

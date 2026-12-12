@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Icon } from '../components/Icon'
 import PrioritiesCard from '../components/PrioritiesCard'
+import Segmented from '../components/Segmented'
 import TopBar from '../components/TopBar'
 import { formatMoney } from '../finance/model'
 import { decimalHours } from '../jw/service'
@@ -41,8 +42,9 @@ export default function SummaryPage() {
   const navigate = useNavigate()
   const isMonth = period === 'month'
   const now = new Date()
+  // Without a month: the one that just ended in the first days of a month (the 1st's notification), else this one.
   const { from, to } = isMonth
-    ? monthRange(fromMonthKey(params.get('m')) ?? addMonths(now, -1))
+    ? monthRange(fromMonthKey(params.get('m')) ?? (now.getDate() <= 3 ? addMonths(now, -1) : now))
     : weekRange(fromKey(params.get('d') ?? undefined) ?? now)
   const fromKeyStr = toKey(from)
 
@@ -136,7 +138,16 @@ export default function SummaryPage() {
   return (
     <main className="page">
       <TopBar back="/" backLabel="Αρχική" />
-      <h1 className="large-title">{isMonth ? 'Μήνας' : 'Εβδομάδα'}</h1>
+      <h1 className="large-title">Σύνοψη</h1>
+      <Segmented
+        label="Περίοδος"
+        options={[
+          { value: 'week', label: 'Εβδομάδα' },
+          { value: 'month', label: 'Μήνας' },
+        ]}
+        value={isMonth ? 'month' : 'week'}
+        onChange={(next) => navigate(`/summary/${next}`, { replace: true })}
+      />
       <div className="period-nav">
         <button
           className="icon-btn"

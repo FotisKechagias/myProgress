@@ -54,7 +54,7 @@ function BudgetsForm({
       if (cents > 0) next[c.id] = cents
     }
     await setBudgets(next)
-    showToast('Αποθηκεύτηκε ✓')
+    showToast('Αποθηκεύτηκε')
     goBack()
   }
 

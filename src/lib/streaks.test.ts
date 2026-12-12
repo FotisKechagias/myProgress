@@ -116,7 +116,7 @@ describe('milestones', () => {
 
     const said = await checkMilestones(totals({ chapters: 101, workouts: 10 }), '2026-12-10', say)
     expect(said.map((m) => m.id)).toEqual(['chapters-100', 'workouts-10'])
-    expect(say).toHaveBeenCalledWith('🎉 10 προπονήσεις (+1)')
+    expect(say).toHaveBeenCalledWith('10 προπονήσεις (+1)', { glyph: 'trophy-fill', color: 'var(--gold)' })
     expect(await checkMilestones(totals({ chapters: 101, workouts: 10 }), '2026-12-10', say)).toEqual([])
     expect(say).toHaveBeenCalledTimes(1)
     expect((await milestonesReached()).map((m) => m.id)).toEqual(['workouts-10', 'chapters-100', 'chapters-50'])

@@ -241,7 +241,7 @@ describe('stored plans and water', () => {
     await logWater(true, new Date(2026, 11, 1, 9, 0))
 
     const rows = await dietDayProvider.entriesForDay('2026-12-01')
-    expect(rows.map((r) => r.title)).toEqual(['Μεσημεριανό: Κοτόπουλο', 'Βραδινό: Cheat meal 🎉', 'Νερό'])
+    expect(rows.map((r) => r.title)).toEqual(['Μεσημεριανό: Κοτόπουλο', 'Βραδινό: Cheat meal', 'Νερό'])
     expect(rows[0].value?.replace(/\s/g, ' ')).toBe('650 kcal')
     expect(rows[2].value).toBe('1 από 8')
 

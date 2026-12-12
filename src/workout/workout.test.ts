@@ -47,7 +47,7 @@ describe('compareWorkouts (the goal: more reps in the same time, or the same rep
   it('more reps in the same time is better', () => {
     const c = verdict(1500, reps(22, 50, 30, 20))
     expect(c.verdict).toBe('better')
-    expect(c.message).toBe('Περισσότερες επαναλήψεις στον ίδιο χρόνο! 💪')
+    expect(c.message).toBe('Περισσότερες επαναλήψεις στον ίδιο χρόνο!')
     expect(c.repsDelta).toBe(2)
   })
 
@@ -59,11 +59,11 @@ describe('compareWorkouts (the goal: more reps in the same time, or the same rep
   it('the same reps in less time is better', () => {
     const c = verdict(1400, reps(20, 50, 30, 20))
     expect(c.verdict).toBe('better')
-    expect(c.message).toBe('Ίδιες επαναλήψεις σε λιγότερο χρόνο! 💪')
+    expect(c.message).toBe('Ίδιες επαναλήψεις σε λιγότερο χρόνο!')
   })
 
   it('more reps in less time is better', () => {
-    expect(verdict(1400, reps(25, 50, 30, 20)).message).toBe('Περισσότερες επαναλήψεις σε λιγότερο χρόνο! 💪')
+    expect(verdict(1400, reps(25, 50, 30, 20)).message).toBe('Περισσότερες επαναλήψεις σε λιγότερο χρόνο!')
   })
 
   it('fewer reps, or the same reps taking longer, is worse', () => {

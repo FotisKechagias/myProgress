@@ -6,6 +6,7 @@ import { toKey } from '../lib/date'
 import { showToast } from '../lib/toast'
 import { getPrefs } from '../push/rules'
 import { haptic } from '../lib/haptics'
+import { Icon } from './Icon'
 
 const R = 30
 const CIRCLE = 2 * Math.PI * R
@@ -16,9 +17,9 @@ const RECENT_MS = 15 * 60_000
 export async function answerWater(drank: boolean): Promise<void> {
   if (drank) haptic()
   const id = await logWater(drank)
-  showToast(drank ? '💧 Γράφτηκε «ναι»' : 'Γράφτηκε «όχι»', {
-    label: 'Αναίρεση',
-    run: () => void db.waterLogs.delete(id),
+  showToast(drank ? 'Γράφτηκε «ναι»' : 'Γράφτηκε «όχι»', {
+    action: { label: 'Αναίρεση', run: () => void db.waterLogs.delete(id) },
+    ...(drank ? { glyph: 'drop-fill', color: 'var(--water)' } : {}),
   })
 }
 
@@ -45,10 +46,10 @@ export default function WaterCard({ details = false }: { details?: boolean }) {
   const next = nextReminder(water, logs, now)
 
   const title = reached
-    ? 'Έφτασες τον στόχο! 💧'
+    ? 'Έφτασες τον στόχο!'
     : recent
       ? recent.drank
-        ? 'Μπράβο! 💧'
+        ? 'Μπράβο!'
         : 'Πιες ένα ποτήρι τώρα.'
       : 'Ήπιες νερό;'
   const meta = !water.on
@@ -90,7 +91,8 @@ export default function WaterCard({ details = false }: { details?: boolean }) {
       </div>
       <div className="action-row">
         <button className="btn btn-water" onClick={() => void answerWater(true)}>
-          💧 Ήπια
+          <Icon name="drop" size={18} />
+          Ήπια
         </button>
         <button className="btn" onClick={() => void answerWater(false)}>
           Όχι ακόμα

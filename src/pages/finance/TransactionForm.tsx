@@ -136,7 +136,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
       createdAt: existing?.createdAt ?? Date.now(),
     })
     writeValue(LAST_ACCOUNT_KEY, account)
-    showToast('Αποθηκεύτηκε ✓')
+    showToast('Αποθηκεύτηκε')
     goBack()
   }
 
