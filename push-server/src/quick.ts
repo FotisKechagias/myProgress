@@ -14,7 +14,7 @@ import {
   DEFAULT_SPOKEN_ACCOUNTS,
   DEFAULT_SPOKEN_EXERCISES,
   LEARNED_KEY,
-  SPOKEN_EVENT_REMINDER,
+  spokenReminder,
   eventDate,
   eventEnd,
   expenseNote,
@@ -344,7 +344,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
         const on = eventDate(item.event.day, date, sentence.daysAgo)
         const time = item.event.time
         if (on) {
-          const reminder = time ? SPOKEN_EVENT_REMINDER.timed : SPOKEN_EVENT_REMINDER.allDay
+          const reminder = spokenReminder(item.event)
           const endDate = eventEnd(item.event, on)
           const row = { id, title: item.event.title, date: on, allDay: !time, repeat: 'none', reminder, createdAt }
           await save('events', id, time ? { ...row, time } : endDate ? { ...row, endDate } : row)

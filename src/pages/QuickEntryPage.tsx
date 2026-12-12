@@ -47,7 +47,7 @@ const EXAMPLES: { text: string; kind: string; module?: ModuleId }[] = [
   { text: '1 ώρα έργο', kind: 'έργο', module: 'jw' },
   { text: 'διάβασα τη Γραφή', kind: 'ανάγνωση Γραφής', module: 'jw' },
   { text: 'μελέτη React 45 λεπτά', kind: 'μελέτη', module: 'programming' },
-  { text: 'αύριο 10:00 οδοντίατρος', kind: 'συμβάντα', module: 'calendar' },
+  { text: 'αύριο 10:00 οδοντίατρος', kind: 'συμβάντα και υπενθυμίσεις', module: 'calendar' },
   { text: '40 κάμψεις σε 10 λεπτά', kind: 'προπονήσεις', module: 'workout' },
   { text: 'σημείωση: πάρε γάλα', kind: 'σημειώσεις', module: 'notes' },
   { text: 'διάθεση καλή', kind: 'διάθεση' },
@@ -171,9 +171,14 @@ export default function QuickEntryPage() {
         return {
           art: 'calendar',
           title: item.event.title,
-          meta: end
-            ? `${formatWeekdayDayMonth(fromKey(on)!)} έως ${formatDayMonth(fromKey(end)!)} · ${days} μέρες`
-            : `${formatWeekdayDayMonth(fromKey(on)!)} · ${item.event.time ?? 'όλη μέρα'}`,
+          meta: [
+            end
+              ? `${formatWeekdayDayMonth(fromKey(on)!)} έως ${formatDayMonth(fromKey(end)!)} · ${days} μέρες`
+              : `${formatWeekdayDayMonth(fromKey(on)!)} · ${item.event.time ?? 'όλη μέρα'}`,
+            item.event.remind && (item.event.time ? 'υπενθύμιση τότε' : 'υπενθύμιση 09:00'),
+          ]
+            .filter(Boolean)
+            .join(' · '),
         }
       }
       case 'meal': {

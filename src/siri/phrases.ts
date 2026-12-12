@@ -744,6 +744,7 @@ function noteTitle(text: string): SpokenNote {
 
 /** The note a part begins ("σημείωση …"), with the rest of the sentence; null if it begins none. */
 function noteOf(rest: string): SpokenNote | null {
+  if (isReminder(tokens(rest))) return null
   const words = rest.trim().split(/\s+/)
   const norm = words.map((w) => normalize(w.replace(/[^\p{L}\p{N}]/gu, '')))
   const lead = NOTE_WORDS.find((l) => l.every((w, i) => norm[i] === w))
@@ -989,6 +990,7 @@ function kindOf(piece: string, exercises: SpokenExercise[]): PieceKind {
   ) {
     return 'numbers'
   }
+  if (isReminder(list)) return 'event'
   if (!hasMoney(list) && hasExercise(list, exercises)) return 'workout'
   if (isFeeling(list) && parseFeeling(piece)) return 'feeling'
   if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'service'
@@ -1022,6 +1024,10 @@ function pieces(text: string, exercises: SpokenExercise[]): { text: string; kind
     // "βραδινό μπριζόλα και σαλάτα": what follows a meal, with no number (an amount), is eaten too.
     const prevOut = out[out.length - 1]
     if (kinds[i] === 'other' && prevOut?.kind === 'meal' && !/\d/.test(piece)) return void (prevOut.text += ` και ${piece}`)
+    // "θύμισέ μου αύριο να πάρω γάλα και ψωμί": what follows a reminder, with no number, is in it too.
+    if (kinds[i] === 'other' && prevOut?.kind === 'event' && remindLead(tokens(prevOut.text)) && !/\d/.test(piece)) {
+      return void (prevOut.text += ` και ${piece}`)
+    }
     if (kinds[i] !== 'numbers') return void out.push({ text: piece, kind: kinds[i] })
     const list = tokens(piece)
     const prev = out[out.length - 1]
@@ -1160,7 +1166,7 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
         case 'study':
           return `μελέτη ${formatMinutes(item.minutes)}${item.note ? `, ${item.note}` : ''}`
         case 'event':
-          return [item.event.title, eventWhen(item.event)].filter(Boolean).join(' ')
+          return [item.event.title, eventWhen(item.event), item.event.remind && '(θα σου το θυμίσω)'].filter(Boolean).join(' ')
         case 'workout':
           return workoutReady(item.workout) ? `προπόνηση ${workoutText(item.workout)}` : ''
         case 'bible':
@@ -1194,10 +1200,37 @@ export interface SpokenEvent {
   time?: string
   /** All day over several days: the last one ("20-27/12", "από 20 έως 27 Δεκεμβρίου"). */
   until?: { day: number; month: number }
+  /** Said as a reminder ("θύμισέ μου αύριο στις 9 …"): it rings at the time itself. */
+  remind?: boolean
 }
 
 /** The reminders the calendar's form starts with (calendar/events.ts; a test keeps them the same). */
 export const SPOKEN_EVENT_REMINDER = { timed: 15, allDay: -540 }
+
+/** The event's reminder, in minutes before (the calendar's): at the time itself for one said as a reminder. */
+export const spokenReminder = (event: SpokenEvent) =>
+  event.time ? (event.remind ? 0 : SPOKEN_EVENT_REMINDER.timed) : SPOKEN_EVENT_REMINDER.allDay
+
+const REMIND_WORDS = [
+  ['θυμισε', 'μου'],
+  ['θυμησε', 'μου'],
+  ['υπενθυμισε', 'μου'],
+  ['να', 'μου', 'θυμισεισ'],
+  ['θυμισε'],
+  ['θυμησε'],
+  ['υπενθυμισε'],
+  ['υπενθυμιση'],
+  ['να', 'θυμηθω'],
+  ['θυμησου'],
+]
+
+/** How many words at the start ask for a reminder ("θύμισέ μου", "να θυμηθώ"); 0 for none. */
+function remindLead(list: Token[]): number {
+  return REMIND_WORDS.find((words) => words.every((w, i) => list[i]?.norm === w))?.length ?? 0
+}
+
+/** "θύμισέ μου αύριο να πάρω γάλα": a reminder, with a day or a time (without one, "να θυμηθώ…" is a note). */
+const isReminder = (list: Token[]) => remindLead(list) > 0 && looksLikeEvent(list)
 
 const WEEKDAY_WORDS = ['δευτερα', 'τριτη', 'τεταρτη', 'πεμπτη', 'παρασκευη', 'σαββατο', 'κυριακη']
 const WEEKDAY_ON = ['τη Δευτέρα', 'την Τρίτη', 'την Τετάρτη', 'την Πέμπτη', 'την Παρασκευή', 'το Σάββατο', 'την Κυριακή']
@@ -1285,6 +1318,9 @@ function looksLikeEvent(list: Token[]): boolean {
 export function parseEvent(text: string): SpokenEvent | null {
   const list = tokens(halfHours(spanDates(text)))
   const used = new Set<number>()
+  // "θύμισέ μου …": not part of the title.
+  const remind = remindLead(list)
+  for (let i = 0; i < remind; i++) used.add(i)
   let day: EventDay | null = null
   let until: EventDay | null = null
   // "20/12 έως 27/12": the first day and the last.
@@ -1350,6 +1386,7 @@ export function parseEvent(text: string): SpokenEvent | null {
     ...(time ? { time } : {}),
     // With a time it is that one day.
     ...(until && 'day' in until && !time ? { until } : {}),
+    ...(remind ? { remind: true } : {}),
   }
 }
 

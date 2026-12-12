@@ -166,6 +166,15 @@ describe('a sentence, written', () => {
     expect(await db.journal.get('2026-12-10')).toBeUndefined()
   })
 
+  it('a reminder rings at its time; a plain event 15 minutes before', async () => {
+    await writeSentence(sentence('θύμισέ μου αύριο στις 9 να πάρω τη γιαγιά και την Τρίτη στις 10 οδοντίατρος'), 'revolut', [], NOW)
+    const events = (await db.events.toArray()).sort((a, b) => a.date.localeCompare(b.date))
+    expect(events).toMatchObject([
+      { title: 'Να πάρω τη γιαγιά', date: '2026-12-12', time: '09:00', reminder: 0 },
+      { title: 'Οδοντίατρος', date: '2026-12-15', time: '10:00', reminder: 15 },
+    ])
+  })
+
   it("a meal goes into the week's plan: the user's own, or a new one; undo puts the plan back", async () => {
     await db.meals.add({ id: 'm1', name: 'Μουσακάς', slots: ['dinner'], ingredients: ['1 μελιτζάνα'], recipe: '', createdAt: 1 })
     await db.mealPlan.put({ id: '2026-12-12:dinner', date: '2026-12-12', slot: 'dinner', mealId: null, cheat: true })

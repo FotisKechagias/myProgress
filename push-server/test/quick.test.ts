@@ -251,6 +251,15 @@ describe('what Siri hears', () => {
     ])
   })
 
+  it('a reminder: the title without «θύμισέ μου», ringing at its time', async () => {
+    const key = await newKey()
+    const reply = await say(key, 'sentence', 'θύμισέ μου αύριο στις 9 να πάρω τη γιαγιά')
+    expect(reply.text).toBe('Έγραψα: Να πάρω τη γιαγιά αύριο στις 09:00 (θα σου το θυμίσω).')
+    expect(await rows('events')).toEqual([
+      expect.objectContaining({ title: 'Να πάρω τη γιαγιά', date: '2026-12-08', time: '09:00', allDay: false, reminder: 0 }),
+    ])
+  })
+
   it("a meal goes into the week's plan: the user's own meal, or a new one", async () => {
     const key = await newKey()
     await pushRow('meals', 'm1', { id: 'm1', name: 'Μουσακάς', slots: ['dinner'], ingredients: [], recipe: '', createdAt: 1 })

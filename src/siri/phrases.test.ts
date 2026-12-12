@@ -9,6 +9,7 @@ import {
   CATEGORY_NAMES,
   DEFAULT_SPOKEN_ACCOUNTS,
   SPOKEN_EVENT_REMINDER,
+  spokenReminder,
   eventDate,
   eventWhen,
   eventEnd,
@@ -492,6 +493,36 @@ describe('a note', () => {
     const item = parseSentence('ψώνια γάλα, αυγά', accounts).items[0]
     expect(sentenceText([item], () => '')).toBe('λίστα «Ψώνια» με 2 πράγματα')
     expect(item.kind === 'note' && noteDoc(item.note)).toEqual(checklistDoc(['Γάλα', 'Αυγά']))
+  })
+})
+
+describe('a reminder', () => {
+  it('«θύμισέ μου», «υπενθύμιση», «να θυμηθώ» with a day or a time: an event that rings at its time', () => {
+    const first = (text: string) => parseSentence(text, accounts).items[0]
+    expect(first('θύμισέ μου αύριο στις 9 να πάρω τη γιαγιά')).toMatchObject({
+      kind: 'event',
+      event: { title: 'Να πάρω τη γιαγιά', day: { inDays: 1 }, time: '09:00', remind: true },
+    })
+    expect(first('υπενθύμιση την Τρίτη οδοντίατρος')).toMatchObject({ event: { title: 'Οδοντίατρος', day: { weekday: 1 }, remind: true } })
+    expect(first('να θυμηθώ αύριο να πάρω γάλα')).toMatchObject({ kind: 'event', event: { title: 'Να πάρω γάλα', remind: true } })
+    expect(first('να μου θυμίσεις στις 6 το φάρμακο')).toMatchObject({ event: { title: 'Φάρμακο', time: '18:00', remind: true } })
+    // Without a day or a time it is a note, as before.
+    expect(first('να θυμηθώ να πάρω γάλα')).toMatchObject({ kind: 'note', note: { title: 'Να πάρω γάλα' } })
+    // What follows, with no number, is in the reminder; money is not.
+    expect(parseSentence('θύμισέ μου αύριο να πάρω γάλα και ψωμί και καφές 3', accounts).items).toMatchObject([
+      { kind: 'event', event: { title: 'Να πάρω γάλα και ψωμί', remind: true } },
+      { kind: 'expense', expense: { category: 'coffee' } },
+    ])
+  })
+
+  it('rings at the time itself; an all-day one in the morning; others as the calendar', () => {
+    expect(spokenReminder({ title: 'Α', day: null, time: '09:00', remind: true })).toBe(0)
+    expect(spokenReminder({ title: 'Α', day: null, time: '09:00' })).toBe(SPOKEN_EVENT_REMINDER.timed)
+    expect(spokenReminder({ title: 'Α', day: null, remind: true })).toBe(SPOKEN_EVENT_REMINDER.allDay)
+    const s = parseSentence('θύμισέ μου αύριο στις 9 να πάρω τη γιαγιά', accounts)
+    expect(sentenceText(s.items, () => '')).toBe('Να πάρω τη γιαγιά αύριο στις 09:00 (θα σου το θυμίσω)')
+    // A plain event keeps its title as said.
+    expect(parseSentence('αύριο 10:00 οδοντίατρος', accounts).items[0]).not.toHaveProperty('event.remind')
   })
 })
 

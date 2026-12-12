@@ -4,7 +4,6 @@ import { db } from '../db'
 import { planId, type PlanEntry } from '../diet/model'
 import type { AccountId, ExpenseCategory } from '../finance/model'
 import type { ModuleId } from '../modules'
-import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
 import {
   eventDate,
   eventEnd,
@@ -12,6 +11,7 @@ import {
   findMeal,
   noteDoc,
   noteText,
+  spokenReminder,
   workoutReady,
   type Sentence,
   type SentenceItem,
@@ -174,7 +174,7 @@ export async function writeSentence(
           ...(time ? { time } : {}),
           ...(endDate ? { endDate } : {}),
           repeat: 'none',
-          reminder: time ? DEFAULT_TIMED_REMINDER : DEFAULT_ALL_DAY_REMINDER,
+          reminder: spokenReminder(item.event),
           createdAt: now.getTime(),
         })
         created.events.push(id)

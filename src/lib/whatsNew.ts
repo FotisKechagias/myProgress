@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.89.0',
+    things: [
+      {
+        art: 'bell',
+        title: '«Θύμισέ μου…»',
+        text: 'Στο + ή στη Siri: «θύμισέ μου αύριο στις 9 να πάρω τη γιαγιά». Μπαίνει στο ημερολόγιο ως «Να πάρω τη γιαγιά» και σε ειδοποιεί την ώρα ακριβώς. Και «να θυμηθώ την Τρίτη…».',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.88.0',
     things: [
       {
