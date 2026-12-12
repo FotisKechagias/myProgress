@@ -396,7 +396,8 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
       switch (item.kind) {
         case 'expense': {
           const e = item.expense
-          return `${e.note ?? CATEGORY_NAMES[e.category]} ${formatEuros(e.amount)} από ${accountName(e.account)}`
+          const from = accountName(e.account)
+          return `${e.note ?? CATEGORY_NAMES[e.category]} ${formatEuros(e.amount)}${from ? ` από ${from}` : ''}`
         }
         case 'water':
           return item.glasses === 1 ? 'ένα ποτήρι νερό' : `${item.glasses} ποτήρια νερό`

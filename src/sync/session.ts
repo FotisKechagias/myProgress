@@ -3,6 +3,7 @@ import { SYNC_SESSION_KEY, SYNC_STATE_KEY, db, getMeta, setMeta } from '../db'
 import { PUSH_SERVER_URL } from '../push/config'
 import { revokeSiri } from '../siri/client'
 import type { GoogleAnswer } from './google'
+import { forgetKey } from './crypto'
 
 export interface SyncSession {
   /** Sent as "Authorization: Bearer …"; the worker keeps only its hash. */
@@ -83,6 +84,8 @@ export async function expireSession(expired: SyncSession): Promise<void> {
 export async function signOut(): Promise<void> {
   const session = await getSession()
   await forget()
+  // A sealed account's key goes too: signing in again asks for the passphrase.
+  await forgetKey()
   if (!session) return
   try {
     await fetch(`${PUSH_SERVER_URL}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${session.token}` } })

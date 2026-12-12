@@ -2,7 +2,8 @@
 //
 // First the server's changes come in, then this phone's go up. Every row carries when it last
 // changed (sync/track.ts notes it on each write); between two versions of a row the newer wins,
-// here and on the server. Deletions travel too, as rows with no data.
+// here and on the server. Deletions travel too, as rows with no data. When the account is sealed
+// (sync/crypto.ts), rows are opened as they come in and sealed before they go up.
 import { liveQuery, type IndexableType } from 'dexie'
 import { SYNC_SESSION_KEY, SYNC_STATE_KEY, db, getMeta, isSyncedMeta } from '../db'
 import { PUSH_SERVER_URL } from '../push/config'
@@ -15,6 +16,9 @@ import {
   type PushResponse,
   type SyncedTable,
 } from './protocol'
+import { loadKeys, type Keys } from './crypto'
+import { applyInbox } from './inbox'
+import { CRYPTO_ROW_KEY, isPhoneSealedRow, isSealedRow, openFromWorker, openRow, sealRow } from './seal'
 import { expireSession, type SyncSession } from './session'
 import { FROM_SERVER, onLocalChange, syncKey, type SyncRow } from './track'
 
@@ -28,9 +32,14 @@ export interface SyncState {
    * have yet; once it has the table, everything is pulled again, so those rows come in too.
    */
   tables?: string[]
+  /**
+   * 1 once this phone can open sealed rows. Before, it skipped them: everything is pulled again, once.
+   */
+  sealing?: 1
 }
 
-export type SyncProblem = 'offline' | 'server'
+/** 'locked': the account's data is sealed and this phone needs the passphrase (Settings → Κρυπτογράφηση). */
+export type SyncProblem = 'offline' | 'server' | 'locked'
 
 export interface SyncStatus {
   running: boolean
@@ -44,6 +53,8 @@ class SyncFailure extends Error {
     super(problem)
   }
 }
+
+const isConfigItem = (item: PulledItem) => item.t === 'meta' && item.k === CRYPTO_ROW_KEY
 
 const synced = new Set<string>(SYNCED_TABLES)
 const syncedTables = () => SYNCED_TABLES.map((name) => db.table(name))
@@ -169,24 +180,93 @@ interface Outgoing {
   bytes: number
 }
 
-/** The rows waiting to go up, as they are now. */
-async function outgoing(): Promise<Outgoing[]> {
+/** The rows waiting to go up, as they are now; sealed with `keys` (all but the setting that says how). */
+async function outgoing(keys: Keys | null): Promise<Outgoing[]> {
   const encoder = new TextEncoder()
-  return db.transaction('r', [...syncedTables(), db.syncRows], async () => {
+  const rows = await db.transaction('r', [...syncedTables(), db.syncRows], async () => {
     const waiting = (await db.syncRows.where('pending').equals(1).toArray()).filter(
       (e) => synced.has(e.table) && (e.table !== 'meta' || isSyncedMeta(JSON.parse(e.rowKey))),
     )
     const byTable = new Map<string, SyncRow[]>()
     for (const entry of waiting) byTable.set(entry.table, [...(byTable.get(entry.table) ?? []), entry])
-    const result: Outgoing[] = []
+    const result: { entry: SyncRow; data: Record<string, unknown> | null }[] = []
     for (const [table, entries] of byTable) {
       const rows = await db.table(table).bulkGet(entries.map((e) => JSON.parse(e.rowKey)))
-      entries.forEach((entry, i) => {
-        const text = JSON.stringify({ t: table, k: entry.rowKey, u: entry.updated, d: rows[i] ?? null })
-        result.push({ entry, text, bytes: encoder.encode(text).length })
-      })
+      entries.forEach((entry, i) => result.push({ entry, data: rows[i] ?? null }))
     }
     return result
+  })
+  // Sealing waits for WebCrypto, so it is done outside the database's transaction.
+  const result: Outgoing[] = []
+  for (const { entry, data } of rows) {
+    const open = !keys || !data || (entry.table === 'meta' && entry.rowKey === CRYPTO_ROW_KEY)
+    const d = open ? data : await sealRow(keys.data, keys.kid, entry.table, entry.rowKey, data)
+    const text = JSON.stringify({ t: entry.table, k: entry.rowKey, u: entry.updated, d })
+    result.push({ entry, text, bytes: encoder.encode(text).length })
+  }
+  return result
+}
+
+/** The setting that says how the account is sealed, if it is in the pages after this one. */
+async function findConfig(session: SyncSession, page: PullResponse): Promise<PulledItem | undefined> {
+  let found: PulledItem | undefined
+  let { seq, more } = page
+  while (more) {
+    const next = await call<PullResponse>(session, `/sync/pull?since=${seq}`)
+    found = next.items.find(isConfigItem) ?? found
+    ;({ seq, more } = next)
+  }
+  return found
+}
+
+/**
+ * The page's rows, opened where sealed, and the open ones that should be sealed (an account sealed
+ * after they were written). Without the key the sync stops ('locked'); a row sealed with an older key
+ * is left out (its newer version follows).
+ */
+async function openItems(session: SyncSession, page: PullResponse): Promise<{ items: PulledItem[]; reseal: PulledItem[] }> {
+  let keys = await loadKeys()
+  const kids = new Set(page.items.flatMap((i) => (isSealedRow(i.d) || isPhoneSealedRow(i.d) ? [i.d.kid] : [])))
+  const fits = () => typeof keys === 'object' && [...kids].every((kid) => kid === (keys as Keys).kid)
+  if (kids.size > 0 && !fits()) {
+    // How the account is sealed now: in this page, or a later one.
+    const config = page.items.find(isConfigItem) ?? (keys === 'locked' ? undefined : await findConfig(session, page))
+    if (config) {
+      await applyPulled([config])
+      keys = await loadKeys()
+    }
+    if (keys === 'locked') throw new SyncFailure('locked')
+  }
+
+  const items: PulledItem[] = []
+  const reseal: PulledItem[] = []
+  for (const item of page.items) {
+    const d = item.d
+    if (isSealedRow(d) || isPhoneSealedRow(d)) {
+      if (typeof keys !== 'object' || d.kid !== keys.kid) continue
+      try {
+        const opened = isSealedRow(d)
+          ? await openRow(keys.data, item.t, item.k, d)
+          : await openFromWorker(keys.phone, item.t, item.k, d)
+        items.push({ ...item, d: opened })
+      } catch (err) {
+        console.error(`A sealed row did not open: ${item.t}`, err)
+      }
+    } else {
+      items.push(item)
+      if (typeof keys === 'object' && d && !isConfigItem(item)) reseal.push(item)
+    }
+  }
+  return { items, reseal }
+}
+
+/** Open rows of a sealed account go up again, sealed, a moment newer than the server's version. */
+async function resealPulled(items: PulledItem[]) {
+  if (items.length === 0) return
+  await db.transaction('rw', db.syncRows, async () => {
+    const known = await db.syncRows.bulkGet(items.map((i) => syncKey(i.t, i.k)))
+    const applied = known.filter((e, i): e is SyncRow => !!e && !e.pending && e.updated === items[i].u)
+    await db.syncRows.bulkPut(applied.map((e) => ({ ...e, updated: e.updated + 1, pending: 1 as const })))
   })
 }
 
@@ -240,20 +320,27 @@ async function syncOnce(): Promise<void> {
       state = { cursor: 0 }
     }
     const tables = [...SYNCED_TABLES]
-    // A table this phone did not have before: pull everything again (what is here already is skipped).
-    const newTable = tables.some((t) => !state!.tables?.includes(t))
-    state = { ...state, cursor: newTable ? 0 : state.cursor, tables }
+    // A table this phone did not have before, or rows it could not open before: pull everything again
+    // (what is here already is skipped).
+    const again = tables.some((t) => !state!.tables?.includes(t)) || state.sealing !== 1
+    state = { ...state, cursor: again ? 0 : state.cursor, tables, sealing: 1 }
 
     let cursor = state.cursor
     for (;;) {
       const page = await call<PullResponse>(session, `/sync/pull?since=${cursor}`)
-      await applyPulled(page.items)
+      const { items, reseal } = await openItems(session, page)
+      await applyPulled(items)
+      await resealPulled(reseal)
       cursor = page.seq
       await saveState(session, { ...state, cursor })
       if (!page.more) break
     }
+    await applyInbox()
 
-    const { chunks, tooBig } = chunk(await outgoing())
+    const keys = await loadKeys()
+    // Never open rows up to a sealed account.
+    if (keys === 'locked') throw new SyncFailure('locked')
+    const { chunks, tooBig } = chunk(await outgoing(keys === 'none' ? null : keys))
     for (const rows of chunks) {
       const res = await call<PushResponse>(session, `/sync/push?n=${rows.length}`, `[${rows.map((r) => r.text).join(',')}]`)
       await markSent(rows)
@@ -261,7 +348,7 @@ async function syncOnce(): Promise<void> {
       if (res.base === cursor) cursor = res.seq
       await saveState(session, { ...state, cursor })
     }
-    await saveState(session, { cursor, at: Date.now(), tables })
+    await saveState(session, { cursor, at: Date.now(), tables, sealing: 1 })
     setStatus({ running: false, tooBig })
   } catch (err) {
     if (!(err instanceof SyncFailure)) console.error(err)
@@ -269,7 +356,7 @@ async function syncOnce(): Promise<void> {
     if (problem === 'signed_out') await expireSession(session)
     setStatus({
       running: false,
-      problem: problem === 'offline' || problem === 'server' ? problem : undefined,
+      problem: problem === 'offline' || problem === 'server' || problem === 'locked' ? problem : undefined,
       tooBig: status.tooBig,
     })
   }

@@ -6,12 +6,13 @@ import AccountSettings from '../components/AccountSettings'
 import LockSettings from '../components/LockSettings'
 import NotificationSettings from '../components/NotificationSettings'
 import TopBar from '../components/TopBar'
-import { LAST_BACKUP_KEY, getMeta, setMeta } from '../db'
+import { CRYPTO_DEVICE_KEY, LAST_BACKUP_KEY, getMeta, setMeta } from '../db'
 import { BackupFileError, createBackupFile, deliverBackupFile, restoreFromFile } from '../lib/backup'
 import { formatDateTime } from '../lib/date'
 import { isStoragePersisted, requestPersistentStorage, storageUsage } from '../lib/storage'
 import { getSiri } from '../siri/client'
 import { getSession } from '../sync/session'
+import { getCryptoConfig } from '../sync/crypto'
 
 interface Message {
   kind: 'ok' | 'error'
@@ -27,6 +28,12 @@ export default function Settings() {
   const lastBackup = useLiveQuery(() => getMeta<string>(LAST_BACKUP_KEY), [])
   const signedIn = useLiveQuery(async () => !!(await getSession()), [])
   const siriOn = useLiveQuery(async () => !!(await getSiri()), [])
+  // Signed in: whether the synced data is sealed (sync/crypto.ts).
+  const crypto = useLiveQuery(async () => {
+    if (!(await getSession())) return null
+    const [config, device] = await Promise.all([getCryptoConfig(), getMeta<{ keyId: string }>(CRYPTO_DEVICE_KEY)])
+    return !config ? 'off' : device?.keyId === config.keyId ? 'on' : 'locked'
+  }, [])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<Message | null>(null)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
@@ -115,6 +122,22 @@ export default function Settings() {
 
       <h2 className="group-title">Λογαριασμός</h2>
       <AccountSettings />
+      {crypto && (
+        <section className="card list-card section-gap">
+          <Link to="/settings/encryption" className="list-row">
+            <span className={crypto === 'on' ? 'module-icon module-icon--sm crypto-icon is-on' : 'module-icon module-icon--sm crypto-icon'}>
+              <Icon name="lock" size={18} />
+            </span>
+            <span className="list-text">
+              <span className="list-title">Κρυπτογράφηση</span>
+              <span className="list-meta">
+                {crypto === 'on' ? 'Ενεργή' : crypto === 'locked' ? 'Χρειάζεται τον κωδικό' : 'Ο server να μη βλέπει τα δεδομένα'}
+              </span>
+            </span>
+            <Icon name="chevronRight" size={18} className="chevron" />
+          </Link>
+        </section>
+      )}
 
       <h2 className="group-title">Siri</h2>
       <section className="card list-card">

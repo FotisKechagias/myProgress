@@ -24,6 +24,7 @@ import SiriPage from './pages/SiriPage'
 import GoalsPage from './pages/GoalsPage'
 import InsightsPage from './pages/InsightsPage'
 import QuickEntryPage from './pages/QuickEntryPage'
+import EncryptionPage from './pages/EncryptionPage'
 import { watchMilestones } from './lib/milestones'
 import Welcome from './pages/Welcome'
 import EventFormPage from './pages/calendar/EventForm'
@@ -217,6 +218,7 @@ export default function App() {
         <Route path="/quick" element={<QuickEntryPage />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/settings/siri" element={<SiriPage />} />
+        <Route path="/settings/encryption" element={<EncryptionPage />} />
         <Route path="/day-close" element={<DayClose />} />
         <Route path="/summary/:period" element={<SummaryPage />} />
 

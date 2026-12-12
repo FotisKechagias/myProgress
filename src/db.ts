@@ -7,6 +7,7 @@ import type { JournalDay } from './lib/journal'
 import type { ServiceDay } from './jw/service'
 import type { Folder, Note } from './notes/model'
 import type { StudySession } from './programming/study'
+import type { InboxItem } from './sync/inbox'
 import { SYNC_ROWS, trackChanges, type SyncRow } from './sync/track'
 import type { WorkoutSession } from './workout/model'
 
@@ -31,8 +32,17 @@ export const WORKOUT_SETS_KEY = 'workoutSets'
 export const SIRI_KEY = 'siriKey'
 /** The last day whose day close was finished ('YYYY-MM-DD'): home stops offering it. */
 export const DAY_CLOSED_KEY = 'dayClosed'
+/** This phone's copy of the data key, when the account's data is sealed (sync/crypto.ts). */
+export const CRYPTO_DEVICE_KEY = 'cryptoKey'
 /** Settings that belong to this phone only: never put in backups, kept when restoring one. */
-export const DEVICE_ONLY_KEYS = [PUSH_DEVICE_KEY, PUSH_SYNC_KEY, SYNC_SESSION_KEY, SYNC_STATE_KEY, SIRI_KEY]
+export const DEVICE_ONLY_KEYS = [
+  PUSH_DEVICE_KEY,
+  PUSH_SYNC_KEY,
+  SYNC_SESSION_KEY,
+  SYNC_STATE_KEY,
+  SIRI_KEY,
+  CRYPTO_DEVICE_KEY,
+]
 
 /** Settings that the sync leaves on this phone (backups still have those not in DEVICE_ONLY_KEYS). */
 const LOCAL_KEYS = [...DEVICE_ONLY_KEYS, LAST_BACKUP_KEY, FIRST_DATA_KEY, WORKOUT_SETS_KEY]
@@ -60,6 +70,7 @@ export const db = new Dexie('myProgress') as Dexie & {
   service: EntityTable<ServiceDay, 'date'>
   bibleReads: EntityTable<BibleRead, 'chapter'>
   journal: EntityTable<JournalDay, 'date'>
+  inbox: EntityTable<InboxItem, 'id'>
   syncRows: EntityTable<SyncRow, 'key'>
 }
 
@@ -112,6 +123,11 @@ db.version(8).stores({
 // How the day was (the evening's day close): mood, energy and a phrase, one row per day.
 db.version(9).stores({
   journal: 'date',
+})
+
+// What Siri wrote that adds to a row the worker cannot read (sealed accounts): sync/inbox.ts adds it in.
+db.version(10).stores({
+  inbox: 'id',
 })
 
 // Every write to a synced table notes its rows in syncRows (sync/track.ts).

@@ -21,6 +21,7 @@ function statusText(status: SyncStatus, state: SyncState | undefined): string {
   if (status.running) return 'Γίνεται τώρα…'
   if (status.problem === 'offline') return 'Χωρίς internet'
   if (status.problem === 'server') return 'Σφάλμα του server'
+  if (status.problem === 'locked') return 'Περιμένει τον κωδικό κρυπτογράφησης'
   return state?.at ? syncedText(state.at) : '…'
 }
 

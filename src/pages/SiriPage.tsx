@@ -20,6 +20,7 @@ import {
   type SiriAction,
   type SiriResult,
 } from '../siri/client'
+import { getCryptoConfig } from '../sync/crypto'
 import { expireSession, getSession, type SyncSession } from '../sync/session'
 
 interface Shortcut {
@@ -59,6 +60,7 @@ export default function SiriPage() {
   const session = useLiveQuery(async () => (await getSession()) ?? null, [])
   const setup = useLiveQuery(async () => (await getSiri()) ?? null, [])
   const hidden = useLiveQuery(getHiddenModules, [])
+  const sealed = useLiveQuery(async () => !!(await getCryptoConfig()), [])
   const accounts = useAccounts()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<Message | null>(null)
@@ -228,6 +230,13 @@ export default function SiriPage() {
               </div>
             ))}
           </section>
+
+          {sealed && (
+            <p className="group-footer">
+              Τα δεδομένα σου είναι κρυπτογραφημένα: η Siri γράφει κρυπτογραφημένα και δεν λέει σύνολα, π.χ. «Σήμερα
+              12 €». Το έργο προστίθεται στη μέρα μόλις ανοίξεις την εφαρμογή.
+            </p>
+          )}
 
           <h2 className="group-title">Πώς φτιάχνεις μία</h2>
           <section className="card">

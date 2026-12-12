@@ -6,6 +6,9 @@ import type { Transaction } from '../finance/model'
 import { createBackupFile } from '../lib/backup'
 import type { PullResponse, PulledItem, PushResponse, SyncItem } from './protocol'
 import { applyPulled, chunk, getSyncStatus, syncNow, type SyncState } from './sync'
+import { changePassphrase, encryptionState, turnOffEncryption, turnOnEncryption, unlock } from './crypto'
+import { CRYPTO_ROW_KEY, sealForPhones } from './seal'
+import { signOut } from './session'
 import { syncKey } from './track'
 
 // dexie-export-import (backups) looks for the browser's `self` and FileReader.
@@ -333,5 +336,152 @@ describe('with sync', () => {
     const tables = backup.data.data.map((t) => t.tableName)
     expect(tables).toContain('transactions')
     expect(tables).not.toContain('syncRows')
+  })
+})
+
+describe('sealed (end-to-end encryption)', () => {
+  const FEW = 1000 // PBKDF2 iterations, for speed
+  const serverText = () => JSON.stringify([...worker.items.values()].filter((i) => !(i.t === 'meta' && i.k === CRYPTO_ROW_KEY)))
+  const serverRow = (t: string, key: unknown) => worker.items.get(`${t} ${JSON.stringify(key)}`)
+  /** Another phone: its own empty database, the same account. */
+  const newPhone = async () => {
+    await db.delete()
+    await db.open()
+    await signIn()
+  }
+
+  it('turning it on sends everything again, sealed: the server keeps nothing it can read', async () => {
+    await signIn()
+    await db.transactions.add({ ...tx('a1', 350), note: 'Καφές με τον Νίκο' })
+    await syncNow()
+    expect(serverText()).toContain('Καφές με τον Νίκο')
+
+    await turnOnEncryption('ένας καλός κωδικός', FEW)
+    await syncNow()
+    expect(getSyncStatus().problem).toBeUndefined()
+    expect(serverRow('transactions', 'a1')?.d).toEqual({ $e: expect.any(String), kid: expect.any(String) })
+    expect(serverText()).not.toContain('Νίκο')
+    expect(serverText()).not.toContain('350')
+    // The setting that says how stays readable; the key is in it only wrapped.
+    const config = serverRow('meta', 'crypto')?.d?.value as Record<string, unknown>
+    expect(config).toMatchObject({ v: 1, iterations: FEW, keyId: expect.any(String), wrapped: expect.any(String) })
+    expect(await db.transactions.get('a1')).toMatchObject({ amount: 350, note: 'Καφές με τον Νίκο' })
+    // This phone's key never goes up, and never into a backup.
+    expect(JSON.stringify([...worker.items.keys()])).not.toContain('cryptoKey')
+    expect(await (await createBackupFile()).text()).not.toContain('cryptoKey')
+  })
+
+  it('another phone waits for the passphrase, sends nothing meanwhile, then opens everything', async () => {
+    await signIn()
+    await db.transactions.bulkAdd([tx('a1', 350), tx('a2', 420), tx('a3', 510), tx('a4', 600)])
+    await turnOnEncryption('ένας καλός κωδικός', FEW)
+    await syncNow()
+
+    await newPhone()
+    await db.transactions.add(tx('b1', 99))
+    const pushes = worker.pushes.length
+    await syncNow()
+    expect(getSyncStatus().problem).toBe('locked')
+    expect(worker.pushes.length).toBe(pushes)
+    expect(await encryptionState()).toBe('locked')
+
+    expect(await unlock('λάθος κωδικός')).toBe(false)
+    expect(await unlock('ένας καλός κωδικός')).toBe(true)
+    await syncNow()
+    expect(getSyncStatus().problem).toBeUndefined()
+    expect((await db.transactions.toArray()).map((t) => t.id).sort()).toEqual(['a1', 'a2', 'a3', 'a4', 'b1'])
+    expect(serverRow('transactions', 'b1')?.d).toHaveProperty('$e')
+  })
+
+  it("Siri's rows, sealed by the worker for the phones; the inbox adds to the day", async () => {
+    await signIn()
+    await db.service.put({ date: '2026-12-01', minutes: 30, updatedAt: 1 })
+    await turnOnEncryption('ένας καλός κωδικός', FEW)
+    await syncNow()
+    const config = serverRow('meta', 'crypto')!.d!.value as { publicKey: JsonWebKey; keyId: string }
+    // The worker's clock a minute ahead of the phones'.
+    const ahead = Date.now() + 60_000
+    const siri = async (t: SyncItem['t'], key: string, d: Record<string, unknown>) =>
+      item(t, key, ahead, { ...(await sealForPhones(config.publicKey, config.keyId, t, JSON.stringify(key), d)) })
+    worker.push([
+      await siri('transactions', 's1', { ...tx('s1', 250) }),
+      await siri('inbox', 'i1', { id: 'i1', kind: 'service', date: '2026-12-01', minutes: 45, createdAt: 1 }),
+    ])
+    await syncNow()
+    expect(await db.transactions.get('s1')).toMatchObject({ amount: 250 })
+    expect((await db.service.get('2026-12-01'))?.minutes).toBe(75)
+    expect(await db.inbox.count()).toBe(0)
+    // Its deletion wins, whatever the clocks say: the minutes are added only once.
+    expect(serverRow('inbox', 'i1')?.d).toBeNull()
+    expect(serverRow('service', '2026-12-01')?.d).toHaveProperty('$e')
+
+    await newPhone()
+    await syncNow()
+    expect(await unlock('ένας καλός κωδικός')).toBe(true)
+    await syncNow()
+    expect((await db.service.get('2026-12-01'))?.minutes).toBe(75)
+  })
+
+  it("a change here wins over the version it changed, even with this phone's clock behind", async () => {
+    await signIn()
+    await syncNow()
+    worker.push([item('transactions', 'a', Date.now() + 60_000, { ...tx('a', 10) })])
+    await syncNow()
+    await db.transactions.update('a', { amount: 11 })
+    await syncNow()
+    expect(worker.items.get('transactions "a"')!.d).toMatchObject({ amount: 11 })
+    await db.transactions.delete('a')
+    await syncNow()
+    expect(worker.items.get('transactions "a"')!.d).toBeNull()
+  })
+
+  it('an open row in a sealed account (an older app wrote it) goes up again sealed', async () => {
+    await signIn()
+    await turnOnEncryption('ένας καλός κωδικός', FEW)
+    await syncNow()
+    worker.push([item('transactions', 'old1', 5000, { ...tx('old1', 120) })])
+    await syncNow()
+    expect(await db.transactions.get('old1')).toMatchObject({ amount: 120 })
+    expect(serverRow('transactions', 'old1')?.d).toHaveProperty('$e')
+  })
+
+  it('a new passphrase works on a new phone; the old one no longer does', async () => {
+    await signIn()
+    await db.transactions.add(tx('a1', 350))
+    await turnOnEncryption('ο πρώτος κωδικός', FEW)
+    await syncNow()
+    await changePassphrase('ο δεύτερος κωδικός', FEW)
+    await syncNow()
+    await newPhone()
+    await syncNow()
+    expect(await unlock('ο πρώτος κωδικός')).toBe(false)
+    expect(await unlock('ο δεύτερος κωδικός')).toBe(true)
+    await syncNow()
+    expect(await db.transactions.get('a1')).toMatchObject({ amount: 350 })
+  })
+
+  it('turning it off sends everything open again, and the other phones follow', async () => {
+    await signIn()
+    await db.transactions.add(tx('a1', 350))
+    await turnOnEncryption('ένας καλός κωδικός', FEW)
+    await syncNow()
+    await turnOffEncryption()
+    await syncNow()
+    expect(serverRow('transactions', 'a1')?.d).toMatchObject({ id: 'a1', amount: 350 })
+    expect(serverRow('meta', 'crypto')?.d).toBeNull()
+    expect(await encryptionState()).toBe('off')
+
+    await newPhone()
+    await syncNow()
+    expect(getSyncStatus().problem).toBeUndefined()
+    expect(await db.transactions.get('a1')).toMatchObject({ amount: 350 })
+  })
+
+  it('signing out forgets the key', async () => {
+    await signIn()
+    await turnOnEncryption('ένας καλός κωδικός', FEW)
+    await syncNow()
+    await signOut()
+    expect(await encryptionState()).toBe('locked')
   })
 })

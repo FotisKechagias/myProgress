@@ -78,13 +78,21 @@ export function trackChanges(isTracked: (table: string, key: unknown) => boolean
                   : null
               const res = await table.mutate(req)
               const now = Date.now()
-              const entries: SyncRow[] = changedKeys(req, res, before, primaryKey)
+              const rowKeys = changedKeys(req, res, before, primaryKey)
                 .filter((key) => isTracked(name, key))
-                .map((key) => {
-                  const rowKey = JSON.stringify(key)
-                  return { key: syncKey(name, rowKey), table: name, rowKey, updated: now, pending: 1 }
-                })
-              if (entries.length > 0) {
+                .map((key) => JSON.stringify(key))
+              if (rowKeys.length > 0) {
+                // Newer than the version it changed, even if this phone's clock is behind the server's
+                // or another phone's (else the server would keep the old one).
+                const keys = rowKeys.map((rowKey) => syncKey(name, rowKey))
+                const known = (await down.table(SYNC_ROWS).getMany({ trans: req.trans, keys })) as (SyncRow | undefined)[]
+                const entries: SyncRow[] = rowKeys.map((rowKey, i) => ({
+                  key: keys[i],
+                  table: name,
+                  rowKey,
+                  updated: Math.max(now, (known[i]?.updated ?? 0) + 1),
+                  pending: 1,
+                }))
                 await down.table(SYNC_ROWS).mutate({ type: 'put', trans: req.trans, values: entries })
                 for (const listener of listeners) listener()
               }

@@ -6540,3 +6540,23 @@ body.has-tabbar:has(.home-page)::after {
   width: 100%;
   margin-top: 22px;
 }
+
+/* v0.48: end-to-end encryption (Settings → Κρυπτογράφηση) */
+.crypto-icon {
+  color: var(--text-2);
+  background: var(--fill-quiet);
+}
+
+.crypto-icon.is-on {
+  color: #fff;
+  background: linear-gradient(160deg, #3ad16a, #1fa34a);
+}
+
+.crypto-on {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.crypto-form .field + .field {
+  margin-top: 12px;
+}

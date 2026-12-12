@@ -5,6 +5,10 @@
 // Each phone that sets this up gets its own key (Settings → Siri), kept here only as a SHA-256, with the
 // Google account id it writes for, the phone's time zone and the usual account for expenses.
 // The key can only add these entries: it cannot read the data.
+//
+// When the account's data is sealed (src/sync/seal.ts), what Siri writes is sealed too, with the phones'
+// public key: the worker cannot read it back, nor anything else, so it says no totals ("Σήμερα 12 €"),
+// and the field service minutes, which add to the day's row, wait in the inbox for a phone to add them.
 import {
   CATEGORY_NAMES,
   DEFAULT_SPOKEN_ACCOUNTS,
@@ -16,6 +20,7 @@ import {
   sentenceText,
   type SpokenAccount,
 } from '../../src/siri/phrases'
+import { CRYPTO_META_KEY, sealForPhones, type CryptoConfig } from '../../src/sync/seal'
 import { newSessionToken } from './auth'
 import { pushItems } from './sync'
 import { isText, isTimeZone, sha256 } from './util'
@@ -161,18 +166,39 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
   const { date, time } = localNow(record.tz, now)
   const { sub } = record
   const db = env.DB
-  const save = (tbl: string, rowKey: unknown, data: unknown, after = 0) =>
-    dry ? Promise.resolve() : write(db, sub, tbl, rowKey, data, Math.max(now, after + 1))
+  const config = (await readRow<{ value?: CryptoConfig }>(db, sub, 'meta', CRYPTO_META_KEY)).value?.value
+  const sealed = config?.publicKey && config.keyId ? config : null
+  const save = async (tbl: string, rowKey: unknown, data: unknown, after = 0) => {
+    if (dry) return
+    const d = sealed ? await sealForPhones(sealed.publicKey, sealed.keyId, tbl, JSON.stringify(rowKey), data) : data
+    await write(db, sub, tbl, rowKey, d, Math.max(now, after + 1))
+  }
   const said = (text: string) => ({ status: 200, text: dry ? `Δοκιμή, δεν γράφτηκε: ${text}` : text })
 
+  // The user's accounts (sealed: only the usual names, and the phone's own choice is trusted).
   const loadAccounts = async () => {
     const meta = (await readRow<{ value?: SpokenAccount[] }>(db, sub, 'meta', 'financeAccounts')).value
     return (meta?.value?.length ? meta.value : DEFAULT_SPOKEN_ACCOUNTS).filter((a) => !a.hidden)
   }
+  const usualOf = (accounts: SpokenAccount[]) =>
+    sealed || accounts.some((a) => a.id === record.account) ? record.account : (accounts[0]?.id ?? 'revolut')
+  const labelOf = (accounts: SpokenAccount[], id: string) => accounts.find((a) => a.id === id)?.label ?? (sealed ? '' : id)
+  /** Field service adds to the day's row; sealed, it waits in the inbox. */
+  const addService = async (day: string, minutes: number) => {
+    if (sealed) {
+      const id = crypto.randomUUID()
+      await save('inbox', id, { id, kind: 'service', date: day, minutes, createdAt: now })
+      return null
+    }
+    const before = await readRow<{ minutes?: number }>(db, sub, 'service', day)
+    const total = (before.value?.minutes ?? 0) + minutes
+    await save('service', day, { date: day, minutes: total, updatedAt: now }, before.updated)
+    return total
+  }
 
   if (action === 'sentence') {
     const accounts = await loadAccounts()
-    const usual = accounts.some((a) => a.id === record.account) ? record.account : (accounts[0]?.id ?? 'revolut')
+    const usual = usualOf(accounts)
     const sentence = parseSentence(await spokenText(request), accounts)
     const known = sentence.items.filter((i) => i.kind !== 'unknown')
     if (known.length === 0) {
@@ -194,15 +220,13 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
           await save('waterLogs', glass, { id: glass, date: day, time, drank: true, createdAt: now + n++ })
         }
       } else if (item.kind === 'service') {
-        const before = await readRow<{ minutes?: number }>(db, sub, 'service', day)
-        const minutes = (before.value?.minutes ?? 0) + item.minutes
-        await save('service', day, { date: day, minutes, updatedAt: now }, before.updated)
+        await addService(day, item.minutes)
       } else if (item.kind === 'study') {
         const duration = item.minutes * 60
         await save('studySessions', id, { id, date: day, startedAt: at - duration * 1000, duration, note: item.note, createdAt })
       }
     }
-    const name = (id: string | undefined) => accounts.find((a) => a.id === (id ?? usual))?.label ?? id ?? usual
+    const name = (id: string | undefined) => labelOf(accounts, id ?? usual)
     const when = sentence.daysAgo === 1 ? ' για χθες' : sentence.daysAgo === 2 ? ' για προχθές' : ''
     const unknown = sentence.items.filter((i) => i.kind === 'unknown').map((i) => `«${i.said}»`)
     const missed = unknown.length ? ` Δεν κατάλαβα: ${unknown.join(', ')}.` : ''
@@ -213,7 +237,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const accounts = await loadAccounts()
     const phrase = parseExpense(await spokenText(request), accounts)
     if (!phrase) return { status: 200, text: 'Δεν άκουσα ποσό. Πες για παράδειγμα «καφές 3,50».' }
-    const account = phrase.account ?? (accounts.some((a) => a.id === record.account) ? record.account : (accounts[0]?.id ?? 'revolut'))
+    const account = phrase.account ?? usualOf(accounts)
     const id = crypto.randomUUID()
     await save('transactions', id, {
       id,
@@ -226,6 +250,10 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       ...(phrase.note ? { note: phrase.note } : {}),
       createdAt: now,
     })
+    const what = phrase.note ?? CATEGORY_NAMES[phrase.category]
+    const from = labelOf(accounts, account)
+    const said1 = `${what}, ${formatEuros(phrase.amount)}${from ? ` από ${from}` : ''}.`
+    if (dry || sealed) return said(said1)
     const spent = await sum(
       db,
       `SELECT sum(json_extract(data, '$.amount')) AS total FROM items WHERE account = ?1 AND tbl = 'transactions'
@@ -233,15 +261,13 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       sub,
       date,
     )
-    const what = phrase.note ?? CATEGORY_NAMES[phrase.category]
-    const from = accounts.find((a) => a.id === account)?.label ?? account
-    const today = dry ? '' : ` Σήμερα ${formatEuros(spent)}.`
-    return said(`${what}, ${formatEuros(phrase.amount)} από ${from}.${today}`)
+    return said(`${said1} Σήμερα ${formatEuros(spent)}.`)
   }
 
   if (action === 'water') {
     const id = crypto.randomUUID()
     await save('waterLogs', id, { id, date, time, drank: true, createdAt: now })
+    if (sealed) return said('Ένα ποτήρι νερό.')
     // A try writes nothing: count the glass it would add.
     const glasses = (dry ? 1 : 0) + (await sum(
       db,
@@ -261,9 +287,8 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
   if (!duration) return { status: 200, text: 'Δεν άκουσα πόση ώρα. Πες για παράδειγμα «1 ώρα και 30 λεπτά».' }
 
   if (action === 'service') {
-    const day = await readRow<{ minutes?: number }>(db, sub, 'service', date)
-    const minutes = (day.value?.minutes ?? 0) + duration.minutes
-    await save('service', date, { date, minutes, updatedAt: now }, day.updated)
+    const minutes = await addService(date, duration.minutes)
+    if (minutes === null) return said(`Έργο: ${formatMinutes(duration.minutes)}.`)
     const month = await sum(
       db,
       `SELECT sum(json_extract(data, '$.minutes')) AS total FROM items WHERE account = ?1 AND tbl = 'service'
@@ -286,6 +311,8 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     note: duration.rest,
     createdAt: now,
   })
+  const studied = `Μελέτη ${formatMinutes(duration.minutes)}${duration.rest ? `, ${duration.rest}` : ''}.`
+  if (sealed) return said(studied)
   const week = await sum(
     db,
     `SELECT sum(json_extract(data, '$.duration')) AS total FROM items WHERE account = ?1 AND tbl = 'studySessions'
@@ -295,5 +322,5 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     date,
   )
   const weekText = dry ? '' : ` Αυτή την εβδομάδα: ${formatMinutes(Math.round(week / 60))}.`
-  return said(`Μελέτη ${formatMinutes(duration.minutes)}${duration.rest ? `, ${duration.rest}` : ''}.${weekText}`)
+  return said(`${studied}${weekText}`)
 }

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import worker, { type Env } from '../src/index'
 import { localNow, mondayOf, shiftDate } from '../src/quick'
 import type { PullResponse } from '../../src/sync/protocol'
+import { importDataKey, isPhoneSealedRow, newDataKey, newPhoneKeys, openFromWorker, openPhoneKey } from '../../src/sync/seal'
 import { testD1 } from './d1'
 
 const ORIGIN = 'https://fotiskechagias.github.io'
@@ -187,6 +188,40 @@ describe('what Siri hears', () => {
     ])
     expect((await say(key, 'sentence', 'κάτι άλλο')).text).toBe('Δεν κατάλαβα. Πες για παράδειγμα «καφές 3,50 και 1 ώρα έργο».')
     expect((await say(key, 'sentence', 'νερό')).text).toBe('Έγραψα: ένα ποτήρι νερό.')
+  })
+
+  it('a sealed account: what Siri writes is sealed for the phones, and it says no totals', async () => {
+    const key = await newKey({ account: 'u-1' })
+    const dataKey = await importDataKey(newDataKey())
+    const phone = await newPhoneKeys(dataKey, 'k1')
+    const config = { v: 1, keyId: 'k1', salt: 'AA==', iterations: 1, wrapped: 'AA==', ...phone }
+    await pushRow('meta', 'crypto', { key: 'crypto', value: config })
+    const own = await openPhoneKey(dataKey, config)
+    const opened = async (table: string) => {
+      const res = await call('/sync/pull?since=0', { method: 'GET', token: TOKEN })
+      const page = (await res.json()) as PullResponse
+      const list = page.items.filter((i) => i.t === table)
+      expect(list.every((i) => isPhoneSealedRow(i.d) && i.d.kid === 'k1')).toBe(true)
+      return Promise.all(list.map((i) => openFromWorker(own, i.t, i.k, i.d as never)))
+    }
+
+    expect((await say(key, 'expense', 'καφές 3,50')).text).toBe('Καφές, 3,50 €.')
+    expect((await say(key, 'expense', 'καφές 2 μετρητά')).text).toBe('Καφές, 2 € από Μετρητά.')
+    expect(await opened('transactions')).toEqual([
+      expect.objectContaining({ amount: 350, account: 'u-1', date: '2026-12-07' }),
+      expect.objectContaining({ amount: 200, account: 'cash' }),
+    ])
+    expect((await say(key, 'water')).text).toBe('Ένα ποτήρι νερό.')
+    expect((await say(key, 'service', '1 ώρα')).text).toBe('Έργο: 1 ώρα.')
+    expect((await say(key, 'study', 'React 45 λεπτά')).text).toBe('Μελέτη 45 λεπτά, React.')
+    expect((await say(key, 'sentence', 'χθες καφές 2 και 30 λεπτά έργο')).text).toBe('Έγραψα για χθες: Καφές 2 €, έργο 30 λεπτά.')
+    // Field service waits in the inbox: the worker cannot add to the day's sealed row.
+    expect(await rows('service')).toEqual([])
+    expect(await opened('inbox')).toEqual([
+      expect.objectContaining({ kind: 'service', date: '2026-12-07', minutes: 60 }),
+      expect.objectContaining({ kind: 'service', date: '2026-12-06', minutes: 30 }),
+    ])
+    expect(await opened('waterLogs')).toEqual([expect.objectContaining({ drank: true })])
   })
 
   it('says what it did not understand, and writes nothing', async () => {
