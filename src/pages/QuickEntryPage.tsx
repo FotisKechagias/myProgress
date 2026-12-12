@@ -1,11 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { Art } from '../components/Art'
 import type { ArtName } from '../components/artNames'
 import TopBar, { SaveButton } from '../components/TopBar'
 import { accountChoices, pickAccount } from '../finance/accounts'
 import { AccountPicker } from '../finance/components'
-import { accountLabel, categoryInfo, formatMoney, type AccountId } from '../finance/model'
+import { getMeta, setMeta } from '../db'
+import { CATEGORY_ORDER, accountLabel, categoryInfo, formatMoney, type AccountId, type ExpenseCategory } from '../finance/model'
 import { useAccounts } from '../finance/useAccounts'
 import { addDays, formatDayMonth, formatWeekdayDayMonth, fromKey, toKey } from '../lib/date'
 import { haptic } from '../lib/haptics'
@@ -23,6 +25,9 @@ import {
   parseSentence,
   resolveReading,
   workoutText,
+  learnKey,
+  LEARNED_KEY,
+  type LearnedWords,
   ENERGY_NAMES,
   MOOD_NAMES,
   type SentenceItem,
@@ -51,6 +56,8 @@ interface Row {
   meta: string
   /** Not written: not understood, or its section is hidden. */
   left?: boolean
+  /** An expense whose category can be changed, and the word that will remember it. */
+  learn?: { word: string; category: ExpenseCategory }
 }
 
 /** The + next to the tab bar: a whole sentence, typed or dictated, becomes its entries. */
@@ -58,6 +65,8 @@ export default function QuickEntryPage() {
   const hiddenList = useLiveQuery(getHiddenModules, [])
   const exerciseList = useLiveQuery(exercisesStore.get, [])
   const planRow = useLiveQuery(async () => ({ plan: (await getPlan()) ?? null }), [])
+  const learnedRow = useLiveQuery(async () => ({ words: (await getMeta<LearnedWords>(LEARNED_KEY)) ?? {} }), [])
+  const [open, setOpen] = useState<string | null>(null)
   const accounts = useAccounts()
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<AccountId>(() => readValue(LAST_ACCOUNT_KEY) ?? 'revolut')
@@ -70,8 +79,9 @@ export default function QuickEntryPage() {
     if (!el) return
     el.style.height = 'auto'
     el.style.height = `${el.scrollHeight}px`
-  }, [text, hiddenList, exerciseList, planRow])
-  if (!hiddenList || !exerciseList || !planRow) return null
+  }, [text, hiddenList, exerciseList, planRow, learnedRow])
+  if (!hiddenList || !exerciseList || !planRow || !learnedRow) return null
+  const learned = learnedRow.words
   const typing = text.trim() !== ''
   const { plan } = planRow
   const today = toKey(new Date())
@@ -80,7 +90,7 @@ export default function QuickEntryPage() {
 
   const choices = accountChoices(accounts)
   const account = pickAccount(choices, picked)
-  const sentence = resolveReading(parseSentence(text, choices, exercises), plan, today)
+  const sentence = resolveReading(parseSentence(text, choices, exercises, learned), plan, today)
   const writable = sentence.items.filter((i) => isWritable(i, hidden))
   const count = entryCount(writable)
   const needsAccount = writable.some(
@@ -93,7 +103,7 @@ export default function QuickEntryPage() {
   const examples = EXAMPLES.filter((e) => !e.module || !hidden.includes(e.module))
   const kinds = examples.map((e) => e.kind)
   // The user's own, once there are some (still understood, and not of a hidden section); else the examples.
-  const own = frequent.filter((said) => resolveReading(parseSentence(said, choices, exercises), plan, today).items.every((i) => isWritable(i, hidden))).slice(0, 6)
+  const own = frequent.filter((said) => resolveReading(parseSentence(said, choices, exercises, learned), plan, today).items.every((i) => isWritable(i, hidden))).slice(0, 6)
   const chips = own.length ? own : examples.map((e) => e.text)
 
   function row(item: SentenceItem): Row {
@@ -105,11 +115,15 @@ export default function QuickEntryPage() {
     switch (item.kind) {
       case 'expense': {
         const info = categoryInfo(item.expense.category)
+        const word = learnKey(item.expense.note)
         return {
+          ...(word ? { learn: { word, category: item.expense.category as ExpenseCategory } } : {}),
           art: info.art,
           title: item.expense.note ?? info.label,
           meta: [
             formatMoney(item.expense.amount),
+            // Titled by its note ("Δώρο"): the category is said too, as it can be changed.
+            item.expense.note && info.label,
             item.expense.shared && `μερίδιο από ${formatMoney(item.expense.shared.total)}`,
             accountLabel(item.expense.account ?? account, choices),
           ]
@@ -265,7 +279,13 @@ export default function QuickEntryPage() {
           «χθες» ή «προχθές».
           {!hidden.includes('finance') && ' Τα χρήματα είναι έξοδο, εκτός αν πεις «μισθός», «έσοδο» ή «πληρώθηκα». «Ανάληψη 50» ή «μεταφορά 100 από Πειραιώς στη Revolut» μετακινεί χρήματα.'}
           {!hidden.includes('calendar') && ' Ένα συμβάν θέλει μέρα ή ώρα: «αύριο», «την Τρίτη», «15/12», «στις 6».'}
+          {!hidden.includes('finance') && ' Πάτα «Κατηγορία» σε ένα έξοδο για να την αλλάξεις: η λέξη θα τη θυμάται.'}
         </p>
+        {!typing && Object.keys(learned).length > 0 && (
+          <Link to="/quick/words" className="text-link quick-words">
+            Λέξεις που έμαθε · {Object.keys(learned).length}
+          </Link>
+        )}
       </form>
 
       {sentence.items.length > 0 && (
@@ -276,13 +296,61 @@ export default function QuickEntryPage() {
           <section className="card list-card">
             {sentence.items.map((item, i) => {
               const r = row(item)
-              return (
-                <div key={i} className={r.left ? 'list-row quick-row is-left' : 'list-row quick-row'}>
+              const body = (
+                <>
                   <Art name={r.art} size={32} className="row-art" />
                   <span className="list-text">
                     <span className="list-title">{r.title}</span>
                     <span className="list-meta">{r.meta}</span>
                   </span>
+                </>
+              )
+              if (!r.learn || r.left) {
+                return (
+                  <div key={i} className={r.left ? 'list-row quick-row is-left' : 'list-row quick-row'}>
+                    {body}
+                  </div>
+                )
+              }
+              // An expense: tap to change its category; the word remembers it (here and with Siri).
+              const { word, category } = r.learn
+              const key = `${i}:${word}`
+              const isOpen = open === key
+              return (
+                <div key={i} className="quick-learn">
+                  <button
+                    type="button"
+                    className="list-row quick-row"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpen(isOpen ? null : key)}
+                  >
+                    {body}
+                    <span className="quick-change">{isOpen ? 'Κλείσιμο' : 'Κατηγορία'}</span>
+                  </button>
+                  {isOpen && (
+                    <div className="quick-cats" role="radiogroup" aria-label={`Κατηγορία για «${r.title}»`}>
+                      {CATEGORY_ORDER.map((c) => {
+                        const info = categoryInfo(c)
+                        return (
+                          <button
+                            key={c}
+                            type="button"
+                            role="radio"
+                            aria-checked={c === category}
+                            className={c === category ? 'quick-cat is-on' : 'quick-cat'}
+                            onClick={() => {
+                              haptic()
+                              setOpen(null)
+                              if (c !== category) void setMeta(LEARNED_KEY, { ...learned, [word]: c })
+                            }}
+                          >
+                            <Art name={info.art} size={22} />
+                            {info.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
               )
             })}

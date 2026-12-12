@@ -39,6 +39,7 @@ const SCREENS = {
   GoalsPage: () => import('./pages/GoalsPage'),
   InsightsPage: () => import('./pages/InsightsPage'),
   QuickEntryPage: () => import('./pages/QuickEntryPage'),
+  LearnedWordsPage: () => import('./pages/LearnedWordsPage'),
   EncryptionPage: () => import('./pages/EncryptionPage'),
   EventFormPage: () => import('./pages/calendar/EventForm'),
   DietHome: () => import('./pages/diet/DietHome'),
@@ -88,6 +89,7 @@ const SiriPage = lazy(SCREENS.SiriPage)
 const GoalsPage = lazy(SCREENS.GoalsPage)
 const InsightsPage = lazy(SCREENS.InsightsPage)
 const QuickEntryPage = lazy(SCREENS.QuickEntryPage)
+const LearnedWordsPage = lazy(SCREENS.LearnedWordsPage)
 const EncryptionPage = lazy(SCREENS.EncryptionPage)
 const EventFormPage = lazy(SCREENS.EventFormPage)
 const DietHome = lazy(SCREENS.DietHome)
@@ -285,6 +287,7 @@ export default function App() {
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/insights" element={<InsightsPage />} />
           <Route path="/quick" element={<QuickEntryPage />} />
+          <Route path="/quick/words" element={<LearnedWordsPage />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/settings/siri" element={<SiriPage />} />
           <Route path="/settings/encryption" element={<EncryptionPage />} />

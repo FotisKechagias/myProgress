@@ -28,6 +28,7 @@ import {
   parseExpense,
   parseSentence,
   parseTransfer,
+  learnKey,
   sentenceText,
   type SentenceItem,
   type SpokenAccount,
@@ -107,6 +108,28 @@ describe('parseExpense', () => {
     expect(expense('σούπερ μάρκετ 20 με την Πειραιώς')).toMatchObject({ category: 'supermarket', account: 'piraeus' })
     expect(expense('ταβέρνα 35 Εθνική Τράπεζα')).toMatchObject({ category: 'food', account: 'u-1', note: 'Ταβέρνα' })
     expect(expense('καφές 2 Revolut')).toMatchObject({ account: 'revolut', amount: 200 })
+  })
+
+  it('a word the user taught comes before the app’s own, and the note stays', () => {
+    const learned = { δωρο: 'entertainment', σουβλακια: 'coffee' } as const
+    expect(parseExpense('δώρο 30', accounts, learned)).toEqual({ amount: 3000, category: 'entertainment', note: 'Δώρο' })
+    expect(parseExpense('δώρο για τη Μαρία 30 μετρητά', accounts, learned)).toMatchObject({ category: 'entertainment', account: 'cash' })
+    // Taught over the app's own word ("σουβλάκια" is food), and other words are as before.
+    expect(parseExpense('σουβλάκια 8', accounts, learned)).toMatchObject({ category: 'coffee', note: 'Σουβλάκια' })
+    expect(parseExpense('καφές 2', accounts, learned)).toEqual({ amount: 200, category: 'coffee' })
+    // Junk in the synced value is not a category.
+    expect(parseExpense('δώρο 5', accounts, { δωρο: 'nope' } as never)).toMatchObject({ category: 'other' })
+    expect(parseSentence('δώρο 20 και καφές 2', accounts, undefined, learned).items).toMatchObject([
+      { kind: 'expense', expense: { category: 'entertainment' } },
+      { kind: 'expense', expense: { category: 'coffee' } },
+    ])
+  })
+
+  it('learns by the first word of the note', () => {
+    expect(learnKey('Δώρο για τη Μαρία')).toBe('δωρο')
+    expect(learnKey('Ταξί!')).toBe('ταξι')
+    expect(learnKey('Ε')).toBeNull()
+    expect(learnKey(undefined)).toBeNull()
   })
 })
 

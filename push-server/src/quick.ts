@@ -13,6 +13,7 @@ import {
   CATEGORY_NAMES,
   DEFAULT_SPOKEN_ACCOUNTS,
   DEFAULT_SPOKEN_EXERCISES,
+  LEARNED_KEY,
   SPOKEN_EVENT_REMINDER,
   eventDate,
   eventEnd,
@@ -30,6 +31,7 @@ import {
   workoutReady,
   type SpokenAccount,
   type SpokenExercise,
+  type LearnedWords,
 } from '../../src/siri/phrases'
 import type { ReadingPlan } from '../../src/jw/books'
 import { CRYPTO_META_KEY, sealForPhones, type CryptoConfig } from '../../src/sync/seal'
@@ -197,6 +199,15 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const meta = (await readRow<{ value?: SpokenExercise[] }>(db, sub, 'meta', 'workoutExercises')).value
     return (Array.isArray(meta?.value) && meta.value.length ? meta.value : DEFAULT_SPOKEN_EXERCISES).filter((e) => !e.hidden)
   }
+  // The words the + page learned a category for (sealed: unknown, so the app's own words).
+  const loadLearned = async (): Promise<LearnedWords> => {
+    if (sealed) return {}
+    const value = (await readRow<{ value?: unknown }>(db, sub, 'meta', LEARNED_KEY)).value?.value
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+    return Object.fromEntries(
+      Object.entries(value).filter(([, c]) => typeof c === 'string' && c in CATEGORY_NAMES),
+    ) as LearnedWords
+  }
   // The Bible reading plan (sealed: unknown, so the chapters have to be said).
   const loadPlan = async (): Promise<ReadingPlan | null> => {
     if (sealed) return null
@@ -233,7 +244,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
   if (action === 'sentence') {
     const accounts = await loadAccounts()
     const usual = usualOf(accounts)
-    const parsed = parseSentence(await spokenText(request), accounts, await loadExercises())
+    const parsed = parseSentence(await spokenText(request), accounts, await loadExercises(), await loadLearned())
     const plan = parsed.items.some((i) => i.kind === 'bible' && i.reading.plan) ? await loadPlan() : null
     const sentence = resolveReading(parsed, plan, date)
     const ready = (i: (typeof sentence.items)[number]) =>
@@ -325,7 +336,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
 
   if (action === 'expense') {
     const accounts = await loadAccounts()
-    const phrase = parseExpense(await spokenText(request), accounts)
+    const phrase = parseExpense(await spokenText(request), accounts, await loadLearned())
     if (!phrase) return { status: 200, text: 'Δεν άκουσα ποσό. Πες για παράδειγμα «καφές 3,50».' }
     const account = phrase.account ?? usualOf(accounts)
     const id = crypto.randomUUID()

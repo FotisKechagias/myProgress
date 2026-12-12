@@ -218,7 +218,20 @@ export const expenseNote = (e: SpokenExpense): string | undefined =>
   [e.note, e.shared && `σύνολο ${formatEuros(e.shared.total)} ÷ ${e.shared.people}`].filter(Boolean).join(' · ') || undefined
 
 /** "καφές 3,50", "φρέντο 3,5 μετρητά", "πίτσα 30 μοιρασμένο σε 3". Null without an amount. */
-export function parseExpense(text: string, accounts: SpokenAccount[]): SpokenExpense | null {
+/**
+ * Words the user taught, normalized ("δωρο" → entertainment): changed on the + page, kept in meta
+ * (LEARNED_KEY), read by the worker too. They come before the app's own words.
+ */
+export type LearnedWords = Record<string, SpokenCategory>
+export const LEARNED_KEY = 'spokenCategories'
+
+/** The word a note is learned by: its first one, of three letters or more. */
+export function learnKey(note: string | undefined): string | null {
+  const first = normalize((note ?? '').trim().split(/\s+/)[0] ?? '').replace(/[^\p{L}\p{N}]/gu, '')
+  return first.length >= 3 ? first : null
+}
+
+export function parseExpense(text: string, accounts: SpokenAccount[], learned: LearnedWords = {}): SpokenExpense | null {
   const { rest, people } = takeShared(text)
   const list = tokens(rest)
   const total = takeAmount(list)
@@ -237,7 +250,9 @@ export function parseExpense(text: string, accounts: SpokenAccount[]): SpokenExp
   const words = trimFiller(list)
   let category: SpokenCategory = 'other'
   let named = 0
-  search: for (const [id, stems] of CATEGORY_WORDS) {
+  const taught = words.map((t) => learned[t.norm]).find((c) => c && c in CATEGORY_NAMES)
+  if (taught) category = taught
+  else search: for (const [id, stems] of CATEGORY_WORDS) {
     for (const stem of stems) {
       // Looked for in a copy: the words stay, as the note may need them ("φρέντο").
       const found = takeWords([...words], stem.split(' '), true)
@@ -941,6 +956,7 @@ export function parseSentence(
   text: string,
   accounts: SpokenAccount[],
   exercises: SpokenExercise[] = DEFAULT_SPOKEN_EXERCISES,
+  learned: LearnedWords = {},
 ): Sentence {
   // A note takes the rest of the sentence as said, "και" and commas too.
   const parts = text.split(SEPARATOR)
@@ -998,7 +1014,7 @@ export function parseSentence(
       if (!d) return { kind: 'unknown', said }
       return kind === 'service' ? { kind, said, minutes: d.minutes } : { kind, said, minutes: d.minutes, note: d.rest }
     }
-    const expense = parseExpense(said, accounts)
+    const expense = parseExpense(said, accounts, learned)
     return expense ? { kind: 'expense', said, expense } : { kind: 'unknown', said }
   })
   // One workout and one reading, however many parts they were said in: where the first part was.

@@ -6852,6 +6852,58 @@ body.has-tabbar:has(.home-page)::after {
   align-items: center;
 }
 
+/* v0.84: an expense's category, changed on the + page and remembered by its word */
+.quick-learn {
+  display: contents;
+}
+
+.quick-learn > .list-row {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.quick-change {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink);
+  font-size: calc(14px * var(--ts, 1));
+  font-weight: 600;
+}
+
+.quick-words {
+  display: inline-block;
+  margin: 4px 16px 0;
+}
+
+.quick-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 16px 14px 60px;
+}
+
+.quick-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-quiet);
+  color: var(--text);
+  font: inherit;
+  font-size: calc(14px * var(--ts, 1));
+}
+
+.quick-cat.is-on {
+  box-shadow: inset 0 0 0 2px var(--ink);
+  font-weight: 600;
+}
+
 /* v0.82: what the month's fixed ones still bring (Οικονομικά) */
 .forecast-value {
   display: flex;

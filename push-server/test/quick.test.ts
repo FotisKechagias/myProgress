@@ -143,6 +143,16 @@ describe('what Siri hears', () => {
     expect((await say(key, 'expense', 'καφές 2 μετρητά')).text).toContain('από Μετρητά')
   })
 
+  it('uses the categories the + page learned for a word', async () => {
+    const key = await newKey()
+    await pushRow('meta', 'spokenCategories', { key: 'spokenCategories', value: { δωρο: 'entertainment', bad: 'nope' } })
+    expect((await say(key, 'expense', 'δώρο 30')).status).toBe(200)
+    expect((await say(key, 'sentence', 'δώρο 20 και καφές 2')).status).toBe(200)
+    const list = await rows('transactions')
+    expect(list.map((t) => t.category)).toEqual(['entertainment', 'entertainment', 'coffee'])
+    expect(list[0]).toMatchObject({ note: 'Δώρο' })
+  })
+
   it('a glass of water, against the goal in the settings', async () => {
     const key = await newKey()
     expect((await say(key, 'water')).text).toBe('Ένα ποτήρι νερό. Σήμερα 1 από 8.')

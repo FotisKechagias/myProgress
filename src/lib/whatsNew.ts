@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.84.0',
+    things: [
+      {
+        art: 'idea',
+        title: 'Μαθαίνει τις λέξεις σου',
+        text: 'Στο +, αν ένα έξοδο πάει σε λάθος κατηγορία («δώρο 30» → Άλλα), πάτα «Κατηγορία» και διάλεξε. Την επόμενη φορά, και στη Siri, η λέξη πάει κατευθείαν εκεί.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.83.0',
     things: [
       {
