@@ -5693,7 +5693,6 @@ html.is-locked body > :not(.lock-screen) {
 
 .streak-badge svg {
   fill: var(--streak);
-  stroke: var(--streak);
 }
 
 .streak-badge.is-pending {
@@ -5701,9 +5700,10 @@ html.is-locked body > :not(.lock-screen) {
   color: var(--text-2);
 }
 
+/* Not yet today: the same flame, grey (the icons are filled shapes: an outline of one is a hairline). */
 .streak-badge.is-pending svg {
-  fill: none;
-  stroke: currentColor;
+  fill: currentColor;
+  opacity: 0.6;
 }
 
 .widget-tile-marks {
@@ -5774,7 +5774,6 @@ html.is-locked body > :not(.lock-screen) {
 
 .streak-value svg {
   fill: var(--streak);
-  stroke: var(--streak);
 }
 
 .streak-value.is-pending {
@@ -5782,8 +5781,8 @@ html.is-locked body > :not(.lock-screen) {
 }
 
 .streak-value.is-pending svg {
-  fill: none;
-  stroke: currentColor;
+  fill: currentColor;
+  opacity: 0.6;
 }
 
 .milestone-mark {
@@ -7052,4 +7051,31 @@ body.has-tabbar:has(.home-page)::after {
 
 .note-body li[data-checked] + li[data-checked] {
   margin-top: 6px;
+}
+/* Settings → Siri: what «Γράψε» understands, one example each (v0.96) */
+.siri-says {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.siri-says li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+}
+
+.siri-says li + li {
+  border-top: 0.5px solid var(--hairline);
+}
+
+.siri-says-kind {
+  font-size: calc(13px * var(--ts, 1));
+  color: var(--text-2);
+}
+
+.siri-says-text {
+  font-size: calc(16px * var(--ts, 1));
+  color: var(--text);
 }

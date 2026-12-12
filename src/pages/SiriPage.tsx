@@ -9,6 +9,7 @@ import { accountChoices, pickAccount } from '../finance/accounts'
 import { AccountPicker } from '../finance/components'
 import { useAccounts } from '../finance/useAccounts'
 import { getHiddenModules } from '../lib/hiddenModules'
+import { examplesFor } from '../siri/examples'
 import { accentStyle, type ModuleId } from '../modules'
 import {
   getSiri,
@@ -148,11 +149,25 @@ export default function SiriPage() {
       </section>
       <p className="group-footer">
         Με την εφαρμογή Συντομεύσεις του iPhone. Γράφεται στον λογαριασμό σου και το βλέπεις εδώ με τον επόμενο
-        συγχρονισμό. Το ίδιο για νερό, έργο και μελέτη, ή όλα μαζί με «Γράψε», που γράφει και συμβάντα («αύριο 10:00
-        οδοντίατρος»), υπενθυμίσεις («θύμισέ μου αύριο στις 9 να πάρω τη γιαγιά»), προπονήσεις («40 κάμψεις σε 10 λεπτά»), ανάγνωση («διάβασα Γένεση 1-3»), σημειώσεις
-        («σημείωση: πάρε γάλα»), το πρόγραμμα φαγητού («αύριο βραδινό μουσακάς»), τις προτεραιότητες της εβδομάδας
-        («προτεραιότητα: γυμναστική 3 φορές») και τη διάθεση της μέρας («διάθεση καλή»).
+        συγχρονισμό.
       </p>
+    </>
+  )
+  // What «Γράψε» understands, one example each: last, below what is to be done.
+  const says = (
+    <>
+      <h2 className="group-title">Με «Γράψε» λες</h2>
+      <section className="card list-card">
+        <ul className="siri-says">
+          {examplesFor(hidden).map((e) => (
+            <li key={e.text}>
+              <span className="siri-says-kind">{e.kind.charAt(0).toUpperCase() + e.kind.slice(1)}</span>
+              <span className="siri-says-text">«{e.text}»</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <p className="group-footer">Ή πολλά μαζί, με «και»: «καφές 3,50 και 1 ώρα έργο». Και «χθες» ή «προχθές».</p>
     </>
   )
   const status = message && (
@@ -305,6 +320,7 @@ export default function SiriPage() {
           )}
         </>
       )}
+      {says}
     </main>
   )
 }

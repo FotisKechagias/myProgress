@@ -18,7 +18,6 @@ import { entryCount, frequentItems, isHiddenKind, isWritable, rememberItems, wri
 import { readValue, writeValue } from '../lib/storage'
 import { showToast } from '../lib/toast'
 import { useGoBack } from '../lib/useGoBack'
-import type { ModuleId } from '../modules'
 import { formatChapters, getPlan } from '../jw/bible'
 import {
   eventDate,
@@ -43,25 +42,11 @@ import {
   type SentenceItem,
   type SpokenPriority,
 } from '../siri/phrases'
+import { examplesFor } from '../siri/examples'
 import { exercisesStore } from '../workout/exercises'
 
 const LAST_ACCOUNT_KEY = 'lastAccount'
 const DAYS = ['Σήμερα', 'Χθες', 'Προχθές']
-
-/** Tapped to add to the sentence: what can be said, and its section (none: always there). */
-const EXAMPLES: { text: string; kind: string; module?: ModuleId }[] = [
-  { text: 'καφές 3,50', kind: 'έξοδα και έσοδα', module: 'finance' },
-  { text: '2 ποτήρια νερό', kind: 'νερό', module: 'diet' },
-  { text: '1 ώρα έργο', kind: 'έργο', module: 'jw' },
-  { text: 'διάβασα τη Γραφή', kind: 'ανάγνωση Γραφής', module: 'jw' },
-  { text: 'μελέτη React 45 λεπτά', kind: 'μελέτη', module: 'programming' },
-  { text: 'αύριο 10:00 οδοντίατρος', kind: 'συμβάντα και υπενθυμίσεις', module: 'calendar' },
-  { text: '40 κάμψεις σε 10 λεπτά', kind: 'προπονήσεις', module: 'workout' },
-  { text: 'σημείωση: πάρε γάλα', kind: 'σημειώσεις', module: 'notes' },
-  { text: 'διάθεση καλή', kind: 'διάθεση' },
-  { text: 'αύριο βραδινό μουσακάς', kind: 'πρόγραμμα φαγητού', module: 'diet' },
-  { text: 'προτεραιότητα: γυμναστική 3 φορές', kind: 'προτεραιότητες της εβδομάδας' },
-]
 
 interface Row {
   art: ArtName
@@ -125,7 +110,7 @@ export default function QuickEntryPage() {
       (i.kind === 'transfer' && !i.transfer.from),
   )
   const day = addDays(new Date(), -sentence.daysAgo)
-  const examples = EXAMPLES.filter((e) => !e.module || !hidden.includes(e.module))
+  const examples = examplesFor(hidden)
   const kinds = examples.map((e) => e.kind)
   // The user's own, once there are some (still understood, and not of a hidden section); else the examples.
   const own = frequent.filter((said) => resolveReading(parseSentence(said, choices, exercises, learned), plan, today).items.every((i) => isWritable(i, hidden))).slice(0, 6)
