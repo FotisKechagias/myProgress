@@ -61,6 +61,8 @@ export const formatDayMonthYear = (d: Date) => dayMonthYear.format(d)
 export const formatWeekdayDayMonth = (d: Date) => capitalize(weekdayDayMonth.format(d))
 /** "4 Δεκεμβρίου" */
 export const formatDayMonth = (d: Date) => dayMonth.format(d)
+/** "Δεκεμβρίου": the month's name as in "ως το τέλος Δεκεμβρίου". */
+export const monthNameGenitive = (d: Date) => formatDayMonth(d).replace(/^\d+\s+/, '')
 export const formatDateTime = (d: Date) => dateTime.format(d)
 export const formatLongDate = (d: Date) => capitalize(longDate.format(d))
 const shortMonth = formatter({ month: 'short' })

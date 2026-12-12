@@ -2,7 +2,7 @@ import { db } from '../db'
 import { addMonths, fromMonthKey, startOfMonth, toKey, toMonthKey } from '../lib/date'
 import { syncKey } from '../sync/track'
 import { newId } from './data'
-import type { AccountId } from './model'
+import type { AccountId, FixedExpense } from './model'
 
 export interface FixedExpenseInput {
   kind?: 'income'
@@ -60,6 +60,26 @@ export async function addDueFixedExpenses(now = new Date()): Promise<void> {
 }
 
 export const fixedTransactionId = (fixedId: string, month: Date) => `fixed-${fixedId}-${toMonthKey(month)}`
+
+export interface PendingFixed {
+  fixed: FixedExpense
+  due: Date
+}
+
+/** What is still to come this month from the fixed ones, in order: not added yet, its day still ahead. */
+export function pendingFixed(list: FixedExpense[], now = new Date()): PendingFixed[] {
+  const month = startOfMonth(now)
+  const key = toMonthKey(month)
+  return list
+    .filter((f) => f.lastMonth < key)
+    .map((fixed) => ({ fixed, due: dueDate(month, fixed.dayOfMonth) }))
+    .filter((p) => p.due.getTime() > now.getTime())
+    .sort((a, b) => a.due.getTime() - b.due.getTime() || a.fixed.name.localeCompare(b.fixed.name, 'el'))
+}
+
+/** How the money moves with what is still to come: income in, expenses out (cents). */
+export const pendingChange = (list: PendingFixed[]) =>
+  list.reduce((sum, p) => sum + (p.fixed.kind === 'income' ? p.fixed.amount : -p.fixed.amount), 0)
 
 export async function createFixedExpense(input: FixedExpenseInput, includeThisMonth: boolean): Promise<void> {
   const thisMonth = startOfMonth(new Date())

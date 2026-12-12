@@ -6,11 +6,21 @@ import TopBar from '../../components/TopBar'
 import { db } from '../../db'
 import { accountsWithMoney } from '../../finance/accounts'
 import { getBudgets, previousMonth } from '../../finance/budget'
+import { pendingChange, pendingFixed } from '../../finance/fixed'
 import { PeriodSummary, signClass } from '../../finance/components'
 import { getBalances, transactionsBetween } from '../../finance/data'
 import { EXPENSE_CATEGORIES, formatMoney, type ExpenseCategory } from '../../finance/model'
 import { useAccounts } from '../../finance/useAccounts'
-import { addMonths, endOfMonth, formatMonthYear, fromMonthKey, startOfMonth, toKey, toMonthKey } from '../../lib/date'
+import {
+  addMonths,
+  endOfMonth,
+  formatMonthYear,
+  fromMonthKey,
+  monthNameGenitive,
+  startOfMonth,
+  toKey,
+  toMonthKey,
+} from '../../lib/date'
 import { joinNames, visibleItems } from '../../lib/namedList'
 import { accentStyle } from '../../modules'
 
@@ -23,11 +33,18 @@ export default function FinanceOverview() {
   const list = useLiveQuery(() => transactionsBetween(from, to), [from, to])
   const balances = useLiveQuery(getBalances, [])
   const accounts = useAccounts()
-  const fixedCount = useLiveQuery(() => db.fixedExpenses.count(), [])
+  const fixed = useLiveQuery(() => db.fixedExpenses.toArray(), [])
+  const fixedCount = fixed?.length
   const budgets = useLiveQuery(getBudgets, [])
   const previous = useLiveQuery(() => previousMonth(month, today), [from])
   const isCurrentMonth = toMonthKey(month) === toMonthKey(today)
   const budgetCount = Object.keys(budgets ?? {}).length
+  // What the fixed ones still bring this month, and what that leaves.
+  const pending = fixed ? pendingFixed(fixed, today) : []
+  const coming = pending.slice(0, 3).map(
+    (p) => `${p.fixed.name} ${p.fixed.kind === 'income' ? '+' : '−'}${formatMoney(p.fixed.amount)} στις ${p.due.getDate()}`,
+  )
+  if (pending.length > 3) coming.push(`και ${pending.length - 3} ακόμα`)
   const selected = EXPENSE_CATEGORIES.find((c) => c.id === params.get('c'))?.id ?? null
 
   const showMonth = (delta: number) => setParams({ m: toMonthKey(addMonths(month, delta)) }, { replace: true })
@@ -101,6 +118,22 @@ export default function FinanceOverview() {
             </div>
           </section>
         ))}
+
+      {balances?.isSetUp && pending.length > 0 && (
+        <section className="card list-card">
+          <Link to="/finance/fixed" className="list-row">
+            <span className="list-text">
+              <span className="list-title">Ως το τέλος {monthNameGenitive(today)}</span>
+              <span className="list-meta">{coming.join(' · ')}</span>
+            </span>
+            <span className="list-value forecast-value">
+              <small>περίπου</small>
+              {formatMoney(balances.total + pendingChange(pending))}
+            </span>
+            <Icon name="chevronRight" size={18} className="chevron" />
+          </Link>
+        </section>
+      )}
 
       <div className="action-row">
         <Link to="/finance/new?kind=expense" className="btn btn-expense">

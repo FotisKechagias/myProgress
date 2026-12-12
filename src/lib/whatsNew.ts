@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.82.0',
+    things: [
+      {
+        art: 'chart',
+        title: 'Τι έρχεται ως το τέλος του μήνα',
+        text: 'Στα Οικονομικά, κάτω από τα χρήματά σου: τα πάγια που δεν έχουν μπει ακόμα, και περίπου πόσα θα έχεις μετά.',
+        to: '/finance',
+      },
+    ],
+  },
+  {
     version: '0.81.0',
     things: [
       {

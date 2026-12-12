@@ -6852,6 +6852,20 @@ body.has-tabbar:has(.home-page)::after {
   align-items: center;
 }
 
+/* v0.82: what the month's fixed ones still bring (Οικονομικά) */
+.forecast-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+}
+
+.forecast-value small {
+  color: var(--text-2);
+  font-size: calc(12px * var(--ts, 1));
+  font-weight: 500;
+}
+
 .quick-row.is-left {
   opacity: 0.55;
 }

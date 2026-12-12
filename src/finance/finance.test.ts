@@ -13,7 +13,7 @@ import {
   transactionsBetween,
 } from './data'
 import { accountChoices, accountUsed, accountsStore, accountsWithMoney, pickAccount } from './accounts'
-import { addDueFixedExpenses, dueDate, updateFixedExpense } from './fixed'
+import { addDueFixedExpenses, dueDate, pendingChange, pendingFixed, updateFixedExpense } from './fixed'
 import { DEFAULT_ACCOUNTS, formatMoneyWhole, type FixedExpense, type Transaction } from './model'
 
 describe('formatMoneyWhole', () => {
@@ -107,6 +107,22 @@ describe('fixed expenses', () => {
     expect(await db.fixedExpenses.get('pay')).not.toHaveProperty('kind')
     await updateFixedExpense('pay', { ...input, kind: 'income' })
     expect(await db.fixedExpenses.get('pay')).toMatchObject({ kind: 'income', amount: 1000 })
+  })
+
+  it('what is still to come this month: not added yet, its day ahead, in order', () => {
+    const now = new Date(2026, 11, 12, 18, 0)
+    const list = [
+      { ...rent(), id: 'a', name: 'Ενοίκιο', dayOfMonth: 5, lastMonth: '2026-11' },
+      { ...rent(), id: 'b', name: 'Κινητό', amount: 1500, dayOfMonth: 20, lastMonth: '2026-11' },
+      { ...rent(), id: 'c', kind: 'income' as const, name: 'Μισθός', amount: 145000, dayOfMonth: 31, lastMonth: '2026-11' },
+      { ...rent(), id: 'd', name: 'Ρεύμα', amount: 6000, dayOfMonth: 25, lastMonth: '2026-12' },
+      { ...rent(), id: 'e', name: 'Νερό', amount: 2000, dayOfMonth: 12, lastMonth: '2026-11' },
+    ]
+    const pending = pendingFixed(list, now)
+    expect(pending.map((p) => `${p.fixed.name} ${toKey(p.due)}`)).toEqual(['Κινητό 2026-12-20', 'Μισθός 2026-12-31'])
+    expect(pendingChange(pending)).toBe(145000 - 1500)
+    // On the 11th, the 12th's is still to come (it is added as the 12th begins).
+    expect(pendingFixed(list, new Date(2026, 11, 11, 23, 0)).map((p) => p.fixed.name)).toContain('Νερό')
   })
 
   it('do not come back for a month after the user deletes that month', async () => {
