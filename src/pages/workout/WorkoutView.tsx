@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Navigate, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
 import { relativeDayLabel } from '../../lib/date'
@@ -13,11 +13,12 @@ import { compareWorkouts, exercisesOf, newRecords, timeTolerance, totalReps } fr
 import { setsText } from '../../workout/sets'
 import { formatPace } from './WorkoutHome'
 import { Art } from '../../components/Art'
+import { Icon } from '../../components/Icon'
 
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0')
+export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0')
 const signedClock = (s: number) => (s > 0 ? `+${formatClock(s)}` : s < 0 ? `−${formatClock(-s)}` : '±0:00')
 /** For reps more is better; for time less is better. */
-const deltaClass = (n: number, lessIsBetter = false) => {
+export const deltaClass = (n: number, lessIsBetter = false) => {
   const good = lessIsBetter ? n < 0 : n > 0
   const bad = lessIsBetter ? n > 0 : n < 0
   return good ? 'delta is-pos' : bad ? 'delta is-neg' : 'delta'
@@ -104,7 +105,7 @@ export default function WorkoutView() {
           const reps = w.reps[ex.id] ?? 0
           const diff = prev && ex.id in prev.reps ? reps - prev.reps[ex.id] : null
           return (
-            <div key={ex.id} className="list-row">
+            <Link key={ex.id} to={`/workout/exercise/${ex.id}`} className="list-row">
               <span className="list-text">
                 <span className="list-title">
                   {ex.label}
@@ -115,7 +116,8 @@ export default function WorkoutView() {
               </span>
               {diff !== null && <span className={deltaClass(diff)}>{signed(diff)}</span>}
               <span className="list-value">{reps}</span>
-            </div>
+              <Icon name="chevronRight" size={18} className="chevron" />
+            </Link>
           )
         })}
       </section>

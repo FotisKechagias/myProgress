@@ -152,3 +152,50 @@ export function formExercises(exercises: ExerciseInfo[], reps?: Reps): ExerciseI
     .map((id) => ({ id, label: 'Άσκηση' }))
   return [...shown, ...unknown]
 }
+/** One workout's count of an exercise, with the change from the one before it (null for the first). */
+export interface ExerciseEntry {
+  workoutId: string
+  date: string
+  reps: number
+  sets?: number[]
+  delta: number | null
+}
+
+/** An exercise across the workouts that have it, newest first. */
+export function exerciseHistory(list: WorkoutSession[], id: Exercise): ExerciseEntry[] {
+  const withIt = list.filter((w) => (w.reps[id] ?? 0) > 0).sort((a, b) => b.startedAt - a.startedAt)
+  return withIt.map((w, i) => {
+    const before = withIt[i + 1]
+    return {
+      workoutId: w.id,
+      date: w.date,
+      reps: w.reps[id],
+      ...(w.sets?.[id] ? { sets: w.sets[id] } : {}),
+      delta: before ? w.reps[id] - before.reps[id] : null,
+    }
+  })
+}
+
+export interface ExerciseStats {
+  /** The most reps (the first time, if reached again). */
+  best: ExerciseEntry
+  last: ExerciseEntry
+  /** Of the last 5 times (or fewer). */
+  average: number
+  /** The last 5 against the 5 before (null with fewer than 3 before). */
+  change: number | null
+}
+
+export function exerciseStats(history: ExerciseEntry[]): ExerciseStats | null {
+  if (!history.length) return null
+  const best = history.reduce((b, e) => (e.reps > b.reps || (e.reps === b.reps && e.date < b.date) ? e : b))
+  const average = (l: ExerciseEntry[]) => l.reduce((sum, e) => sum + e.reps, 0) / l.length
+  const recent = history.slice(0, 5)
+  const before = history.slice(5, 10)
+  return {
+    best,
+    last: history[0],
+    average: average(recent),
+    change: before.length >= 3 ? average(recent) - average(before) : null,
+  }
+}

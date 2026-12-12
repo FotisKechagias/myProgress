@@ -7,6 +7,8 @@ import { exerciseUsed, exercisesStore, renamed } from './exercises'
 import {
   DEFAULT_EXERCISES,
   compareWorkouts,
+  exerciseHistory,
+  exerciseStats,
   exercisesOf,
   formExercises,
   goalText,
@@ -176,5 +178,38 @@ describe('your own exercises', () => {
     await saveWorkout(session('w', 600, reps(1, 0, 0, 0)))
     expect(await exerciseUsed('pullups')).toBe(true)
     expect(await exerciseUsed('u-squats')).toBe(false)
+  })
+})
+describe('one exercise over time', () => {
+  const day = (n: number) => `2026-11-${String(n).padStart(2, '0')}`
+  const times = [10, 12, 0, 11, 12, 14, 13, 15, 16, 15, 17].map((pullups, i) => ({
+    ...session(`w${i}`, 1500, reps(pullups, 40, 0, 0), i),
+    date: day(i + 1),
+    ...(i === 10 ? { sets: { pullups: [6, 6, 5] } } : {}),
+  }))
+
+  it('lists the workouts that have it, newest first, each with the change from the time before', () => {
+    const history = exerciseHistory(times, 'pullups')
+    expect(history).toHaveLength(10) // the workout without pull-ups is left out
+    expect(history[0]).toEqual({ workoutId: 'w10', date: day(11), reps: 17, sets: [6, 6, 5], delta: 2 })
+    expect(history.find((e) => e.workoutId === 'w3')?.delta).toBe(-1) // 11 after 12, skipping the empty one
+    expect(history.at(-1)).toEqual({ workoutId: 'w0', date: day(1), reps: 10, delta: null })
+    expect(exerciseHistory(times, 'dips')).toEqual([])
+  })
+
+  it('the record, the last time and the average of the last five against the five before', () => {
+    const stats = exerciseStats(exerciseHistory(times, 'pullups'))!
+    expect(stats.best.reps).toBe(17)
+    expect(stats.last.workoutId).toBe('w10')
+    expect(stats.average).toBe((17 + 15 + 16 + 15 + 13) / 5)
+    expect(stats.change).toBeCloseTo((17 + 15 + 16 + 15 + 13) / 5 - (14 + 12 + 11 + 12 + 10) / 5)
+    expect(exerciseStats([])).toBeNull()
+  })
+
+  it('a tied record counts from the first time; with few times there is no change yet', () => {
+    const few = exerciseHistory(times.slice(0, 5), 'pullups') // 10, 12, -, 11, 12
+    const stats = exerciseStats(few)!
+    expect(stats.best.workoutId).toBe('w1')
+    expect(stats.change).toBeNull()
   })
 })

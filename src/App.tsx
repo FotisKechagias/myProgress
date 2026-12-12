@@ -64,6 +64,7 @@ const SCREENS = {
   WorkoutHome: () => import('./pages/workout/WorkoutHome'),
   WorkoutTimer: () => import('./pages/workout/WorkoutTimer'),
   WorkoutView: () => import('./pages/workout/WorkoutView'),
+  ExercisePage: () => import('./pages/workout/ExercisePage'),
   AccountsPage: () => import('./pages/finance/AccountsPage'),
   BalancesPage: () => import('./pages/finance/Balances'),
   BudgetsPage: () => import('./pages/finance/Budgets'),
@@ -112,6 +113,7 @@ const WorkoutEntryPage = lazy(SCREENS.WorkoutEntryPage)
 const WorkoutHome = lazy(SCREENS.WorkoutHome)
 const WorkoutTimer = lazy(SCREENS.WorkoutTimer)
 const WorkoutView = lazy(SCREENS.WorkoutView)
+const ExercisePage = lazy(SCREENS.ExercisePage)
 const AccountsPage = lazy(SCREENS.AccountsPage)
 const BalancesPage = lazy(SCREENS.BalancesPage)
 const BudgetsPage = lazy(SCREENS.BudgetsPage)
@@ -320,6 +322,7 @@ export default function App() {
           <Route path="/workout/timer" element={<WorkoutTimer />} />
           <Route path="/workout/new" element={<WorkoutEntryPage />} />
           <Route path="/workout/exercises" element={<ExercisesPage />} />
+          <Route path="/workout/exercise/:id" element={<ExercisePage />} />
           <Route path="/workout/:id" element={<WorkoutView />} />
           <Route path="/workout/:id/edit" element={<WorkoutEntryPage />} />
 

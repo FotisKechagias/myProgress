@@ -92,7 +92,7 @@ export default function WorkoutHome() {
           <h2 className="section-title">Ρεκόρ</h2>
           <section className="card list-card">
             {personalRecords(list, exercises).map((r) => (
-              <Link key={r.exercise} to={`/workout/${r.workoutId}`} className="list-row">
+              <Link key={r.exercise} to={`/workout/exercise/${r.exercise}`} className="list-row">
                 <span className="list-text">
                   <span className="list-title">{exerciseLabel(r.exercise, exercises)}</span>
                   <span className="list-meta">{relativeDayLabel(r.date)}</span>
