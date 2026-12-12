@@ -15,7 +15,8 @@ import { readValue, writeValue } from '../lib/storage'
 import { showToast } from '../lib/toast'
 import { useGoBack } from '../lib/useGoBack'
 import type { ModuleId } from '../modules'
-import { eventDate, eventEnd, formatMinutes, parseSentence, type SentenceItem } from '../siri/phrases'
+import { eventDate, eventEnd, formatMinutes, parseSentence, workoutText, type SentenceItem } from '../siri/phrases'
+import { exercisesStore } from '../workout/exercises'
 
 const LAST_ACCOUNT_KEY = 'lastAccount'
 const DAYS = ['Σήμερα', 'Χθες', 'Προχθές']
@@ -27,6 +28,7 @@ const EXAMPLES: { text: string; module: ModuleId }[] = [
   { text: '1 ώρα έργο', module: 'jw' },
   { text: 'μελέτη React 45 λεπτά', module: 'programming' },
   { text: 'αύριο 10:00 οδοντίατρος', module: 'calendar' },
+  { text: '40 κάμψεις σε 10 λεπτά', module: 'workout' },
 ]
 const KIND_WORDS: Record<ModuleId, string> = {
   finance: 'έξοδα και έσοδα',
@@ -34,6 +36,7 @@ const KIND_WORDS: Record<ModuleId, string> = {
   jw: 'έργο',
   programming: 'μελέτη',
   calendar: 'συμβάντα',
+  workout: 'προπονήσεις',
 } as Record<ModuleId, string>
 
 interface Row {
@@ -47,17 +50,19 @@ interface Row {
 /** The + next to the tab bar: a whole sentence, typed or dictated, becomes its entries. */
 export default function QuickEntryPage() {
   const hiddenList = useLiveQuery(getHiddenModules, [])
+  const exerciseList = useLiveQuery(exercisesStore.get, [])
   const accounts = useAccounts()
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<AccountId>(() => readValue(LAST_ACCOUNT_KEY) ?? 'revolut')
   const [frequent] = useState(() => frequentItems(8))
   const goBack = useGoBack('/')
-  if (!hiddenList) return null
+  if (!hiddenList || !exerciseList) return null
   const hidden = hiddenList
+  const exercises = exerciseList.filter((e) => !e.hidden)
 
   const choices = accountChoices(accounts)
   const account = pickAccount(choices, picked)
-  const sentence = parseSentence(text, choices)
+  const sentence = parseSentence(text, choices, exercises)
   const writable = sentence.items.filter((i) => isWritable(i, hidden))
   const count = entryCount(writable)
   const needsAccount = writable.some(
@@ -70,7 +75,7 @@ export default function QuickEntryPage() {
   const examples = EXAMPLES.filter((e) => !hidden.includes(e.module))
   const kinds = examples.map((e) => KIND_WORDS[e.module])
   // The user's own, once there are some (still understood, and not of a hidden section); else the examples.
-  const own = frequent.filter((said) => parseSentence(said, choices).items.every((i) => isWritable(i, hidden))).slice(0, 6)
+  const own = frequent.filter((said) => parseSentence(said, choices, exercises).items.every((i) => isWritable(i, hidden))).slice(0, 6)
   const chips = own.length ? own : examples.map((e) => e.text)
 
   function row(item: SentenceItem): Row {
@@ -133,6 +138,16 @@ export default function QuickEntryPage() {
             ? `${formatWeekdayDayMonth(fromKey(on)!)} έως ${formatDayMonth(fromKey(end)!)} · ${days} μέρες`
             : `${formatWeekdayDayMonth(fromKey(on)!)} · ${item.event.time ?? 'όλη μέρα'}`,
         }
+      }
+      case 'workout': {
+        const w = item.workout
+        const missing = !w.exercises.some((e) => e.reps > 0)
+          ? 'Πες και τις επαναλήψεις, π.χ. «40 κάμψεις».'
+          : !w.seconds
+            ? 'Πες και πόση ώρα, π.χ. «σε 20 λεπτά».'
+            : ''
+        if (missing) return { art: 'workout', title: `«${item.said}»`, meta: missing, left: true }
+        return { art: 'workout', title: 'Προπόνηση', meta: workoutText(w) }
       }
     }
   }

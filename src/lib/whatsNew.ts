@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.76.0',
+    things: [
+      {
+        art: 'workout',
+        title: 'Προπόνηση με μια φράση',
+        text: 'Στο + ή στη Siri: «40 κάμψεις, 3x10 βυθίσεις σε 20 λεπτά». Καταλαβαίνει και τις δικές σου ασκήσεις, και τα σετ.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.75.0',
     things: [
       {

@@ -73,6 +73,7 @@ const CURRENCY = new Set(['ευρω', 'ευρο', '€', 'euro', 'euros', 'eur']
 const CENT_WORDS = new Set(['λεπτα', 'λεπτο', 'cents', 'cent'])
 const HOUR = /^ωρ(α|εσ|ασ|ων)$/
 const MINUTE = /^λεπτ(α|ο|ου|ων)$/
+const SECOND = /^δευτερολεπτ(α|ο|ου|ων)$/
 
 // Numbers as Siri may write them in words.
 const UNITS: Record<string, number> = {
@@ -410,6 +411,181 @@ export function formatMinutes(total: number): string {
   return m ? `${hours} και ${mins}` : hours
 }
 
+// ---------- a workout: "40 κάμψεις και 20 έλξεις σε 25 λεπτά", "3x10 βυθίσεις" ----------
+
+export interface SpokenExercise {
+  id: string
+  label: string
+  hidden?: boolean
+}
+
+/** The app's exercises until the user changes them (as in workout/model.ts). */
+export const DEFAULT_SPOKEN_EXERCISES: SpokenExercise[] = [
+  { id: 'pullups', label: 'Έλξεις' },
+  { id: 'pushups', label: 'Κάμψεις' },
+  { id: 'dips', label: 'Βυθίσεις' },
+  { id: 'abs', label: 'Κοιλιακοί' },
+]
+
+/** Other ways to say the app's own exercises: the beginnings of the words. */
+const EXERCISE_WORDS: Record<string, string[]> = {
+  pullups: ['ελξ', 'μονοζυγ', 'pullup', 'pull'],
+  pushups: ['καμψ', 'pushup', 'push'],
+  dips: ['βυθισ', 'dip', 'ντιπ'],
+  abs: ['κοιλιακ', 'abs', 'crunch'],
+}
+
+/** Words for a workout as a whole, for one said with only its time ("γυμναστική 30 λεπτά"). */
+const WORKOUT_WORDS = ['γυμναστικ', 'προπονησ', 'workout', 'ασκησ']
+const SETS_WORDS = new Set(['σετ', 'σειρεσ', 'σειρα'])
+const REPS_WORD = /^επαναληψ/
+
+export interface SpokenWorkout {
+  /** Each exercise said, once, in order: the total, and the sets when they were said ("3x10"). */
+  exercises: { id: string; label: string; reps: number; sets?: number[] }[]
+  /** 0 when not said. */
+  seconds: number
+}
+
+/** Ready to write: the time and some reps, as the workout form asks. */
+export const workoutReady = (w: SpokenWorkout) => w.seconds > 0 && w.exercises.some((e) => e.reps > 0)
+
+/** "Πλάγιοι κοιλιακοί" → ['πλαγι', 'κοιλιακ']: enough of each word for its other endings. */
+const stems = (label: string) =>
+  normalize(label)
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => (w.length > 4 ? w.slice(0, -2) : w))
+
+function exerciseAt(list: Token[], i: number, exercises: SpokenExercise[]): { exercise: SpokenExercise; words: number } | null {
+  let best: { exercise: SpokenExercise; words: number } | null = null
+  for (const exercise of exercises) {
+    const own = stems(exercise.label)
+    if (own.length && own.every((s, k) => list[i + k]?.norm.startsWith(s)) && (!best || own.length > best.words)) {
+      best = { exercise, words: own.length }
+    }
+  }
+  if (best) return best
+  const other = exercises.find((e) => EXERCISE_WORDS[e.id]?.some((s) => list[i].norm.startsWith(s)))
+  // "push ups", "pull up": one name.
+  return other ? { exercise: other, words: /^ups?$/.test(list[i + 1]?.norm ?? '') ? 2 : 1 } : null
+}
+
+const hasExercise = (list: Token[], exercises: SpokenExercise[]) => list.some((_, i) => !!exerciseAt(list, i, exercises))
+const isWorkoutWord = (t: Token) => WORKOUT_WORDS.some((w) => t.norm.startsWith(w))
+
+/** "3 x 10", "3 σετ των 10" → one token "3x10". */
+function setTokens(list: Token[]): Token[] {
+  const out: Token[] = []
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i]
+    const by = list[i + 1]?.norm
+    const skip = SETS_WORDS.has(by ?? '') && ['των', 'απο', 'με'].includes(list[i + 2]?.norm ?? '') ? 3 : 2
+    const b = list[i + skip]
+    if (isInt(a) && b && isInt(b) && (['x', 'χ', 'επι'].includes(by ?? '') || SETS_WORDS.has(by ?? ''))) {
+      out.push({ text: `${a.text}x${b.text}`, norm: `${a.norm}x${b.norm}` })
+      i += skip
+    } else {
+      out.push(a)
+    }
+  }
+  return out
+}
+
+/** "40" → 40; "3x10" → 3 sets of 10; "10-8-6" → those sets. */
+function countOf(t: Token | undefined): { reps: number; sets?: number[] } | null {
+  if (!t) return null
+  if (/^\d+$/.test(t.norm)) {
+    const n = Number(t.norm)
+    return n >= 1 && n <= 5000 ? { reps: n } : null
+  }
+  const times = /^(\d{1,2})[xχ×*](\d{1,4})$/.exec(t.norm)
+  const sets = times
+    ? Array.from({ length: Number(times[1]) }, () => Number(times[2]))
+    : /^\d{1,4}(-\d{1,4})+$/.test(t.norm)
+      ? t.norm.split('-').map(Number)
+      : null
+  if (!sets || sets.length > 30 || sets.some((n) => n < 1)) return null
+  return { reps: sets.reduce((a, b) => a + b, 0), sets }
+}
+
+/** "40 κάμψεις, κοιλιακοί 3x20 σε 25 λεπτά": the reps of each exercise and the time; null if it isn't a workout. */
+export function parseWorkout(text: string, exercises: SpokenExercise[] = DEFAULT_SPOKEN_EXERCISES): SpokenWorkout | null {
+  const list = setTokens(tokens(text))
+  const used = new Set<number>()
+  const num = (t: Token | undefined) => (t && /^\d+([.,]\d+)?$/.test(t.norm) ? Number(t.norm.replace(',', '.')) : null)
+  let seconds = 0
+  // The time: "25:30" (minutes and seconds, as on the timer), "25 λεπτά", "μισή ώρα", "30 δευτερόλεπτα".
+  list.forEach((t, i) => {
+    const clock = /^(\d{1,2}):(\d{2})$/.exec(t.norm)
+    if (clock && !isAt(list[i - 1] ?? t)) {
+      seconds += Number(clock[1]) * 60 + Number(clock[2])
+      used.add(i)
+      return
+    }
+    const unit = HOUR.test(t.norm) ? 3600 : MINUTE.test(t.norm) ? 60 : SECOND.test(t.norm) ? 1 : 0
+    if (!unit) return
+    const n = used.has(i - 1) ? null : num(list[i - 1])
+    if (n === null && unit !== 3600) return
+    seconds += Math.round((n ?? 1) * unit)
+    used.add(i)
+    if (n !== null) used.add(i - 1)
+  })
+  const done: SpokenWorkout['exercises'] = []
+  let found = false
+  for (let i = 0; i < list.length; i++) {
+    const at = used.has(i) ? null : exerciseAt(list, i, exercises)
+    if (!at) continue
+    found = true
+    for (let w = 0; w < at.words; w++) used.add(i + w)
+    // The number before ("40 κάμψεις", "40 επαναλήψεις κάμψεις") or after ("κάμψεις 40").
+    const before = REPS_WORD.test(list[i - 1]?.norm ?? '') ? i - 2 : i - 1
+    const after = i + at.words
+    const pick = [before, after].find((k) => !used.has(k) && countOf(list[k]))
+    if (pick === undefined) continue
+    used.add(pick)
+    const count = countOf(list[pick])!
+    const same = done.find((d) => d.id === at.exercise.id)
+    if (!same) done.push({ id: at.exercise.id, label: at.exercise.label, ...count })
+    else {
+      same.reps += count.reps
+      if (same.sets && count.sets) same.sets.push(...count.sets)
+      else delete same.sets
+    }
+  }
+  if (!found && !list.some(isWorkoutWord)) return null
+  return { exercises: done, seconds }
+}
+
+/** Parts of one workout said apart ("40 κάμψεις και 20 έλξεις σε 25 λεπτά") are one workout. */
+function joinWorkouts(a: SpokenWorkout, b: SpokenWorkout): SpokenWorkout {
+  const exercises = a.exercises.map((e) => ({ ...e, ...(e.sets ? { sets: [...e.sets] } : {}) }))
+  for (const e of b.exercises) {
+    const same = exercises.find((d) => d.id === e.id)
+    if (!same) exercises.push({ ...e })
+    else {
+      same.reps += e.reps
+      if (same.sets && e.sets) same.sets.push(...e.sets)
+      else delete same.sets
+    }
+  }
+  return { exercises, seconds: a.seconds + b.seconds }
+}
+
+/** "25 λεπτά", "1 ώρα και 5 λεπτά", "12:30" (with seconds). */
+export function workoutTime(seconds: number): string {
+  if (seconds % 60 === 0) return formatMinutes(seconds / 60)
+  const m = Math.floor(seconds / 60)
+  return `${m}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+/** "40 κάμψεις και 20 έλξεις σε 25 λεπτά". */
+export function workoutText(w: SpokenWorkout): string {
+  const parts = w.exercises.filter((e) => e.reps > 0).map((e) => `${e.reps} ${e.label.toLocaleLowerCase('el')}`)
+  const list = parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} και ${parts[parts.length - 1]}`
+  return [list, w.seconds > 0 && `σε ${workoutTime(w.seconds)}`].filter(Boolean).join(' ')
+}
+
 // ---------- a whole sentence: "χθες καφές 3,50 και 1 ώρα έργο" ----------
 
 export type SentenceItem =
@@ -420,6 +596,7 @@ export type SentenceItem =
   | { kind: 'service'; said: string; minutes: number }
   | { kind: 'study'; said: string; minutes: number; note: string }
   | { kind: 'event'; said: string; event: SpokenEvent }
+  | { kind: 'workout'; said: string; workout: SpokenWorkout }
   | { kind: 'unknown'; said: string }
 
 export interface Sentence {
@@ -429,13 +606,13 @@ export interface Sentence {
 }
 
 const DAY_WORDS: Record<string, number> = { σημερα: 0, χθεσ: 1, χτεσ: 1, εχθεσ: 1, προχθεσ: 2, προχτεσ: 2 }
-type PieceKind = 'water' | 'service' | 'study' | 'event' | 'income' | 'transfer' | 'other' | 'numbers'
+type PieceKind = 'water' | 'service' | 'study' | 'event' | 'income' | 'transfer' | 'workout' | 'other' | 'numbers'
 
 const isNumber = (t: Token) => /^\d+([.,:]\d+)?$/.test(t.norm)
 const hasMoney = (list: Token[]) => list.some((t) => isCurrency(t) || DECIMAL.test(t.norm))
-const isTimeWord = (t: Token) => HOUR.test(t.norm) || MINUTE.test(t.norm)
+const isTimeWord = (t: Token) => HOUR.test(t.norm) || MINUTE.test(t.norm) || SECOND.test(t.norm)
 
-function kindOf(piece: string): PieceKind {
+function kindOf(piece: string, exercises: SpokenExercise[]): PieceKind {
   const list = tokens(piece)
   if (
     list.length > 0 &&
@@ -443,11 +620,13 @@ function kindOf(piece: string): PieceKind {
   ) {
     return 'numbers'
   }
+  if (!hasMoney(list) && hasExercise(list, exercises)) return 'workout'
   if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'service'
   if (list.some((t) => t.norm.startsWith('μελετ'))) return 'study'
   if (list.some(isTransferWord)) return 'transfer'
   if (list.some(isIncomeWord)) return 'income'
   if (looksLikeEvent(list)) return 'event'
+  if (!hasMoney(list) && list.some(isWorkoutWord) && list.some(isTimeWord)) return 'workout'
   if (!hasMoney(list) && list.some((t) => t.norm.startsWith('νερ') || t.norm.startsWith('ποτηρ'))) return 'water'
   return 'other'
 }
@@ -456,12 +635,12 @@ function kindOf(piece: string): PieceKind {
  * Splits at "και", commas (not inside "3,50"), "+" and new lines. A part that is only numbers ("30 λεπτά",
  * "50") finishes the part next to it that it fits: a time goes with έργο or μελέτη, money with an expense.
  */
-function pieces(text: string): { text: string; kind: PieceKind }[] {
+function pieces(text: string, exercises: SpokenExercise[]): { text: string; kind: PieceKind }[] {
   const raw = text
     .split(/\s*(?:[;\n+]|,(?!\d)|\s(?:και|κι|επίσης)\s)\s*/iu)
     .map((p) => p.trim())
     .filter(Boolean)
-  const kinds = raw.map(kindOf)
+  const kinds = raw.map((p) => kindOf(p, exercises))
   const out: { text: string; kind: PieceKind }[] = []
   raw.forEach((piece, i) => {
     if (kinds[i] !== 'numbers') return void out.push({ text: piece, kind: kinds[i] })
@@ -472,7 +651,9 @@ function pieces(text: string): { text: string; kind: PieceKind }[] {
     const cents = !!prev && hasMoney(tokens(prev.text)) && list.some((t) => MINUTE.test(t.norm))
     const time = !cents && list.some(isTimeWord)
     const fits = (kind: PieceKind) =>
-      time ? kind === 'service' || kind === 'study' : kind === 'other' || kind === 'income' || kind === 'transfer'
+      time
+        ? kind === 'service' || kind === 'study' || kind === 'workout'
+        : kind === 'other' || kind === 'income' || kind === 'transfer'
     if (prev && (cents || fits(prev.kind))) prev.text += ` και ${piece}`
     else if (next >= 0 && fits(kinds[next])) raw[next] = `${piece} και ${raw[next]}`
     else if (prev) prev.text += ` και ${piece}`
@@ -483,7 +664,11 @@ function pieces(text: string): { text: string; kind: PieceKind }[] {
 }
 
 /** "χθες καφές 3,50 και 1 ώρα έργο": the entries it says, in order, and the parts not understood. */
-export function parseSentence(text: string, accounts: SpokenAccount[]): Sentence {
+export function parseSentence(
+  text: string,
+  accounts: SpokenAccount[],
+  exercises: SpokenExercise[] = DEFAULT_SPOKEN_EXERCISES,
+): Sentence {
   let daysAgo = 0
   const words = halfHours(spanDates(text))
     .trim()
@@ -494,7 +679,11 @@ export function parseSentence(text: string, accounts: SpokenAccount[]): Sentence
       daysAgo = DAY_WORDS[n]
       return false
     })
-  const items = pieces(words.join(' ')).map(({ text: said, kind }): SentenceItem => {
+  const items = pieces(words.join(' '), exercises).map(({ text: said, kind }): SentenceItem => {
+    if (kind === 'workout') {
+      const workout = parseWorkout(said, exercises)
+      if (workout) return { kind, said, workout }
+    }
     if (kind === 'water') {
       const n = tokens(said).find((t) => /^\d+$/.test(t.norm))
       const glasses = n ? Number(n.norm) : 1
@@ -520,7 +709,15 @@ export function parseSentence(text: string, accounts: SpokenAccount[]): Sentence
     const expense = parseExpense(said, accounts)
     return expense ? { kind: 'expense', said, expense } : { kind: 'unknown', said }
   })
-  return { daysAgo, items }
+  // One workout, however many parts it was said in: where the first part was.
+  const joined: SentenceItem[] = []
+  let workout: Extract<SentenceItem, { kind: 'workout' }> | null = null
+  for (const item of items) {
+    if (item.kind !== 'workout') joined.push(item)
+    else if (!workout) joined.push((workout = { ...item }))
+    else Object.assign(workout, { said: `${workout.said}, ${item.said}`, workout: joinWorkouts(workout.workout, item.workout) })
+  }
+  return { daysAgo, items: joined }
 }
 
 /** What a sentence wrote, for Siri to say: "Καφές 3,50 € από Revolut, έργο 1 ώρα". */
@@ -551,6 +748,8 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
           return `μελέτη ${formatMinutes(item.minutes)}${item.note ? `, ${item.note}` : ''}`
         case 'event':
           return [item.event.title, eventWhen(item.event)].filter(Boolean).join(' ')
+        case 'workout':
+          return workoutReady(item.workout) ? `προπόνηση ${workoutText(item.workout)}` : ''
         default:
           return ''
       }

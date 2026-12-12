@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
 import { DEFAULT_SPOKEN_ACCOUNTS, parseSentence } from '../siri/phrases'
-import { entryCount, frequentItems, rememberItems, writeSentence } from './quickEntry'
+import { entryCount, frequentItems, isWritable, rememberItems, writeSentence } from './quickEntry'
 
 const NOW = new Date(2026, 11, 11, 18, 30)
 const sentence = (text: string) => parseSentence(text, DEFAULT_SPOKEN_ACCOUNTS)
@@ -14,6 +14,7 @@ beforeEach(async () => {
     db.studySessions.clear(),
     db.service.clear(),
     db.events.clear(),
+    db.workouts.clear(),
   ])
 })
 
@@ -94,6 +95,32 @@ describe('a sentence, written', () => {
     expect(events[1]).not.toHaveProperty('endDate')
     await undo()
     expect(await db.events.count()).toBe(0)
+  })
+
+  it('a workout: one, with its reps, sets and time, ending now; undo takes it out', async () => {
+    const s = sentence('χθες 3x10 κάμψεις και 12 έλξεις σε 20 λεπτά')
+    expect(entryCount(s.items)).toBe(1)
+    const undo = await writeSentence(s, 'revolut', [], NOW)
+    const [w] = await db.workouts.toArray()
+    expect(w).toMatchObject({
+      date: '2026-12-10',
+      duration: 1200,
+      reps: { pushups: 30, pullups: 12 },
+      sets: { pushups: [10, 10, 10] },
+      startedAt: new Date(2026, 11, 10, 18, 10).getTime(),
+    })
+    await undo()
+    expect(await db.workouts.count()).toBe(0)
+  })
+
+  it('a workout without its time, or its reps, is not written', async () => {
+    const s = sentence('40 κάμψεις και καφές 2')
+    expect(s.items.map((i) => isWritable(i, []))).toEqual([false, true])
+    expect(entryCount(s.items.filter((i) => isWritable(i, [])))).toBe(1)
+    await writeSentence(s, 'revolut', [], NOW)
+    expect(await db.workouts.count()).toBe(0)
+    expect(isWritable(sentence('γυμναστική 30 λεπτά').items[0], [])).toBe(false)
+    expect(isWritable(sentence('40 κάμψεις σε 10 λεπτά').items[0], ['workout'])).toBe(false)
   })
 
   it('an event over several days keeps its last day, into the new year', async () => {

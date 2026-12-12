@@ -12,6 +12,7 @@
 import {
   CATEGORY_NAMES,
   DEFAULT_SPOKEN_ACCOUNTS,
+  DEFAULT_SPOKEN_EXERCISES,
   SPOKEN_EVENT_REMINDER,
   eventDate,
   eventEnd,
@@ -22,7 +23,9 @@ import {
   parseExpense,
   parseSentence,
   sentenceText,
+  workoutReady,
   type SpokenAccount,
+  type SpokenExercise,
 } from '../../src/siri/phrases'
 import { CRYPTO_META_KEY, sealForPhones, type CryptoConfig } from '../../src/sync/seal'
 import { newSessionToken } from './auth'
@@ -184,6 +187,11 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const meta = (await readRow<{ value?: SpokenAccount[] }>(db, sub, 'meta', 'financeAccounts')).value
     return (meta?.value?.length ? meta.value : DEFAULT_SPOKEN_ACCOUNTS).filter((a) => !a.hidden)
   }
+  // The user's exercises (sealed: the app's own).
+  const loadExercises = async () => {
+    const meta = (await readRow<{ value?: SpokenExercise[] }>(db, sub, 'meta', 'workoutExercises')).value
+    return (Array.isArray(meta?.value) && meta.value.length ? meta.value : DEFAULT_SPOKEN_EXERCISES).filter((e) => !e.hidden)
+  }
   const usualOf = (accounts: SpokenAccount[]) =>
     sealed || accounts.some((a) => a.id === record.account) ? record.account : (accounts[0]?.id ?? 'revolut')
   const labelOf = (accounts: SpokenAccount[], id: string) => accounts.find((a) => a.id === id)?.label ?? (sealed ? '' : id)
@@ -203,9 +211,12 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
   if (action === 'sentence') {
     const accounts = await loadAccounts()
     const usual = usualOf(accounts)
-    const sentence = parseSentence(await spokenText(request), accounts)
-    const known = sentence.items.filter((i) => i.kind !== 'unknown')
+    const sentence = parseSentence(await spokenText(request), accounts, await loadExercises())
+    const known = sentence.items.filter((i) => i.kind !== 'unknown' && (i.kind !== 'workout' || workoutReady(i.workout)))
+    const halfWorkout = sentence.items.some((i) => i.kind === 'workout' && !workoutReady(i.workout))
+    const workoutHelp = halfWorkout ? ' Για την προπόνηση πες επαναλήψεις και χρόνο, π.χ. «40 κάμψεις σε 10 λεπτά».' : ''
     if (known.length === 0) {
+      if (halfWorkout) return { status: 200, text: workoutHelp.trim() }
       return { status: 200, text: 'Δεν κατάλαβα. Πες για παράδειγμα «καφές 3,50 και 1 ώρα έργο».' }
     }
     const day = shiftDate(date, -sentence.daysAgo)
@@ -249,13 +260,19 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
           const row = { id, title: item.event.title, date: on, allDay: !time, repeat: 'none', reminder, createdAt }
           await save('events', id, time ? { ...row, time } : endDate ? { ...row, endDate } : row)
         }
+      } else if (item.kind === 'workout') {
+        const w = item.workout
+        const reps = Object.fromEntries(w.exercises.map((e) => [e.id, e.reps]))
+        const sets = Object.fromEntries(w.exercises.filter((e) => e.sets).map((e) => [e.id, e.sets]))
+        const row = { id, date: day, startedAt: at - w.seconds * 1000, duration: w.seconds, reps, createdAt }
+        await save('workouts', id, Object.keys(sets).length ? { ...row, sets } : row)
       }
     }
     const name = (id: string | undefined) => labelOf(accounts, id ?? usual)
     const when = sentence.daysAgo === 1 ? ' για χθες' : sentence.daysAgo === 2 ? ' για προχθές' : ''
     const unknown = sentence.items.filter((i) => i.kind === 'unknown').map((i) => `«${i.said}»`)
     const missed = unknown.length ? ` Δεν κατάλαβα: ${unknown.join(', ')}.` : ''
-    return said(`Έγραψα${when}: ${sentenceText(known, name)}.${missed}`)
+    return said(`Έγραψα${when}: ${sentenceText(known, name)}.${missed}${workoutHelp}`)
   }
 
   if (action === 'expense') {

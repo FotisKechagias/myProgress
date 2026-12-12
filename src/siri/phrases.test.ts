@@ -8,6 +8,8 @@ import {
   eventDate,
   eventWhen,
   eventEnd,
+  parseWorkout,
+  workoutText,
   expenseNote,
   parseEvent,
   formatEuros,
@@ -299,6 +301,56 @@ describe('an event', () => {
 
   it("starts with the calendar form's reminders", () => {
     expect(SPOKEN_EVENT_REMINDER).toEqual({ timed: DEFAULT_TIMED_REMINDER, allDay: DEFAULT_ALL_DAY_REMINDER })
+  })
+})
+
+describe('a workout', () => {
+  const brief = (text: string, exercises?: Parameters<typeof parseWorkout>[1]) => {
+    const w = parseWorkout(text, exercises)
+    return w && `${w.exercises.map((e) => `${e.id} ${e.reps}${e.sets ? ` [${e.sets.join(',')}]` : ''}`).join(', ')} | ${w.seconds}`
+  }
+
+  it('reps of each exercise, before or after its name, and the time', () => {
+    expect(brief('40 κάμψεις σε 10 λεπτά')).toBe('pushups 40 | 600')
+    expect(brief('έλξεις 12 και κοιλιακούς 50 σε 25:30')).toBe('pullups 12, abs 50 | 1530')
+    expect(brief('σαράντα κάμψεις μισή ώρα')).toBe('pushups 40 | 1800')
+    expect(brief('20 βυθίσεις 1 λεπτό και 30 δευτερόλεπτα')).toBe('dips 20 | 90')
+    expect(brief('push ups 30')).toBe('pushups 30 | 0')
+    expect(brief('10 μονόζυγο')).toBe('pullups 10 | 0')
+  })
+
+  it('sets: "3x10", "3 x 10", "3 σετ των 12", "10-8-6"', () => {
+    expect(brief('3x10 κάμψεις')).toBe('pushups 30 [10,10,10] | 0')
+    expect(brief('κάμψεις 3 χ 10')).toBe('pushups 30 [10,10,10] | 0')
+    expect(brief('3 σετ των 12 βυθίσεις')).toBe('dips 36 [12,12,12] | 0')
+    expect(brief('έλξεις 10-8-6')).toBe('pullups 24 [10,8,6] | 0')
+  })
+
+  it("the user's own exercises, by their name in any ending", () => {
+    const own = [
+      { id: 'abs', label: 'Κοιλιακοί' },
+      { id: 'u-1', label: 'Πλάγιοι κοιλιακοί' },
+      { id: 'u-2', label: 'Squats' },
+    ]
+    expect(brief('30 πλάγιους κοιλιακούς και 20 κοιλιακούς', own)).toBe('u-1 30, abs 20 | 0')
+    expect(brief('50 squat σε 5 λεπτά', own)).toBe('u-2 50 | 300')
+    expect(parseWorkout('καφές 3', own)).toBeNull()
+  })
+
+  it('in a sentence: one workout, however it is said; money and events stay what they were', () => {
+    const one = parseSentence('40 κάμψεις, 20 έλξεις και 10 βυθίσεις σε 25 λεπτά και καφές 2', accounts).items
+    expect(one.map((i) => i.kind)).toEqual(['workout', 'expense'])
+    const w = one[0].kind === 'workout' ? one[0].workout : null
+    expect(w && workoutText(w)).toBe('40 κάμψεις, 20 έλξεις και 10 βυθίσεις σε 25 λεπτά')
+    expect(sentenceText(one, () => 'Revolut')).toBe('προπόνηση 40 κάμψεις, 20 έλξεις και 10 βυθίσεις σε 25 λεπτά, Καφές 2 € από Revolut')
+    const later = parseSentence('40 κάμψεις, 12:30', accounts).items
+    expect(later.map((i) => i.kind)).toEqual(['workout'])
+    expect(later[0].kind === 'workout' && later[0].workout.seconds).toBe(750)
+    expect(parseSentence('γυμναστική 45 λεπτά', accounts).items.map((i) => i.kind)).toEqual(['workout'])
+    expect(parseSentence('γυμναστήριο 30', accounts).items.map((i) => i.kind)).toEqual(['expense'])
+    expect(parseSentence('αύριο 18:00 γυμναστική', accounts).items.map((i) => i.kind)).toEqual(['event'])
+    // Without its time it says nothing back.
+    expect(sentenceText(parseSentence('40 κάμψεις', accounts).items, () => '')).toBe('')
   })
 })
 

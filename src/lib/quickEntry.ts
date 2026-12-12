@@ -4,7 +4,7 @@ import { db } from '../db'
 import type { AccountId, ExpenseCategory } from '../finance/model'
 import type { ModuleId } from '../modules'
 import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
-import { eventDate, eventEnd, expenseNote, type Sentence, type SentenceItem } from '../siri/phrases'
+import { eventDate, eventEnd, expenseNote, workoutReady, type Sentence, type SentenceItem } from '../siri/phrases'
 import { addDays, nowTime, toKey } from './date'
 import { readValue, writeValue } from './storage'
 
@@ -17,10 +17,13 @@ export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, Modul
   service: 'jw',
   study: 'programming',
   event: 'calendar',
+  workout: 'workout',
 }
 
 export const isWritable = (item: SentenceItem, hidden: ModuleId[]) =>
-  item.kind !== 'unknown' && !hidden.includes(ITEM_MODULE[item.kind])
+  item.kind !== 'unknown' &&
+  !hidden.includes(ITEM_MODULE[item.kind]) &&
+  (item.kind !== 'workout' || workoutReady(item.workout))
 
 /** How many rows the entries make (two glasses are two). */
 export const entryCount = (items: SentenceItem[]) =>
@@ -46,10 +49,11 @@ export async function writeSentence(
     waterLogs: [] as string[],
     studySessions: [] as string[],
     events: [] as string[],
+    workouts: [] as string[],
   }
   const serviceBefore = new Map<string, number | undefined>()
 
-  const tables = [db.transactions, db.waterLogs, db.studySessions, db.service, db.events]
+  const tables = [db.transactions, db.waterLogs, db.studySessions, db.service, db.events, db.workouts]
   await db.transaction('rw', tables, async () => {
     for (const item of sentence.items) {
       if (!isWritable(item, hidden)) continue
@@ -134,6 +138,20 @@ export async function writeSentence(
           createdAt: now.getTime(),
         })
         created.events.push(id)
+      } else if (item.kind === 'workout') {
+        const w = item.workout
+        const sets = Object.fromEntries(w.exercises.filter((e) => e.sets).map((e) => [e.id, e.sets!]))
+        await db.workouts.add({
+          id,
+          date,
+          // It ended now: it began its length ago.
+          startedAt: at - w.seconds * 1000,
+          duration: w.seconds,
+          reps: Object.fromEntries(w.exercises.map((e) => [e.id, e.reps])),
+          ...(Object.keys(sets).length ? { sets } : {}),
+          createdAt: now.getTime(),
+        })
+        created.workouts.push(id)
       }
     }
   })
@@ -142,6 +160,7 @@ export async function writeSentence(
     await db.transaction('rw', tables, async () => {
       await db.transactions.bulkDelete(created.transactions)
       await db.events.bulkDelete(created.events)
+      await db.workouts.bulkDelete(created.workouts)
       await db.waterLogs.bulkDelete(created.waterLogs)
       await db.studySessions.bulkDelete(created.studySessions)
       for (const [key, minutes] of serviceBefore) {

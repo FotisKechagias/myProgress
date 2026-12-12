@@ -204,6 +204,21 @@ describe('what Siri hears', () => {
     expect(events[1]).not.toHaveProperty('endDate')
   })
 
+  it('a workout in a sentence, with the time; without it Siri says what is missing', async () => {
+    const key = await newKey()
+    const reply = await say(key, 'sentence', '40 κάμψεις και 3x10 βυθίσεις σε 15 λεπτά')
+    expect(reply.text).toBe('Έγραψα: προπόνηση 40 κάμψεις και 30 βυθίσεις σε 15 λεπτά.')
+    const [w] = await rows('workouts')
+    expect(w).toMatchObject({ date: '2026-12-07', duration: 900, reps: { pushups: 40, dips: 30 }, sets: { dips: [10, 10, 10] } })
+    expect((await say(key, 'sentence', '40 κάμψεις')).text).toBe(
+      'Για την προπόνηση πες επαναλήψεις και χρόνο, π.χ. «40 κάμψεις σε 10 λεπτά».',
+    )
+    expect((await say(key, 'sentence', 'καφές 2 και 40 κάμψεις')).text).toBe(
+      'Έγραψα: Καφές 2 € από Revolut. Για την προπόνηση πες επαναλήψεις και χρόνο, π.χ. «40 κάμψεις σε 10 λεπτά».',
+    )
+    expect(await rows('workouts')).toHaveLength(1)
+  })
+
   it('an event over several days keeps its last day', async () => {
     const key = await newKey()
     const reply = await say(key, 'sentence', 'διακοπές από 28 έως 3/1')
