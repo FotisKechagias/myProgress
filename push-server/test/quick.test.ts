@@ -203,6 +203,16 @@ describe('what Siri hears', () => {
     expect(events[1]).not.toHaveProperty('time')
   })
 
+  it('income in a sentence is written as income', async () => {
+    const key = await newKey()
+    const reply = await say(key, 'sentence', 'μισθός 1.450 και καφές 2')
+    expect(reply.text).toBe('Έγραψα: έσοδο Μισθός 1.450 € σε Revolut, Καφές 2 € από Revolut.')
+    const txs = (await rows('transactions')).sort((a, b) => Number(b.amount) - Number(a.amount))
+    expect(txs[0]).toEqual(expect.objectContaining({ kind: 'income', amount: 145000, note: 'Μισθός', date: '2026-12-07' }))
+    expect(txs[0]).not.toHaveProperty('category')
+    expect(txs[1]).toEqual(expect.objectContaining({ kind: 'expense', amount: 200, category: 'coffee' }))
+  })
+
   it('a sealed account: what Siri writes is sealed for the phones, and it says no totals', async () => {
     const key = await newKey({ account: 'u-1' })
     const dataKey = await importDataKey(newDataKey())

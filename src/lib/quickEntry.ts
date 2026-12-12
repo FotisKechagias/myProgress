@@ -10,6 +10,7 @@ import { addDays, nowTime, toKey } from './date'
 /** The section each kind of entry belongs to: one that is hidden takes none. */
 export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, ModuleId> = {
   expense: 'finance',
+  income: 'finance',
   water: 'diet',
   service: 'jw',
   study: 'programming',
@@ -25,7 +26,7 @@ export const entryCount = (items: SentenceItem[]) =>
 
 /**
  * Writes the sentence's entries (the ones `isWritable`) and returns what undoes them all.
- * `account` is for expenses that name none.
+ * `account` is for money that names none.
  */
 export async function writeSentence(
   sentence: Sentence,
@@ -57,6 +58,19 @@ export async function writeSentence(
           id,
           kind: 'expense',
           category: e.category as ExpenseCategory,
+          amount: e.amount,
+          account: e.account ?? account,
+          date,
+          time,
+          ...(e.note ? { note: e.note } : {}),
+          createdAt: now.getTime(),
+        })
+        created.transactions.push(id)
+      } else if (item.kind === 'income') {
+        const e = item.income
+        await db.transactions.add({
+          id,
+          kind: 'income',
           amount: e.amount,
           account: e.account ?? account,
           date,

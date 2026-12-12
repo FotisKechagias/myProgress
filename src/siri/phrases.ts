@@ -224,6 +224,38 @@ export function parseExpense(text: string, accounts: SpokenAccount[]): SpokenExp
   return { amount, category, ...(note ? { note } : {}), ...(account ? { account } : {}) }
 }
 
+export interface SpokenIncome {
+  /** cents */
+  amount: number
+  /** Where it came from: "Μισθός", "Φροντιστήριο". */
+  note?: string
+  account?: string
+}
+
+/** Words that make money income instead of an expense: "μισθός 1.450", "έσοδο 50 φροντιστήριο", "πληρώθηκα 300". */
+const INCOME_STEMS = ['εσοδ', 'μισθ', 'πληρωθηκ', 'εισεπραξ', 'εισπραξ', 'επιδομ', 'μπονουσ', 'bonus']
+/** Of those, the ones that only say it is income, not where from. */
+const INCOME_ONLY = ['εσοδ', 'πληρωθηκ', 'εισεπραξ', 'εισπραξ']
+const isIncomeWord = (t: Token) => INCOME_STEMS.some((s) => t.norm.startsWith(s))
+
+/** "μισθός 1.450 Πειραιώς", "έσοδο 50 από φροντιστήριο". Null without an amount. */
+export function parseIncome(text: string, accounts: SpokenAccount[]): SpokenIncome | null {
+  const list = tokens(text)
+  const amount = takeAmount(list)
+  if (amount === null || amount <= 0 || amount > 100_000_000) return null
+  for (let i = list.length - 1; i >= 0; i--) if (isCurrency(list[i])) list.splice(i, 1)
+  let account: string | undefined
+  for (const a of accounts) {
+    if (takeWords(list, normalize(a.label).split(/\s+/), false)) {
+      account = a.id
+      break
+    }
+  }
+  const words = trimFiller(trimFiller(list).filter((t) => !INCOME_ONLY.some((s) => t.norm.startsWith(s))))
+  const note = words.map((t) => t.text).join(' ')
+  return { amount, ...(note ? { note: capitalize(note) } : {}), ...(account ? { account } : {}) }
+}
+
 /** "45 λεπτά", "1 ώρα και 30", "μιάμιση ώρα", "1:30", "2" (hours) → minutes, and the other words. Null without a time. */
 export function parseDuration(text: string): { minutes: number; rest: string } | null {
   const list = tokens(text)
@@ -299,6 +331,7 @@ export function formatMinutes(total: number): string {
 
 export type SentenceItem =
   | { kind: 'expense'; said: string; expense: SpokenExpense }
+  | { kind: 'income'; said: string; income: SpokenIncome }
   | { kind: 'water'; said: string; glasses: number }
   | { kind: 'service'; said: string; minutes: number }
   | { kind: 'study'; said: string; minutes: number; note: string }
@@ -312,7 +345,7 @@ export interface Sentence {
 }
 
 const DAY_WORDS: Record<string, number> = { σημερα: 0, χθεσ: 1, χτεσ: 1, εχθεσ: 1, προχθεσ: 2, προχτεσ: 2 }
-type PieceKind = 'water' | 'service' | 'study' | 'event' | 'other' | 'numbers'
+type PieceKind = 'water' | 'service' | 'study' | 'event' | 'income' | 'other' | 'numbers'
 
 const isNumber = (t: Token) => /^\d+([.,:]\d+)?$/.test(t.norm)
 const hasMoney = (list: Token[]) => list.some((t) => isCurrency(t) || DECIMAL.test(t.norm))
@@ -328,6 +361,7 @@ function kindOf(piece: string): PieceKind {
   }
   if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'service'
   if (list.some((t) => t.norm.startsWith('μελετ'))) return 'study'
+  if (list.some(isIncomeWord)) return 'income'
   if (looksLikeEvent(list)) return 'event'
   if (!hasMoney(list) && list.some((t) => t.norm.startsWith('νερ') || t.norm.startsWith('ποτηρ'))) return 'water'
   return 'other'
@@ -352,7 +386,7 @@ function pieces(text: string): { text: string; kind: PieceKind }[] {
     // "3 ευρώ και 50 λεπτά": cents, after an amount in euros.
     const cents = !!prev && hasMoney(tokens(prev.text)) && list.some((t) => MINUTE.test(t.norm))
     const time = !cents && list.some(isTimeWord)
-    const fits = (kind: PieceKind) => (time ? kind === 'service' || kind === 'study' : kind === 'other')
+    const fits = (kind: PieceKind) => (time ? kind === 'service' || kind === 'study' : kind === 'other' || kind === 'income')
     if (prev && (cents || fits(prev.kind))) prev.text += ` και ${piece}`
     else if (next >= 0 && fits(kinds[next])) raw[next] = `${piece} και ${raw[next]}`
     else if (prev) prev.text += ` και ${piece}`
@@ -384,6 +418,10 @@ export function parseSentence(text: string, accounts: SpokenAccount[]): Sentence
       const event = parseEvent(said)
       if (event) return { kind, said, event }
     }
+    if (kind === 'income') {
+      const income = parseIncome(said, accounts)
+      return income ? { kind, said, income } : { kind: 'unknown', said }
+    }
     if (kind === 'service' || kind === 'study') {
       const d = parseDuration(said)
       if (!d) return { kind: 'unknown', said }
@@ -404,6 +442,10 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
           const e = item.expense
           const from = accountName(e.account)
           return `${e.note ?? CATEGORY_NAMES[e.category]} ${formatEuros(e.amount)}${from ? ` από ${from}` : ''}`
+        }
+        case 'income': {
+          const from = accountName(item.income.account)
+          return `έσοδο ${item.income.note ? `${item.income.note} ` : ''}${formatEuros(item.income.amount)}${from ? ` σε ${from}` : ''}`
         }
         case 'water':
           return item.glasses === 1 ? 'ένα ποτήρι νερό' : `${item.glasses} ποτήρια νερό`

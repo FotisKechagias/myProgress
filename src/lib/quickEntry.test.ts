@@ -37,6 +37,19 @@ describe('a sentence, written', () => {
     expect(study.startedAt).toBe(new Date(2026, 11, 10, 17, 45).getTime())
   })
 
+  it('income goes to Οικονομικά as income, and undo takes it out', async () => {
+    const undo = await writeSentence(sentence('μισθός 1.450 και έσοδο 20 μετρητά'), 'piraeus', [], NOW)
+    const txs = (await db.transactions.toArray()).sort((a, b) => b.amount - a.amount)
+    expect(txs).toMatchObject([
+      { kind: 'income', amount: 145000, account: 'piraeus', note: 'Μισθός', date: '2026-12-11', time: '18:30' },
+      { kind: 'income', amount: 2000, account: 'cash' },
+    ])
+    expect(txs[0]).not.toHaveProperty('category')
+    expect(txs[1]).not.toHaveProperty('note')
+    await undo()
+    expect(await db.transactions.count()).toBe(0)
+  })
+
   it('takes them all back together, and leaves out hidden sections', async () => {
     await db.service.put({ date: '2026-12-11', minutes: 30, updatedAt: 1 })
     const undo = await writeSentence(sentence('καφές 2 και 1 ώρα έργο και νερό'), 'revolut', ['diet'], NOW)

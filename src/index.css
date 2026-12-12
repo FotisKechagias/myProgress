@@ -2239,6 +2239,48 @@ button.list-row + button.list-row {
   display: none;
 }
 
+/* More tools past the edge: it fades there, and stops fading once scrolled to the end. */
+@property --fade-l {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-r {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 28px;
+}
+
+.note-toolbar {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+}
+
+@supports (animation-timeline: scroll()) {
+  .note-toolbar {
+    animation: toolbar-edges linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+@keyframes toolbar-edges {
+  0% {
+    --fade-l: 0px;
+    --fade-r: 28px;
+  }
+  12% {
+    --fade-l: 28px;
+  }
+  88% {
+    --fade-r: 28px;
+  }
+  100% {
+    --fade-l: 28px;
+    --fade-r: 0px;
+  }
+}
+
 .tool {
   flex: none;
   display: grid;

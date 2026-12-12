@@ -29,7 +29,7 @@ const EXAMPLES: { text: string; module: ModuleId }[] = [
   { text: 'αύριο 10:00 οδοντίατρος', module: 'calendar' },
 ]
 const KIND_WORDS: Record<ModuleId, string> = {
-  finance: 'έξοδα',
+  finance: 'έξοδα και έσοδα',
   diet: 'νερό',
   jw: 'έργο',
   programming: 'μελέτη',
@@ -59,7 +59,9 @@ export default function QuickEntryPage() {
   const sentence = parseSentence(text, choices)
   const writable = sentence.items.filter((i) => isWritable(i, hidden))
   const count = entryCount(writable)
-  const needsAccount = writable.some((i) => i.kind === 'expense' && !i.expense.account)
+  const needsAccount = writable.some(
+    (i) => (i.kind === 'expense' && !i.expense.account) || (i.kind === 'income' && !i.income.account),
+  )
   const day = addDays(new Date(), -sentence.daysAgo)
   const examples = EXAMPLES.filter((e) => !hidden.includes(e.module))
   const kinds = examples.map((e) => KIND_WORDS[e.module])
@@ -79,6 +81,12 @@ export default function QuickEntryPage() {
           meta: `${formatMoney(item.expense.amount)} · ${accountLabel(item.expense.account ?? account, choices)}`,
         }
       }
+      case 'income':
+        return {
+          art: 'euro',
+          title: item.income.note ?? 'Έσοδο',
+          meta: `+${formatMoney(item.income.amount)} · έσοδο · ${accountLabel(item.income.account ?? account, choices)}`,
+        }
       case 'water':
         return { art: 'water', title: 'Νερό', meta: item.glasses === 1 ? '1 ποτήρι' : `${item.glasses} ποτήρια` }
       case 'service':
@@ -155,6 +163,7 @@ export default function QuickEntryPage() {
         <p className="group-footer">
           Γράψε ή πάτα το μικρόφωνο του πληκτρολογίου. Χώρισε με «και» ή κόμμα. Καταλαβαίνει {kinds.join(', ')}, και
           «χθες» ή «προχθές».
+          {!hidden.includes('finance') && ' Τα χρήματα είναι έξοδο, εκτός αν πεις «μισθός», «έσοδο» ή «πληρώθηκα».'}
           {!hidden.includes('calendar') && ' Ένα συμβάν θέλει μέρα ή ώρα: «αύριο», «την Τρίτη», «15/12», «στις 6».'}
         </p>
       </form>
@@ -180,7 +189,7 @@ export default function QuickEntryPage() {
           </section>
           {needsAccount && (
             <>
-              <h2 className="group-title">Λογαριασμός για τα έξοδα</h2>
+              <h2 className="group-title">Λογαριασμός</h2>
               <section className="card">
                 <AccountPicker value={account} onChange={setPicked} />
               </section>

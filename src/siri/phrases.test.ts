@@ -107,6 +107,8 @@ describe('a whole sentence', () => {
     switch (item.kind) {
       case 'expense':
         return `expense ${item.expense.amount} ${item.expense.category}${item.expense.note ? ` ${item.expense.note}` : ''}${item.expense.account ? ` @${item.expense.account}` : ''}`
+      case 'income':
+        return `income ${item.income.amount}${item.income.note ? ` ${item.income.note}` : ''}${item.income.account ? ` @${item.income.account}` : ''}`
       case 'water':
         return `water ${item.glasses}`
       case 'service':
@@ -151,6 +153,17 @@ describe('a whole sentence', () => {
     expect(parse('νερό 0,50').items).toEqual(['expense 50 other Νερό'])
     expect(parse('κάτι άσχετο και καφές 2').items).toEqual(['? κάτι άσχετο', 'expense 200 coffee'])
     expect(parse('έργο').items).toEqual(['? έργο'])
+  })
+
+  it('income: salary, "έσοδο", "πληρώθηκα"; a gift bought stays an expense', () => {
+    expect(parse('μισθός 1.450').items).toEqual(['income 145000 Μισθός'])
+    expect(parse('έσοδο 50 από φροντιστήριο μετρητά').items).toEqual(['income 5000 Φροντιστήριο @cash'])
+    expect(parse('χθες πληρώθηκα 300 ευρώ και καφές 2').items).toEqual(['income 30000', 'expense 200 coffee'])
+    expect(parse('μπόνους και 200').items).toEqual(['income 20000 Μπόνους'])
+    expect(parse('δώρο για τη Μαρία 30').items).toEqual(['expense 3000 other Δώρο για τη Μαρία'])
+    expect(parse('μισθός').items).toEqual(['? μισθός'])
+    const { items } = parseSentence('μισθός 1.450 Πειραιώς', accounts)
+    expect(sentenceText(items, (id) => accounts.find((a) => a.id === id)?.label ?? '')).toBe('έσοδο Μισθός 1.450 € σε Πειραιώς')
   })
 
   it('says back what it wrote', () => {
