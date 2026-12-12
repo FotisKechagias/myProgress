@@ -29,7 +29,12 @@ export function EventCard({ occurrence, now }: { occurrence: Occurrence; now?: D
   if (state === 'past') classes.push('is-past')
   if (state === 'now' && !event.allDay) classes.push('is-now')
   return (
-    <Link to={`/calendar/event/${event.id}`} className={classes.join(' ')} style={eventStyle(event)}>
+    <Link
+      // A repeating one opens on this time, to change or delete just this once (EventForm).
+      to={event.repeat === 'none' ? `/calendar/event/${event.id}` : `/calendar/event/${event.id}?on=${date}`}
+      className={classes.join(' ')}
+      style={eventStyle(event)}
+    >
       <span className="event-time">
         {event.allDay ? (
           'Όλη μέρα'

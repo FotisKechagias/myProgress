@@ -10,6 +10,8 @@ import {
   REPEAT_OPTIONS,
   colorVar,
   eventColor,
+  occursOn,
+  repeatLabel,
   TIMED_REMINDERS,
   weekdayIndex,
   type CalendarEvent,
@@ -17,15 +19,16 @@ import {
   type Repeat,
 } from '../../calendar/events'
 import { Icon } from '../../components/Icon'
+import Segmented from '../../components/Segmented'
 import TopBar, { SaveButton } from '../../components/TopBar'
 import { showToast } from '../../lib/toast'
 import { deleteWithUndo } from '../../lib/undo'
 import { PUSH_DEVICE_KEY, db, getMeta } from '../../db'
-import { WEEKDAYS_SHORT, fromKey, toKey } from '../../lib/date'
+import { WEEKDAYS_SHORT, addDays, formatWeekdayDayMonth, fromKey, toKey } from '../../lib/date'
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'
 
-/** /calendar/event/new and /calendar/event/:id */
+/** /calendar/event/new and /calendar/event/:id (?on=YYYY-MM-DD: the time of a repeating one that was tapped) */
 export default function EventFormPage() {
   const { id } = useParams()
   const existing = useLiveQuery(() => (id ? db.events.get(id).then((e) => e ?? null) : null), [id])
@@ -38,10 +41,19 @@ const nextFullHour = () => `${String((new Date().getHours() + 1) % 24).padStart(
 const encode = (value: number | null) => (value === null ? 'none' : String(value))
 const decode = (value: string) => (value === 'none' ? null : Number(value))
 
+type Scope = 'once' | 'all'
+
 function EventForm({ existing }: { existing?: CalendarEvent }) {
   const [params] = useSearchParams()
   const goBack = useGoBack('/calendar')
   const dateParam = params.get('date')
+  // Opened on one time of a repeating event: changes and deleting go to that time only, unless "Όλες οι φορές".
+  const onParam = params.get('on')
+  const onDay = fromKey(onParam ?? undefined)
+  const occurrence = existing && existing.repeat !== 'none' && onDay && occursOn(existing, onDay) ? onParam : null
+  const [scope, setScope] = useState<Scope>(occurrence ? 'once' : 'all')
+  const once = scope === 'once' && !!occurrence
+  const [onceDate, setOnceDate] = useState(occurrence ?? '')
 
   const [title, setTitle] = useState(existing?.title ?? '')
   const [date, setDate] = useState(existing?.date ?? (dateParam && fromKey(dateParam) ? dateParam : toKey(new Date())))
@@ -54,6 +66,7 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
   // Not picked: the title gives the colour (and the picker shows which).
   const [color, setColor] = useState<EventColor | undefined>(existing?.color)
   const [duration, setDuration] = useState<number | null>(existing?.duration ?? null)
+  const [until, setUntil] = useState<string | null>(existing?.until ?? null)
   const [error, setError] = useState<string | null>(null)
   const notificationsOn = useLiveQuery(() => getMeta(PUSH_DEVICE_KEY).then(Boolean), [])
 
@@ -68,6 +81,11 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
     if (!options.some((o) => o.value === reminder)) setReminder(on ? DEFAULT_ALL_DAY_REMINDER : DEFAULT_TIMED_REMINDER)
   }
 
+  function changeEnds(on: boolean) {
+    const from = firstDay && firstDay > new Date() ? firstDay : new Date()
+    setUntil(on ? toKey(addDays(from, 30)) : null)
+  }
+
   function toggleWeekday(day: number) {
     setWeekdays(chosenWeekdays.includes(day) ? chosenWeekdays.filter((d) => d !== day) : [...chosenWeekdays, day].sort())
   }
@@ -75,21 +93,43 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!title.trim()) return setError('Γράψε έναν τίτλο, π.χ. Γυμναστική')
-    if (!firstDay) return setError('Διάλεξε ημερομηνία')
+    if (!(once ? fromKey(onceDate) : firstDay)) return setError('Διάλεξε ημερομηνία')
     if (!allDay && !/^\d{2}:\d{2}$/.test(time)) return setError('Διάλεξε ώρα')
+    const ends = repeat !== 'none' && until ? until : undefined
+    if (!once && ends && ends < date) return setError('Η επανάληψη τελειώνει πριν ξεκινήσει')
 
-    await db.events.put({
-      id: existing?.id ?? crypto.randomUUID(),
+    const fields = {
       title: title.trim(),
-      date,
       allDay,
       time: allDay ? undefined : time,
-      repeat,
-      weekdays: repeat === 'weekly' ? chosenWeekdays : undefined,
       reminder,
       note: note.trim() || undefined,
       color,
       duration: allDay || !duration ? undefined : duration,
+    }
+    if (once && existing && occurrence) {
+      // This time becomes an event of its own, and the repeating one leaves this day out.
+      const same =
+        onceDate === occurrence &&
+        (Object.keys(fields) as (keyof typeof fields)[]).every((k) => fields[k] === existing[k])
+      if (!same)
+        await db.transaction('rw', db.events, async () => {
+          await db.events.put({ ...existing, skip: [...new Set([...(existing.skip ?? []), occurrence])] })
+          await db.events.put({ ...fields, id: crypto.randomUUID(), date: onceDate, repeat: 'none', createdAt: Date.now() })
+        })
+      showToast(same ? 'Καμία αλλαγή' : 'Άλλαξε μόνο αυτή τη φορά')
+      return goBack()
+    }
+
+    await db.events.put({
+      ...fields,
+      id: existing?.id ?? crypto.randomUUID(),
+      date,
+      repeat,
+      weekdays: repeat === 'weekly' ? chosenWeekdays : undefined,
+      until: ends,
+      // Days left out stay left out, as long as it still repeats.
+      skip: repeat !== 'none' && existing?.skip?.length ? existing.skip : undefined,
       createdAt: existing?.createdAt ?? Date.now(),
     })
     showToast('Αποθηκεύτηκε')
@@ -98,7 +138,16 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
 
   async function handleDelete() {
     if (!existing) return
-    await deleteWithUndo(db.events, existing.id, 'Το συμβάν διαγράφηκε')
+    if (once && occurrence) {
+      await db.events.put({ ...existing, skip: [...new Set([...(existing.skip ?? []), occurrence])] })
+      showToast('Διαγράφηκε μόνο αυτή τη φορά', {
+        action: { label: 'Αναίρεση', run: () => void db.events.put(existing) },
+        glyph: 'trash-fill',
+        color: 'var(--text-2)',
+      })
+      return goBack()
+    }
+    await deleteWithUndo(db.events, existing.id, existing.repeat === 'none' ? 'Το συμβάν διαγράφηκε' : 'Διαγράφηκαν όλες οι φορές')
     goBack()
   }
 
@@ -108,6 +157,25 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
       <h1 className="large-title">{existing ? 'Συμβάν' : 'Νέο συμβάν'}</h1>
 
       <form id="event-form" className="form" onSubmit={handleSubmit} noValidate>
+        {existing && occurrence && (
+          <div className="field">
+            <Segmented
+              label="Αλλαγές σε"
+              options={[
+                { value: 'once', label: 'Αυτή τη φορά' },
+                { value: 'all', label: 'Όλες οι φορές' },
+              ]}
+              value={scope}
+              onChange={setScope}
+            />
+            <p className="form-note scope-note">
+              {once
+                ? `Μόνο ${formatWeekdayDayMonth(fromKey(occurrence)!)}. Οι άλλες φορές μένουν ίδιες.`
+                : `${repeatLabel(existing)}. Οι αλλαγές πάνε σε όλες.`}
+            </p>
+          </div>
+        )}
+
         <label className="field">
           <span className="field-label">Τίτλος</span>
           <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="π.χ. Γυμναστική" />
@@ -143,8 +211,12 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
 
         <div className={allDay ? 'field' : 'field-row'}>
           <label className="field">
-            <span className="field-label">{repeat === 'none' ? 'Ημερομηνία' : 'Ξεκινά από'}</span>
-            <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+            <span className="field-label">{once || repeat === 'none' ? 'Ημερομηνία' : 'Ξεκινά από'}</span>
+            {once ? (
+              <input type="date" className="input" value={onceDate} onChange={(e) => setOnceDate(e.target.value)} />
+            ) : (
+              <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+            )}
           </label>
           {!allDay && (
             <label className="field">
@@ -167,18 +239,20 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
           </label>
         )}
 
-        <label className="field">
-          <span className="field-label">Επανάληψη</span>
-          <select className="input" value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
-            {REPEAT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!once && (
+          <label className="field">
+            <span className="field-label">Επανάληψη</span>
+            <select className="input" value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
+              {REPEAT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
-        {repeat === 'weekly' && (
+        {!once && repeat === 'weekly' && (
           <div className="field">
             <span className="field-label">Ποιες μέρες</span>
             <div className="weekday-picker">
@@ -195,6 +269,21 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
               ))}
             </div>
           </div>
+        )}
+
+        {!once && repeat !== 'none' && (
+          <>
+            <label className="switch-row">
+              <span>Τελειώνει</span>
+              <input type="checkbox" className="switch" checked={!!until} onChange={(e) => changeEnds(e.target.checked)} />
+            </label>
+            {until && (
+              <label className="field">
+                <span className="field-label">Τελευταία φορά έως</span>
+                <input type="date" className="input" value={until} onChange={(e) => setUntil(e.target.value || null)} />
+              </label>
+            )}
+          </>
         )}
 
         <label className="field">
@@ -231,7 +320,7 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
           {existing && (
             <button type="button" className="btn btn-danger" onClick={handleDelete}>
               <Icon name="trash" size={20} />
-              Διαγραφή
+              {once ? 'Διαγραφή αυτής της φοράς' : existing.repeat === 'none' ? 'Διαγραφή' : 'Διαγραφή όλων των φορών'}
             </button>
           )}
         </div>

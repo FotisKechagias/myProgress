@@ -1,4 +1,4 @@
-import { addDays, fromKey, toKey } from '../lib/date'
+import { addDays, formatDayMonth, fromKey, toKey } from '../lib/date'
 
 export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 
@@ -13,6 +13,10 @@ export interface CalendarEvent {
   repeat: Repeat
   /** For weekly events: 0 = Monday … 6 = Sunday. */
   weekdays?: number[]
+  /** Repeating events: the last day they can happen ('YYYY-MM-DD'); none = for ever. */
+  until?: string
+  /** Repeating events: days left out just that once ('YYYY-MM-DD'). */
+  skip?: string[]
   /** Minutes before the start (all-day events start at 00:00). Negative = after. null = no reminder. */
   reminder: number | null
   note?: string
@@ -86,6 +90,7 @@ export function occursOn(e: CalendarEvent, day: Date): boolean {
   const key = toKey(day)
   const first = fromKey(e.date)
   if (!first || key < e.date) return false
+  if (e.repeat !== 'none' && ((e.until && key > e.until) || e.skip?.includes(key))) return false
   switch (e.repeat) {
     case 'none':
       return key === e.date
@@ -149,8 +154,14 @@ export function eventState(e: CalendarEvent, date: string, now: Date): EventStat
   return end > now.getTime() ? 'now' : 'past'
 }
 
-/** e.g. "Κάθε Δευτέρα, Τετάρτη", or null for one-off events. */
+/** e.g. "Κάθε Δευτέρα, Τετάρτη" (+ " · έως 31 Δεκεμβρίου"), or null for one-off events. */
 export function repeatLabel(e: CalendarEvent): string | null {
+  const label = repeatOnly(e)
+  const until = fromKey(e.until)
+  return label && until ? `${label} · έως ${formatDayMonth(until)}` : label
+}
+
+function repeatOnly(e: CalendarEvent): string | null {
   const first = fromKey(e.date)
   switch (e.repeat) {
     case 'none':

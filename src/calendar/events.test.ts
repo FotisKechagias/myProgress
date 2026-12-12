@@ -60,6 +60,20 @@ describe('occursOn', () => {
     expect(on(birthday, '2027-12-05')).toBe(true)
     expect(on(birthday, '2027-11-05')).toBe(false)
   })
+
+  it('a repeating event can end, and can be left out on single days', () => {
+    const e = ev({ repeat: 'weekly', until: '2026-12-22', skip: ['2026-12-08'] })
+    expect(on(e, '2026-12-01')).toBe(true)
+    expect(on(e, '2026-12-08')).toBe(false) // left out that once
+    expect(on(e, '2026-12-15')).toBe(true)
+    expect(on(e, '2026-12-22')).toBe(true) // the last day still counts
+    expect(on(e, '2026-12-29')).toBe(false)
+    expect(occurrencesBetween([e], fromKey('2026-12-01')!, fromKey('2027-01-31')!).map((o) => o.date)).toEqual([
+      '2026-12-01',
+      '2026-12-15',
+      '2026-12-22',
+    ])
+  })
 })
 
 describe('occurrencesBetween', () => {
@@ -86,6 +100,7 @@ describe('repeatLabel', () => {
     expect(repeatLabel(ev({}))).toBeNull()
     expect(repeatLabel(ev({ repeat: 'weekly', weekdays: [2, 0] }))).toBe('Κάθε Δευτέρα, Τετάρτη')
     expect(repeatLabel(ev({ repeat: 'monthly' }))).toBe('Κάθε μήνα, στις 1')
+    expect(repeatLabel(ev({ repeat: 'daily', until: '2027-01-15' }))).toBe('Κάθε μέρα · έως 15 Ιανουαρίου')
   })
 })
 
