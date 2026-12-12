@@ -958,3 +958,44 @@ describe('money as people say it', () => {
     expect(expense('σήμερα έφαγα έξω 25')).toMatchObject({ category: 'food' })
   })
 })
+
+describe('times and days as people say them', () => {
+  const first = (text: string) => parseSentence(text, accounts).items[0]
+  const event = (text: string) => {
+    const item = first(text)
+    return item.kind === 'event' ? item.event : null
+  }
+  it('«3μμ», «9 π.μ.», «στις 7 και 45», «αύριο 10»', () => {
+    expect(event('αύριο 3μμ γιατρός')).toMatchObject({ title: 'Γιατρός', day: { inDays: 1 }, time: '15:00' })
+    expect(event('αύριο 9πμ γιατρός')).toMatchObject({ time: '09:00' })
+    expect(event('αύριο στις 7 και 45 τρένο')).toMatchObject({ title: 'Τρένο', time: '07:45' })
+    expect(event('αύριο 10 γιατρός')).toMatchObject({ title: 'Γιατρός', time: '10:00' })
+    expect(event('Τρίτη 10 γιατρός')).toMatchObject({ day: { weekday: 1 }, time: '10:00' })
+    // Not minutes: what comes after «και» is its own entry.
+    expect(parseSentence('αύριο στις 7 και 2 ποτήρια νερό', accounts).items.map((i) => i.kind)).toEqual(['unknown', 'water'])
+  })
+  it('«κάθε Δευτέρα και Τετάρτη 7-8»: from 7 to 8', () => {
+    expect(event('κάθε Δευτέρα και Τετάρτη 7-8 γυμναστική')).toMatchObject({ weekdays: [0, 2], time: '07:00', duration: 60 })
+  })
+  it('«την Παρασκευή 13»: the next Friday the 13th, else the next 13th', () => {
+    const party = event('την Παρασκευή 13 στις 8 πάρτι')
+    expect(party).toMatchObject({ title: 'Πάρτι', day: { monthDay: 13, weekday: 4 }, time: '08:00' })
+    expect(eventDate(party!.day, '2026-10-01')).toBe('2026-11-13')
+    expect(eventDate(party!.day, '2026-12-14')).toBe('2027-01-13')
+    expect(event('Παρασκευή 13 Ιουνίου γάμος')).toMatchObject({ day: { day: 13, month: 6 } })
+    expect(event('Τρίτη 8 το βράδυ πάρτι')).toMatchObject({ day: { weekday: 1 }, time: '20:00' })
+  })
+  it('a reminder without a day is the next such time: today, or tomorrow once it has passed', () => {
+    const at = (said: string, clock: string) => {
+      const item = resolveLater(parseSentence(said, accounts), clock).items[0]
+      return item.kind === 'event' ? [item.event.day, item.event.time] : null
+    }
+    expect(at('θύμισέ μου στις 9 φάρμακο', '08:00')).toEqual([{ inDays: 0 }, '09:00'])
+    expect(at('θύμισέ μου στις 9 φάρμακο', '22:30')).toEqual([{ inDays: 1 }, '09:00'])
+    expect(at('θύμισέ μου το βράδυ να πάρω τη μαμά', '12:00')).toEqual([{ inDays: 0 }, '21:00'])
+    expect(at('θύμισέ μου το πρωί να πάρω τηλέφωνο', '22:30')).toEqual([{ inDays: 1 }, '09:00'])
+    // Not a reminder, or with its day: as said.
+    expect(at('στις 9 σύσκεψη', '22:30')).toEqual([null, '09:00'])
+    expect(at('θύμισέ μου αύριο στις 9 γιατρός', '22:30')).toEqual([{ inDays: 1 }, '09:00'])
+  })
+})

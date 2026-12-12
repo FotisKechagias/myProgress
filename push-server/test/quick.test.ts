@@ -282,6 +282,17 @@ describe('what Siri hears', () => {
     ])
   })
 
+  it('a reminder without a day: the next time it comes, today or tomorrow', async () => {
+    const key = await newKey()
+    // NOW is 00:30 on 7/12 in Athens: 9:00 is still to come today, 00:15 has gone.
+    const reply = await say(key, 'sentence', 'θύμισέ μου στις 9 φάρμακο και θύμισέ μου στις 00:15 να κλειδώσω')
+    expect(reply.text).toBe('Έγραψα: Φάρμακο σήμερα στις 09:00 (θα σου το θυμίσω), Να κλειδώσω αύριο στις 00:15 (θα σου το θυμίσω).')
+    expect(await rows('events')).toEqual([
+      expect.objectContaining({ title: 'Φάρμακο', date: '2026-12-07', time: '09:00', reminder: 0 }),
+      expect.objectContaining({ title: 'Να κλειδώσω', date: '2026-12-08', time: '00:15', reminder: 0 }),
+    ])
+  })
+
   it('«σε 2 ώρες»: from the time where the phone is, never as money', async () => {
     const key = await newKey()
     // NOW is 00:30 on 7/12 in Athens.
