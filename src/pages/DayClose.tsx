@@ -14,7 +14,9 @@ import { categoryInfo, formatMoney } from '../finance/model'
 import { occurrencesBetween } from '../calendar/events'
 import { EventCard } from '../components/EventCard'
 import { CHEAT_LABEL, SLOTS } from '../diet/model'
-import { addDays, formatWeekday, formatWeekdayDayMonth, fromKey, toKey } from '../lib/date'
+import { addDays, formatDayMonthNumeric, formatWeekday, formatWeekdayDayMonth, fromKey, toKey } from '../lib/date'
+import PrioritiesCard from '../components/PrioritiesCard'
+import { getPriorities, mondayKey, nextMondayKey } from '../lib/priorities'
 import { daysLeftInMonth } from '../lib/goals'
 import { formatHM } from '../lib/duration'
 import { getHiddenModules } from '../lib/hiddenModules'
@@ -32,7 +34,8 @@ export default function DayClose() {
   const todayKey = toKey(new Date())
   const data = useLiveQuery(async () => {
     const tomorrow = addDays(fromKey(todayKey)!, 1)
-    const [txs, service, study, workouts, alerts, plan, read, hidden, events, planned, meals] = await Promise.all([
+    const today = fromKey(todayKey)!
+    const [txs, service, study, workouts, alerts, plan, read, hidden, events, planned, meals, priorities] = await Promise.all([
       transactionsBetween(todayKey, todayKey),
       db.service.get(todayKey),
       studyBetween(todayKey, todayKey),
@@ -44,6 +47,7 @@ export default function DayClose() {
       db.events.toArray(),
       db.mealPlan.where('date').equals(toKey(tomorrow)).toArray(),
       db.meals.toArray(),
+      getPriorities(mondayKey(today)),
     ])
     // Tomorrow's meals in the order of the day: "Πρωινό: Βρώμη".
     const mealName = new Map(meals.map((m) => [m.id, m.name]))
@@ -66,9 +70,14 @@ export default function DayClose() {
       tomorrow,
       tomorrowEvents: occurrencesBetween(events, tomorrow, tomorrow),
       tomorrowMeals,
+      // The week's priorities to tick off; on a Sunday, next week's to set or look over.
+      hasPriorities: priorities.length > 0,
+      planNext: today.getDay() === 0,
     }
   }, [todayKey])
   if (!data) return null
+  const monday = mondayKey(fromKey(todayKey)!)
+  const nextMonday = nextMondayKey(fromKey(todayKey)!)
   // Sections the user hid are left out here too.
   const show = (id: ModuleId) => !data.hidden.includes(id)
 
@@ -185,6 +194,22 @@ export default function DayClose() {
               </Link>
             )}
           </section>
+        </>
+      )}
+
+      {data.hasPriorities && (
+        <>
+          <h2 className="section-title">Οι προτεραιότητες της εβδομάδας</h2>
+          <PrioritiesCard monday={monday} label="Οι προτεραιότητες της εβδομάδας" />
+        </>
+      )}
+      {data.planNext && (
+        <>
+          <h2 className="section-title">
+            Η επόμενη εβδομάδα{' '}
+            <span className="section-meta">από {formatDayMonthNumeric(fromKey(nextMonday)!)}</span>
+          </h2>
+          <PrioritiesCard monday={nextMonday} label="Οι προτεραιότητες της επόμενης εβδομάδας" />
         </>
       )}
 

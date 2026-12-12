@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.0.0',
+    things: [
+      {
+        art: 'target',
+        title: 'Οι προτεραιότητες στο κλείσιμο της ημέρας',
+        text: 'Το βράδυ τσεκάρεις όσες έγιναν. Την Κυριακή γράφεις εκεί και τις προτεραιότητες της επόμενης εβδομάδας.',
+        to: '/day-close',
+      },
+    ],
+  },
+  {
     version: '0.99.0',
     things: [
       {
