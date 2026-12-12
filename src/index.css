@@ -2164,6 +2164,11 @@ button.list-row + button.list-row {
   background: var(--surface-2);
 }
 
+.note-icon--pinned {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
 .breadcrumb {
   display: flex;
   flex-wrap: wrap;

@@ -19,6 +19,8 @@ export interface Note {
   content: unknown
   /** Plain text of the document, for search and previews. */
   text: string
+  /** Kept at the top of its folder. */
+  pinned?: boolean
   createdAt: number
   updatedAt: number
 }

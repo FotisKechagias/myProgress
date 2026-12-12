@@ -12,6 +12,7 @@ import { db } from '../../db'
 import { accentStyle } from '../../modules'
 import { areaInfo, notePlace } from '../../notes/areas'
 import { deleteWithUndo } from '../../lib/undo'
+import { showToast } from '../../lib/toast'
 import { saveNote } from '../../notes/data'
 import { imageToDataUrl } from '../../notes/images'
 import type { Note } from '../../notes/model'
@@ -62,6 +63,7 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [title, setTitle] = useState(initial.title)
   const [status, setStatus] = useState<'saved' | 'saving' | null>(stored ? 'saved' : null)
+  const [pinned, setPinned] = useState(!!initial.pinned)
 
   const flush = useCallback(() => {
     clearTimeout(timer.current)
@@ -114,6 +116,15 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
     editorProps: { attributes: { class: 'note-body', 'aria-label': 'Κείμενο σημείωσης' } },
   })
 
+  // Pinning is not an edit: the note keeps its place in time ("Χθες").
+  function togglePin() {
+    const next = !pinned
+    setPinned(next)
+    latest.current = { ...latest.current, pinned: next }
+    void db.notes.update(initial.id, { pinned: next })
+    showToast(next ? 'Καρφιτσώθηκε στην κορυφή' : 'Ξεκαρφιτσώθηκε', { glyph: 'push-pin-fill', color: 'var(--accent)' })
+  }
+
   async function remove() {
     clearTimeout(timer.current)
     if (isStored.current) {
@@ -138,6 +149,11 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
             </span>
             <MoreMenu
               items={[
+                status === 'saved' && {
+                  label: pinned ? 'Ξεκαρφίτσωμα' : 'Καρφίτσωμα',
+                  icon: pinned ? 'unpin' : 'pin',
+                  onClick: togglePin,
+                },
                 status === 'saved' && { label: 'Μετακίνηση', icon: 'folder', to: `/notes/${initial.id}/move` },
                 { label: 'Διαγραφή', icon: 'trash', danger: true, onClick: () => void remove() },
               ]}

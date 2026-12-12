@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate } from 'react-router'
-import { Icon } from '../components/Icon'
+import { Glyph, Icon } from '../components/Icon'
 import NameSheet from '../components/NameSheet'
 import { relativeDayLabel, toKey } from '../lib/date'
 import { areaInfo } from './areas'
@@ -15,9 +15,15 @@ export function NoteRow({ note }: { note: Note }) {
   const ticks = checklist(note.content)
   return (
     <Link to={`/notes/${note.id}`} className="list-row">
-      <span className="note-icon">
-        <Icon name="note" size={18} />
-      </span>
+      {note.pinned ? (
+        <span className="note-icon note-icon--pinned" aria-label="Καρφιτσωμένη">
+          <Glyph name="push-pin-fill" size={17} />
+        </span>
+      ) : (
+        <span className="note-icon">
+          <Icon name="note" size={18} />
+        </span>
+      )}
       <span className="list-text">
         <span className="list-title">{noteTitle(note)}</span>
         <span className="list-meta">
@@ -60,6 +66,8 @@ export default function FolderView({ area, folderId, onNewFolder }: FolderViewPr
   const info = areaInfo(area)
   const subfolders = data.folders.filter((f) => f.parentId === folderId)
   const notes = data.notes.filter((n) => n.folderId === folderId)
+  const pinned = notes.filter((n) => n.pinned)
+  const others = notes.filter((n) => !n.pinned)
   const contents = (id: string) => {
     const folders = data.folders.filter((f) => f.parentId === id).length
     const count = data.notes.filter((n) => n.folderId === id).length
@@ -81,6 +89,17 @@ export default function FolderView({ area, folderId, onNewFolder }: FolderViewPr
         Νέα σημείωση
       </button>
 
+      {pinned.length > 0 && (
+        <>
+          <h2 className="section-title">Καρφιτσωμένες</h2>
+          <section className="card list-card">
+            {pinned.map((n) => (
+              <NoteRow key={n.id} note={n} />
+            ))}
+          </section>
+        </>
+      )}
+
       {subfolders.length === 0 && notes.length === 0 && (
         <section className="card empty">
           <Art name="memo" size={64} className="empty-art" />
@@ -101,7 +120,7 @@ export default function FolderView({ area, folderId, onNewFolder }: FolderViewPr
       )}
 
       {subfolders.length > 0 && (
-        <section className="card list-card">
+        <section className={pinned.length ? 'card list-card section-gap' : 'card list-card'}>
           {subfolders.map((f) => (
             <Link key={f.id} to={info.folderPath(f.id)} className="list-row">
               <span className="folder-icon">
@@ -117,12 +136,15 @@ export default function FolderView({ area, folderId, onNewFolder }: FolderViewPr
         </section>
       )}
 
-      {notes.length > 0 && (
-        <section className="card list-card section-gap">
-          {notes.map((n) => (
-            <NoteRow key={n.id} note={n} />
-          ))}
-        </section>
+      {others.length > 0 && (
+        <>
+          {pinned.length > 0 && <h2 className="section-title">Σημειώσεις</h2>}
+          <section className={pinned.length ? 'card list-card' : 'card list-card section-gap'}>
+            {others.map((n) => (
+              <NoteRow key={n.id} note={n} />
+            ))}
+          </section>
+        </>
       )}
     </>
   )

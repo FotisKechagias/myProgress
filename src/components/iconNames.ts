@@ -61,3 +61,5 @@ export type IconName =
   | 'flame'
   | 'dice'
   | 'checklist'
+  | 'pin'
+  | 'unpin'
