@@ -931,3 +931,30 @@ describe('water in litres, study by subject, meals by the part of the day', () =
     for (const said of ['είμαι πτώμα', 'ήμουν ψόφια', 'ξεθεωμένος']) expect(first(said)).toMatchObject({ feeling: { energy: 1 } })
   })
 })
+
+describe('money as people say it', () => {
+  const first = (text: string) => parseSentence(text, accounts).items[0]
+  it('«δυόμισι», «ενάμισι», «πεντέμισι» as written', () => {
+    expect(expense('καφές δυόμισι ευρώ')).toMatchObject({ amount: 250 })
+    expect(expense('κρασί πεντέμισι')).toMatchObject({ amount: 550 })
+    expect(first('έργο δυόμισι ώρες')).toMatchObject({ kind: 'service', minutes: 150 })
+    expect(first('μελέτη ενάμισι ώρα')).toMatchObject({ kind: 'study', minutes: 90 })
+  })
+  it('«με κάρτα» is how it was paid, not what', () => {
+    expect(expense('σούπερ μάρκετ 23,40 με κάρτα')).toEqual({ amount: 2340, category: 'supermarket' })
+    expect(expense('βενζίνη 30 με την κάρτα')).toMatchObject({ note: 'Βενζίνη' })
+    expect(expense('κάρτα κινητού 10')).toMatchObject({ note: 'Κάρτα κινητού' })
+  })
+  it('the ATM is a withdrawal', () => {
+    expect(first('πήρα 20 από το ΑΤΜ')).toMatchObject({ kind: 'transfer', transfer: { amount: 2000, to: 'cash', note: 'Ανάληψη' } })
+    expect(first('ATM 50 από Πειραιώς')).toMatchObject({ transfer: { from: 'piraeus', to: 'cash' } })
+  })
+  it('won or given back is income; a return ticket is not', () => {
+    expect(first('κέρδισα 20 στο λαχείο')).toMatchObject({ kind: 'income', income: { amount: 2000, note: 'Λαχείο' } })
+    expect(first('επιστροφή φόρου 120')).toMatchObject({ kind: 'income', income: { note: 'Επιστροφή φόρου' } })
+    expect(first('εισιτήριο επιστροφής 20').kind).toBe('expense')
+  })
+  it('eaten out is food', () => {
+    expect(expense('σήμερα έφαγα έξω 25')).toMatchObject({ category: 'food' })
+  })
+})

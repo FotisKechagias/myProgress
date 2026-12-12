@@ -47,7 +47,7 @@ const CATEGORY_WORDS: [SpokenCategory, string[]][] = [
   ],
   [
     'food',
-    ['φαγητ', 'φαγακι', 'σουβλακ', 'πιτσ', 'γυρο', 'burger', 'μπεργκερ', 'μπουργκερ', 'εστιατορ', 'ταβερν', 'delivery', 'ντελιβερ', 'efood', 'wolt', 'κρεπ', 'τοστ', 'τυροπιτ', 'σπανακοπιτ', 'κουλουρ', 'σαντουιτσ', 'μεσημεριαν', 'βραδιν', 'πρωιν', 'σνακ', 'γλυκ', 'παγωτ', 'αρτοποι', 'φουρν'],
+    ['φαγητ', 'φαγακι', 'σουβλακ', 'πιτσ', 'γυρο', 'burger', 'μπεργκερ', 'μπουργκερ', 'εστιατορ', 'ταβερν', 'delivery', 'ντελιβερ', 'efood', 'wolt', 'κρεπ', 'τοστ', 'τυροπιτ', 'σπανακοπιτ', 'κουλουρ', 'σαντουιτσ', 'μεσημεριαν', 'βραδιν', 'πρωιν', 'σνακ', 'γλυκ', 'παγωτ', 'αρτοποι', 'φουρν', 'εφαγ', 'φαγαμ'],
   ],
   [
     'entertainment',
@@ -87,6 +87,10 @@ const TENS: Record<string, number> = {
 }
 const HALVES: Record<string, string> = {
   μιση: '0,5', μισο: '0,5', μιαμιση: '1,5', εναμιση: '1,5', δυομιση: '2,5', τρισημιση: '3,5', τρεισημιση: '3,5',
+  // As usually written: "ενάμισι", "δυόμισι", "τρεισήμισι", … "δεκάμισι".
+  εναμισι: '1,5', μιαμισι: '1,5', δυομισι: '2,5', τρισημισι: '3,5', τρεισημισι: '3,5', τεσσερισημισι: '4,5',
+  τεσσερεισημισι: '4,5', πεντεμισι: '5,5', εξημισι: '6,5', εξιμισι: '6,5', εφταμισι: '7,5', επταμισι: '7,5',
+  οχτωμισι: '8,5', οκτωμισι: '8,5', εννιαμισι: '9,5', δεκαμισι: '10,5',
 }
 
 interface Token {
@@ -218,6 +222,16 @@ function takeShared(text: string): { rest: string; people: number | null } {
 export const expenseNote = (e: SpokenExpense): string | undefined =>
   [e.note, e.shared && `σύνολο ${formatEuros(e.shared.total)} ÷ ${e.shared.people}`].filter(Boolean).join(' · ') || undefined
 
+/** "με κάρτα", "με την κάρτα": how it was paid, not what was bought ("κάρτα κινητού 10" stays). */
+function dropCard(list: Token[]): void {
+  const at = list.findIndex((t) => /^καρτα$/.test(t.norm))
+  if (at < 0) return
+  let from = at
+  if (/^(την|τη)$/.test(list[from - 1]?.norm ?? '')) from--
+  if (list[from - 1]?.norm !== 'με') return
+  list.splice(from - 1, at - from + 2)
+}
+
 /** "καφές 3,50", "φρέντο 3,5 μετρητά", "πίτσα 30 μοιρασμένο σε 3". Null without an amount. */
 /**
  * Words the user taught, normalized ("δωρο" → entertainment): changed on the + page, kept in meta
@@ -266,6 +280,7 @@ export function parseExpense(text: string, accounts: SpokenAccount[], learned: L
       break
     }
   }
+  dropCard(list)
 
   const words = trimFiller(list)
   const found = findCategory(words, learned)
@@ -294,10 +309,11 @@ export interface SpokenIncome {
 }
 
 /** Words that make money income instead of an expense: "μισθός 1.450", "έσοδο 50 φροντιστήριο", "πληρώθηκα 300". */
-const INCOME_STEMS = ['εσοδ', 'μισθ', 'πληρωθηκ', 'εισεπραξ', 'εισπραξ', 'επιδομ', 'μπονουσ', 'bonus']
+const INCOME_STEMS = ['εσοδ', 'μισθ', 'πληρωθηκ', 'εισεπραξ', 'εισπραξ', 'επιδομ', 'μπονουσ', 'bonus', 'κερδισ']
 /** Of those, the ones that only say it is income, not where from. */
-const INCOME_ONLY = ['εσοδ', 'πληρωθηκ', 'εισεπραξ', 'εισπραξ']
-const isIncomeWord = (t: Token) => INCOME_STEMS.some((s) => t.norm.startsWith(s))
+const INCOME_ONLY = ['εσοδ', 'πληρωθηκ', 'εισεπραξ', 'εισπραξ', 'κερδισ']
+/** "επιστροφή φόρου 120": money back (not "εισιτήριο επιστροφής"). */
+const isIncomeWord = (t: Token) => INCOME_STEMS.some((s) => t.norm.startsWith(s)) || t.norm === 'επιστροφη'
 /** "μου έδωσαν 50 δώρο", "μου έστειλε 20 η γιαγιά": money given to me, so income. */
 const GIVEN_VERBS = new Set(['εδωσαν', 'εδωσε', 'εστειλαν', 'εστειλε', 'επεστρεψαν', 'επεστρεψε', 'εβαλαν', 'εβαλε', 'εφερε', 'εφεραν', 'χαρισε', 'χαρισαν'])
 const givenAt = (list: Token[]) => list.findIndex((t, i) => t.norm === 'μου' && GIVEN_VERBS.has(list[i + 1]?.norm ?? ''))
@@ -339,8 +355,10 @@ export interface SpokenTransfer {
 /** Said before an account it goes to: "στα μετρητά", "στη Revolut", "προς Πειραιώς". */
 const TO_WORDS = new Set(['σε', 'στη', 'στην', 'στο', 'στον', 'στα', 'προσ'])
 const isDepositWord = (t: Token) => /^(καταθεσ|κατεθεσ)/.test(t.norm)
+/** "ανάληψη 50", "πήρα 50 από το ATM": to cash. */
+const isWithdrawalWord = (t: Token) => t.norm.startsWith('αναληψ') || t.norm === 'atm' || t.norm === 'ατμ'
 const isTransferWord = (t: Token) =>
-  t.norm.startsWith('αναληψ') || isDepositWord(t) || (t.norm.startsWith('μεταφορ') && !t.norm.startsWith('μεταφορικ'))
+  isWithdrawalWord(t) || isDepositWord(t) || (t.norm.startsWith('μεταφορ') && !t.norm.startsWith('μεταφορικ'))
 /** "έβαλα 200 στη Revolut": money put in an account (not "έβαλα βενζίνη 40"). */
 const isPutIn = (list: Token[], accounts: SpokenAccount[]) =>
   list.some((t) => t.norm === 'εβαλα' || t.norm === 'εβαλαμε') &&
@@ -357,7 +375,7 @@ export function parseTransfer(text: string, accounts: SpokenAccount[]): SpokenTr
   const list = tokens(text)
   const amount = takeAmount(list)
   if (amount === null || amount <= 0 || amount > 100_000_000) return null
-  const withdrawal = list.some((t) => t.norm.startsWith('αναληψ'))
+  const withdrawal = list.some(isWithdrawalWord)
   // Money put in an account: from cash, unless said where from.
   const deposit = !withdrawal && list.some((t) => isDepositWord(t) || t.norm === 'εβαλα' || t.norm === 'εβαλαμε')
   // Accounts named, in order, with the word before each ("από", "στα").
