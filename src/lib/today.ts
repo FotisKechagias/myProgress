@@ -1,5 +1,5 @@
 // What the home page's widgets show: today's things to do, from every section.
-import { eventState, occurrencesBetween, type CalendarEvent, type Occurrence } from '../calendar/events'
+import { eventState, occurrencesBetween, startsOnly, type CalendarEvent, type Occurrence } from '../calendar/events'
 import { DAY_CLOSED_KEY, db, getMeta } from '../db'
 import { CHEAT_LABEL, SLOTS, type Meal, type MealSlot } from '../diet/model'
 import { countYes, waterLogsFor } from '../diet/water'
@@ -105,7 +105,7 @@ const UPCOMING_DAYS = 14
 
 /** The first event after `day`, in the next two weeks (all-day ones first, then by time); null if none. */
 export const nextAfter = (events: CalendarEvent[], day: Date): Occurrence | null =>
-  occurrencesBetween(events, addDays(day, 1), addDays(day, UPCOMING_DAYS))[0] ?? null
+  startsOnly(occurrencesBetween(events, addDays(day, 1), addDays(day, UPCOMING_DAYS)))[0] ?? null
 
 /** "Αύριο", or the day: "Σάβ 12". */
 export function dayLabel(date: string, todayKey: string): string {

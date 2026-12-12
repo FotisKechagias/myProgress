@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.71.0',
+    things: [
+      {
+        art: 'beach',
+        title: 'Συμβάντα πολλών ημερών',
+        text: 'Για ταξίδι ή διακοπές: «Όλη μέρα» και μετά «Πολλές μέρες». Φαίνεται κάθε μέρα («Μέρα 3 από 5») και μία φορά στα Ερχόμενα.',
+        to: '/calendar/event/new',
+      },
+    ],
+  },
+  {
     version: '0.70.0',
     things: [
       {

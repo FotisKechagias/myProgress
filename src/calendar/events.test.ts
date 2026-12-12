@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { fromKey } from '../lib/date'
 import {
   EVENT_COLORS,
+  daysFrom,
   endTime,
   eventColor,
   eventState,
   occurrencesBetween,
   occursOn,
   repeatLabel,
+  spanLabel,
+  startsOnly,
   yearsLabel,
   yearsOn,
   timeLabel,
@@ -145,5 +148,35 @@ describe('years of a yearly event', () => {
     expect(yearsOn({ repeat: 'yearly', date: '2026-12-16' }, '2026-12-16')).toBeNull()
     expect(yearsOn({ repeat: 'weekly', date: '1994-12-16' }, '2026-12-16')).toBeNull()
     expect([1, 32].map(yearsLabel)).toEqual(['1 χρόνος', '32 χρόνια'])
+  })
+})
+describe('several days', () => {
+  const trip = ev({ title: 'Διακοπές', date: '2026-12-20', endDate: '2026-12-27', allDay: true, time: undefined })
+
+  it('happens on every day from the first to the last', () => {
+    expect(['2026-12-19', '2026-12-20', '2026-12-23', '2026-12-27', '2026-12-28'].map((d) => on(trip, d))).toEqual([
+      false,
+      true,
+      true,
+      true,
+      false,
+    ])
+    // Only one-off all-day events go over several days.
+    expect(on({ ...trip, allDay: false, time: '10:00' }, '2026-12-23')).toBe(false)
+    expect(on({ ...trip, repeat: 'yearly' }, '2026-12-23')).toBe(false)
+  })
+
+  it('says how long, then which day it is', () => {
+    expect(spanLabel(trip, '2026-12-20')).toBe('8 μέρες · έως 27 Δεκεμβρίου')
+    expect(spanLabel(trip, '2026-12-22')).toBe('Μέρα 3 από 8')
+    expect(spanLabel(ev({}), '2026-12-01')).toBeNull()
+    // Over the clock change at the end of October.
+    expect(daysFrom('2026-10-24', '2026-10-26')).toBe(2)
+  })
+
+  it('comes up once in what is coming, on its first day', () => {
+    const list = occurrencesBetween([trip, ev({ date: '2026-12-22' })], fromKey('2026-12-19')!, fromKey('2026-12-24')!)
+    expect(list.filter((o) => o.event === trip)).toHaveLength(5)
+    expect(startsOnly(list).map((o) => `${o.event.title} ${o.date}`)).toEqual(['Διακοπές 2026-12-20', 'Γυμναστική 2026-12-22'])
   })
 })

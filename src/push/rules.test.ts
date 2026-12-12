@@ -55,6 +55,9 @@ describe('eventRules', () => {
     expect(dayBefore[0].push.body).toBe('Αύριο, όλη μέρα')
     const birthday = ev({ date: '1994-12-03', allDay: true, time: undefined, repeat: 'yearly', reminder: -540 })
     expect(eventRules([birthday], now)[0].push.body).toBe('Σήμερα, όλη μέρα · 32 χρόνια')
+    // Several days: one reminder, for the first.
+    const trip = ev({ date: '2026-12-03', endDate: '2026-12-06', allDay: true, time: undefined, reminder: -540 })
+    expect(eventRules([trip], now).map((r) => r.id)).toEqual(['event-gym-2026-12-03'])
     const placed = eventRules([ev({ place: 'Ερμού 10' })], new Date(2026, 11, 1, 10, 0))
     expect(placed[0].push.body).toBe('Σε 15 λεπτά · 18:00 · Ερμού 10')
   })

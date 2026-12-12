@@ -1,4 +1,4 @@
-import { occurrencesBetween, startOn, yearsLabel, yearsOn, type CalendarEvent } from '../calendar/events'
+import { occurrencesBetween, startOn, startsOnly, yearsLabel, yearsOn, type CalendarEvent } from '../calendar/events'
 import { db, getMeta, setMeta } from '../db'
 import type { WaterLog } from '../diet/model'
 import { waterLogsFor, waterPausedUntil, type WaterPref } from '../diet/water'
@@ -237,7 +237,7 @@ export function eventRules(events: CalendarEvent[], now: Date): Rule[] {
   const until = now.getTime() + HORIZON_DAYS * DAY
   const rules: Rule[] = []
   // A reminder can come the day before, so look one day past the horizon.
-  for (const { event, date } of occurrencesBetween(withReminder, today, addDays(today, HORIZON_DAYS + 1))) {
+  for (const { event, date } of startsOnly(occurrencesBetween(withReminder, today, addDays(today, HORIZON_DAYS + 1)))) {
     const reminder = event.reminder ?? 0
     const at = startOn(event, date).getTime() - reminder * MINUTE
     if (at <= now.getTime() || at > until) continue

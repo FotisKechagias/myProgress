@@ -9,7 +9,9 @@ import {
   EVENT_COLORS,
   REPEAT_OPTIONS,
   colorVar,
+  daysFrom,
   eventColor,
+  isMultiDay,
   mapsLink,
   occursOn,
   repeatLabel,
@@ -82,10 +84,14 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
   const [color, setColor] = useState<EventColor | undefined>(base?.color)
   const [duration, setDuration] = useState<number | null>(base?.duration ?? null)
   const [until, setUntil] = useState<string | null>(base?.until ?? null)
+  // Several days (one-off, all day): kept as how many days after the first, so a new first day keeps the length.
+  const [extraDays, setExtraDays] = useState(base && isMultiDay(base) ? daysFrom(base.date, base.endDate!) : 0)
   const [error, setError] = useState<string | null>(null)
   const notificationsOn = useLiveQuery(() => getMeta(PUSH_DEVICE_KEY).then(Boolean), [])
 
   const firstDay = fromKey(date)
+  const multiDay = allDay && repeat === 'none' && !once
+  const endDate = firstDay && extraDays > 0 ? toKey(addDays(firstDay, extraDays)) : null
   // A weekly event with no days picked repeats on its first day's weekday.
   const chosenWeekdays = weekdays.length ? weekdays : firstDay ? [weekdayIndex(firstDay)] : []
   const reminderOptions = allDay ? ALL_DAY_REMINDERS : TIMED_REMINDERS
@@ -111,6 +117,7 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
     if (!(once ? fromKey(onceDate) : firstDay)) return setError('Διάλεξε ημερομηνία')
     if (!allDay && !/^\d{2}:\d{2}$/.test(time)) return setError('Διάλεξε ώρα')
     const ends = repeat !== 'none' && until ? until : undefined
+    const lastDay = multiDay && endDate ? endDate : undefined
     if (!once && ends && ends < date) return setError('Η επανάληψη τελειώνει πριν ξεκινήσει')
 
     const fields = {
@@ -144,6 +151,7 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
       repeat,
       weekdays: repeat === 'weekly' ? chosenWeekdays : undefined,
       until: ends,
+      endDate: lastDay,
       // Days left out stay left out, as long as it still repeats.
       skip: repeat !== 'none' && existing?.skip?.length ? existing.skip : undefined,
       createdAt: existing?.createdAt ?? Date.now(),
@@ -267,6 +275,35 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
             </label>
           )}
         </div>
+
+        {multiDay && (
+          <>
+            <label className="switch-row">
+              <span>Πολλές μέρες</span>
+              <input
+                type="checkbox"
+                className="switch"
+                checked={extraDays > 0}
+                onChange={(e) => setExtraDays(e.target.checked ? 2 : 0)}
+              />
+            </label>
+            {endDate && (
+              <label className="field">
+                <span className="field-label">Έως και</span>
+                <input
+                  type="date"
+                  className="input"
+                  value={endDate}
+                  min={date}
+                  onChange={(e) => {
+                    if (e.target.value && fromKey(e.target.value)) setExtraDays(Math.max(0, daysFrom(date, e.target.value)))
+                  }}
+                />
+                <span className="form-note">{extraDays + 1} μέρες, π.χ. ένα ταξίδι ή διακοπές.</span>
+              </label>
+            )}
+          </>
+        )}
 
         {!allDay && (
           <label className="field">

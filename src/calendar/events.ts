@@ -26,6 +26,8 @@ export interface CalendarEvent {
   color?: EventColor
   /** Minutes, for timed events: "10:00–11:30". */
   duration?: number
+  /** One-off all-day events over several days (a trip, holidays): the last day, 'YYYY-MM-DD'. */
+  endDate?: string
   createdAt: number
 }
 
@@ -98,7 +100,7 @@ export function occursOn(e: CalendarEvent, day: Date): boolean {
   if (e.repeat !== 'none' && ((e.until && key > e.until) || e.skip?.includes(key))) return false
   switch (e.repeat) {
     case 'none':
-      return key === e.date
+      return key === e.date || (isMultiDay(e) && key > e.date && key <= e.endDate!)
     case 'daily':
       return true
     case 'weekly':
@@ -109,6 +111,25 @@ export function occursOn(e: CalendarEvent, day: Date): boolean {
       return day.getDate() === first.getDate() && day.getMonth() === first.getMonth()
   }
 }
+
+/** A one-off all-day event over more than one day. */
+export const isMultiDay = (e: Pick<CalendarEvent, 'repeat' | 'allDay' | 'endDate' | 'date'>) =>
+  e.repeat === 'none' && e.allDay && !!e.endDate && e.endDate > e.date
+
+const DAY_MS = 86_400_000
+/** Days from one 'YYYY-MM-DD' to another (noon to noon, so clock changes do not matter). */
+export const daysFrom = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00`) - Date.parse(`${from}T12:00`)) / DAY_MS)
+
+/** "8 μέρες · έως 27 Δεκεμβρίου" on its first day, "Μέρα 3 από 8" after; null for single-day events. */
+export function spanLabel(e: CalendarEvent, date: string): string | null {
+  if (!isMultiDay(e)) return null
+  const total = daysFrom(e.date, e.endDate!) + 1
+  if (date <= e.date) return `${total} μέρες · έως ${formatDayMonth(fromKey(e.endDate)!)}`
+  return `Μέρα ${daysFrom(e.date, date) + 1} από ${total}`
+}
+
+/** Leaves out the later days of multi-day events: for what is coming, and for reminders (they start once). */
+export const startsOnly = (list: Occurrence[]) => list.filter((o) => !isMultiDay(o.event) || o.date === o.event.date)
 
 /** All-day events first, then by time. */
 function compareEvents(a: CalendarEvent, b: CalendarEvent) {
@@ -159,7 +180,6 @@ export function eventState(e: CalendarEvent, date: string, now: Date): EventStat
   return end > now.getTime() ? 'now' : 'past'
 }
 
-/** e.g. "Κάθε Δευτέρα, Τετάρτη" (+ " · έως 31 Δεκεμβρίου"), or null for one-off events. */
 /** A yearly event first set in an earlier year (a birthday with the year of birth): how many years on that day. */
 export function yearsOn(e: Pick<CalendarEvent, 'repeat' | 'date'>, date: string): number | null {
   if (e.repeat !== 'yearly') return null
@@ -175,6 +195,7 @@ export function titleWithYears(e: Pick<CalendarEvent, 'title' | 'repeat' | 'date
   return years ? `${e.title} (${years})` : e.title
 }
 
+/** e.g. "Κάθε Δευτέρα, Τετάρτη" (+ " · έως 31 Δεκεμβρίου"), or null for one-off events. */
 export function repeatLabel(e: CalendarEvent): string | null {
   const label = repeatOnly(e)
   const until = fromKey(e.until)

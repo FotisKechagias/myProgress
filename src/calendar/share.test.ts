@@ -62,6 +62,14 @@ describe('sharing an event', () => {
     for (const line of ics.split('\r\n')) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75)
   })
 
+  it('several days: all of them, from any of its days', () => {
+    const trip = ev({ title: 'Διακοπές', date: '2026-12-20', endDate: '2026-12-27', allDay: true, time: undefined })
+    expect(eventAsText(trip, '2026-12-23')).toBe('Διακοπές\nΚυριακή 20 Δεκεμβρίου – Κυριακή 27 Δεκεμβρίου')
+    const ics = lines(eventAsIcs(trip, '2026-12-20', NOW))
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261220')
+    expect(ics).toContain('DTEND;VALUE=DATE:20261228')
+  })
+
   it("names the file after the event, without characters a file can't have", () => {
     expect(icsName(ev({ title: 'Σύσκεψη 1/2: πλάνο' }))).toBe('Σύσκεψη 1 2 πλάνο.ics')
     expect(icsName(ev({ title: '///' }))).toBe('Συμβάν.ics')

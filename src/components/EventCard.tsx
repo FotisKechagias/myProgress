@@ -6,6 +6,7 @@ import {
   eventColor,
   eventState,
   repeatLabel,
+  spanLabel,
   yearsLabel,
   yearsOn,
   type CalendarEvent,
@@ -28,6 +29,7 @@ export function EventCard({ occurrence, now }: { occurrence: Occurrence; now?: D
   const repeat = repeatLabel(event)
   const note = event.note?.split('\n')[0].trim()
   const years = yearsOn(event, date)
+  const span = spanLabel(event, date)
   const classes = ['event-card']
   if (state === 'past') classes.push('is-past')
   if (state === 'now' && !event.allDay) classes.push('is-now')
@@ -50,10 +52,11 @@ export function EventCard({ occurrence, now }: { occurrence: Occurrence; now?: D
       </span>
       <span className="event-body">
         <span className="event-title">{event.title}</span>
-        {(repeat || note || event.place || event.reminder !== null) && (
+        {(repeat || span || note || event.place || event.reminder !== null) && (
           <span className="event-meta">
             {event.reminder !== null && <Icon name="bell" size={12} className="event-meta-icon" />}
             {years && <span className="event-years">{yearsLabel(years)}</span>}
+            {span && <span className="event-years">{span}</span>}
             {event.place && (
               <>
                 <Icon name="place" size={12} className="event-meta-icon" />

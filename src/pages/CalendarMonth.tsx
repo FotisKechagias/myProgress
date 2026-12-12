@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router'
-import { colorVar, eventColor, occurrencesBetween, type Occurrence } from '../calendar/events'
+import { colorVar, eventColor, occurrencesBetween, startsOnly, type Occurrence } from '../calendar/events'
 import { entriesForDay } from '../calendar/providers'
 import { EventCard, UpcomingList } from '../components/EventCard'
 import { Icon } from '../components/Icon'
@@ -46,7 +46,7 @@ export default function CalendarMonth() {
   const byDay = new Map<string, Occurrence[]>()
   for (const o of occurrences) byDay.set(o.date, [...(byDay.get(o.date) ?? []), o])
   const tomorrow = addDays(fromKey(todayKey)!, 1)
-  const upcoming = events ? occurrencesBetween(events, tomorrow, addDays(tomorrow, UPCOMING_DAYS - 1)) : undefined
+  const upcoming = events ? startsOnly(occurrencesBetween(events, tomorrow, addDays(tomorrow, UPCOMING_DAYS - 1))) : undefined
 
   const showMonth = (delta: number) => setParams({ m: toMonthKey(addMonths(month, delta)) }, { replace: true })
   const select = (key: string) => setParams({ m: key.slice(0, 7), d: key }, { replace: true })
