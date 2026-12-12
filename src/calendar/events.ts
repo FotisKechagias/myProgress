@@ -169,6 +169,12 @@ export function yearsOn(e: Pick<CalendarEvent, 'repeat' | 'date'>, date: string)
 
 export const yearsLabel = (years: number) => (years === 1 ? '1 χρόνος' : `${years} χρόνια`)
 
+/** "Γενέθλια Νίκου (32)" where it has to be short; the title alone otherwise. */
+export function titleWithYears(e: Pick<CalendarEvent, 'title' | 'repeat' | 'date'>, date: string): string {
+  const years = yearsOn(e, date)
+  return years ? `${e.title} (${years})` : e.title
+}
+
 export function repeatLabel(e: CalendarEvent): string | null {
   const label = repeatOnly(e)
   const until = fromKey(e.until)

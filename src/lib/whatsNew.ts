@@ -17,6 +17,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.70.0',
+    things: [
+      {
+        art: 'bell',
+        title: 'Υπενθυμίσεις με τον τόπο',
+        text: 'Η ειδοποίηση ενός συμβάντος γράφει και πού είναι, π.χ. «Σε 15 λεπτά · 18:00 · Ερμού 10». Στα γενέθλια, πόσα χρόνια κλείνει.',
+      },
+    ],
+  },
+  {
     version: '0.69.0',
     things: [
       {

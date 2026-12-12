@@ -1,6 +1,6 @@
 // The morning notification «Η μέρα σου»: what today holds, read on the phone when the push arrives
 // (the server only knows "time for the morning one"). Runs in the service worker, so no window APIs.
-import { occurrencesBetween, type Occurrence } from '../calendar/events'
+import { occurrencesBetween, titleWithYears, type Occurrence } from '../calendar/events'
 import { db } from '../db'
 import { formatChapters, getPlan, planStatus, readChapters } from '../jw/bible'
 import { fromKey, toKey } from './date'
@@ -13,10 +13,13 @@ const MAX_EVENTS = 3
 
 const chaptersWord = (n: number) => (n === 1 ? 'κεφάλαιο' : 'κεφάλαια')
 
-/** "📅 10:00 Οδοντίατρος · Γενέθλια Νίκου · +2 ακόμα" (all-day ones first, as in the calendar). */
+/** "📅 10:00 Οδοντίατρος · Γενέθλια Νίκου (32) · +2 ακόμα" (all-day ones first, as in the calendar). */
 export function eventsLine(list: Occurrence[]): string | null {
   if (!list.length) return null
-  const names = list.map(({ event }) => (event.allDay || !event.time ? event.title : `${event.time} ${event.title}`))
+  const names = list.map(({ event, date }) => {
+    const title = titleWithYears(event, date)
+    return event.allDay || !event.time ? title : `${event.time} ${title}`
+  })
   const shown = names.slice(0, list.length > MAX_EVENTS ? MAX_EVENTS - 1 : MAX_EVENTS)
   const more = list.length - shown.length
   return `📅 ${shown.join(' · ')}${more ? ` · +${more} ακόμα` : ''}`

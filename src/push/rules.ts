@@ -1,4 +1,4 @@
-import { occurrencesBetween, startOn, type CalendarEvent } from '../calendar/events'
+import { occurrencesBetween, startOn, yearsLabel, yearsOn, type CalendarEvent } from '../calendar/events'
 import { db, getMeta, setMeta } from '../db'
 import type { WaterLog } from '../diet/model'
 import { waterLogsFor, waterPausedUntil, type WaterPref } from '../diet/water'
@@ -241,11 +241,14 @@ export function eventRules(events: CalendarEvent[], now: Date): Rule[] {
     const reminder = event.reminder ?? 0
     const at = startOn(event, date).getTime() - reminder * MINUTE
     if (at <= now.getTime() || at > until) continue
+    // Where to go, and a birthday's years: "Σε 15 λεπτά · 18:00 · Ερμού 10".
+    const years = yearsOn(event, date)
+    const body = [reminderText(event, reminder), years && yearsLabel(years), event.place?.trim()].filter(Boolean).join(' · ')
     rules.push({
       id: `event-${event.id}-${date}`,
       type: 'once',
       at,
-      push: { kind: 'event', title: event.title, body: reminderText(event, reminder), url: `#/calendar/${date}`, ttl: 3600 },
+      push: { kind: 'event', title: event.title, body, url: `#/calendar/${date}`, ttl: 3600 },
     })
     if (rules.length >= MAX_EVENT_RULES) break
   }

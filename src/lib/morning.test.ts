@@ -39,6 +39,9 @@ describe('morning lines', () => {
     expect(
       eventsLine([{ event: event('a', 'Γενέθλια', { allDay: true }), date: '2026-12-10' }, at('10:00', 'Οδοντίατρος')]),
     ).toBe('📅 Γενέθλια · 10:00 Οδοντίατρος')
+    // A birthday set with the year of birth says how many years.
+    const birthday = event('b', 'Γενέθλια Νίκου', { allDay: true, repeat: 'yearly', date: '1994-12-10' })
+    expect(eventsLine([{ event: birthday, date: '2026-12-10' }])).toBe('📅 Γενέθλια Νίκου (32)')
     expect(eventsLine([at('09:00', 'Α'), at('10:00', 'Β'), at('11:00', 'Γ')])).toBe('📅 09:00 Α · 10:00 Β · 11:00 Γ')
     expect(eventsLine([at('09:00', 'Α'), at('10:00', 'Β'), at('11:00', 'Γ'), at('12:00', 'Δ')])).toBe(
       '📅 09:00 Α · 10:00 Β · +2 ακόμα',

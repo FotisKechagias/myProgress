@@ -53,6 +53,10 @@ describe('eventRules', () => {
     const dayBefore = eventRules([ev({ date: '2026-12-03', allDay: true, time: undefined, reminder: 240 })], now)
     expect(dayBefore[0].type === 'once' && dayBefore[0].at).toBe(local(2, 20, 0))
     expect(dayBefore[0].push.body).toBe('Αύριο, όλη μέρα')
+    const birthday = ev({ date: '1994-12-03', allDay: true, time: undefined, repeat: 'yearly', reminder: -540 })
+    expect(eventRules([birthday], now)[0].push.body).toBe('Σήμερα, όλη μέρα · 32 χρόνια')
+    const placed = eventRules([ev({ place: 'Ερμού 10' })], new Date(2026, 11, 1, 10, 0))
+    expect(placed[0].push.body).toBe('Σε 15 λεπτά · 18:00 · Ερμού 10')
   })
 
   it('expands repeating events up to 60 days ahead', () => {

@@ -29,7 +29,7 @@ import { toKey } from "../lib/date";
 import { formatClock, formatHM } from "../lib/duration";
 import { showToast } from "../lib/toast";
 import { streakLabel, type Streak } from "../lib/streaks";
-import { startOn } from "../calendar/events";
+import { startOn, titleWithYears } from "../calendar/events";
 import {
   agenda,
   dayLabel,
@@ -649,7 +649,9 @@ function Agenda({
                     <span className="agenda-time">
                       {event.allDay ? "Όλη μέρα" : event.time}
                     </span>
-                    <span className="agenda-title">{event.title}</span>
+                    <span className="agenda-title">
+                      {titleWithYears(event, date)}
+                    </span>
                     {soon && <span className="agenda-when">{soon}</span>}
                   </li>
                 );
@@ -666,7 +668,7 @@ function Agenda({
                         <span className="agenda-at">{upcoming.event.time}</span>{" "}
                       </>
                     )}
-                    {upcoming.event.title}
+                    {titleWithYears(upcoming.event, upcoming.date)}
                   </span>
                 </li>
               )}
