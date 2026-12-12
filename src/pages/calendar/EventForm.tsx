@@ -70,8 +70,12 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
   // A copy starts with everything of the event it copies, on the day it was opened from.
   const base = existing ?? template
   const [title, setTitle] = useState(base?.title ?? '')
+  // A new one at the next full hour: after 23:00 that is tomorrow's midnight, so tomorrow.
   const [date, setDate] = useState(
-    existing?.date ?? (dateParam && fromKey(dateParam) ? dateParam : (template?.date ?? toKey(new Date()))),
+    existing?.date ??
+      (dateParam && fromKey(dateParam)
+        ? dateParam
+        : (template?.date ?? toKey(addDays(new Date(), !base && new Date().getHours() === 23 ? 1 : 0)))),
   )
   const [allDay, setAllDay] = useState(base?.allDay ?? false)
   const [time, setTime] = useState(base?.time ?? nextFullHour())

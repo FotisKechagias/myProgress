@@ -2732,6 +2732,11 @@ html[data-nav='POP'] .page {
   color: var(--text-2);
 }
 
+.whats-new-more {
+  display: block;
+  margin: 2px auto 10px;
+}
+
 .whats-new-list {
   display: flex;
   flex-direction: column;

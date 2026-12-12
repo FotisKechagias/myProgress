@@ -1,6 +1,9 @@
 // «Τι νέο»: after an update the home page shows once what the new versions brought (components/WhatsNew),
 // and Ρυθμίσεις → Τι νέο shows it again. Newest first; a release that brings nothing to see is left out.
 import type { ArtName } from '../components/artNames'
+import { SEEN_KEY, compareVersions, markSeen } from './seenVersion'
+
+export { compareVersions, markSeen }
 
 export interface NewThing {
   art: ArtName
@@ -16,6 +19,16 @@ export interface Release {
 }
 
 export const RELEASES: Release[] = [
+  {
+    version: '0.98.0',
+    things: [
+      {
+        art: 'sparkles',
+        title: 'Τι νέο, πρώτα τα πιο πρόσφατα',
+        text: 'Αν έλειπες αρκετές εκδόσεις, βλέπεις πρώτα τις 6 πιο πρόσφατες αλλαγές και με ένα πάτημα τις υπόλοιπες. Η εφαρμογή ανοίγει και λίγο πιο γρήγορα.',
+      },
+    ],
+  },
   {
     version: '0.97.0',
     things: [
@@ -579,20 +592,8 @@ export const RELEASES: Release[] = [
   },
 ]
 
-const KEY = 'seenVersion'
 /** Someone who used the app before «Τι νέο» existed sees what came since this one. */
 const BEFORE_WHATS_NEW = '0.50.0'
-
-/** -1, 0 or 1, comparing "0.57.0" and "0.58.0" number by number. */
-export function compareVersions(a: string, b: string): number {
-  const x = a.split('.').map(Number)
-  const y = b.split('.').map(Number)
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const d = (x[i] ?? 0) - (y[i] ?? 0)
-    if (d) return Math.sign(d)
-  }
-  return 0
-}
 
 /** The releases after `seen`, up to `current`, newest first. */
 export const releasesSince = (seen: string, current: string, list = RELEASES) =>
@@ -603,14 +604,12 @@ export const releasesSince = (seen: string, current: string, list = RELEASES) =>
  * `usedBefore` is whether the app was set up before (the welcome screen done).
  */
 export function takeUnseen(current: string, usedBefore: boolean): Release[] {
-  const stored = localStorage.getItem(KEY)
+  const stored = localStorage.getItem(SEEN_KEY)
   if (!usedBefore) {
-    localStorage.setItem(KEY, current)
+    markSeen(current)
     return []
   }
   const seen = stored ?? BEFORE_WHATS_NEW
   if (compareVersions(seen, current) >= 0) return []
   return releasesSince(seen, current)
 }
-
-export const markSeen = (current: string) => localStorage.setItem(KEY, current)
