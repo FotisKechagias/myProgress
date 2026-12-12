@@ -12,7 +12,7 @@ import {
   saveNote,
   searchNotes,
 } from './data'
-import { checklist, noteTitle, type Note } from './model'
+import { checklist, noteAsText, noteTitle, type Note } from './model'
 
 const note = (id: string, folderId: string | null, title: string, text = '', area = 'programming'): Note => ({
   id,
@@ -121,5 +121,26 @@ describe('lists to tick off', () => {
     expect(checklist(doc)).toEqual({ done: 2, total: 3 })
     expect(checklist({ type: 'doc', content: [{ type: 'paragraph' }] })).toBeNull()
     expect(checklist(null)).toBeNull()
+  })
+
+  it('a note sent as text keeps its lists, ticks and quotes', () => {
+    const p = (text?: string) => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] })
+    const doc = {
+      type: 'doc',
+      content: [
+        p('Για το Σάββατο'),
+        p(),
+        p(),
+        { type: 'taskList', content: [item(true, 'Γάλα'), item(false, 'Αυγά', { type: 'taskList', content: [item(false, 'Βιολογικά')] })] },
+        { type: 'orderedList', attrs: { start: 1 }, content: [{ type: 'listItem', content: [p('Πρώτα')] }, { type: 'listItem', content: [p('Μετά')] }] },
+        { type: 'bulletList', content: [{ type: 'listItem', content: [p('Κάτι')] }] },
+        { type: 'blockquote', content: [p('Μην ξεχάσεις')] },
+        { type: 'image', attrs: { src: 'data:image/png;base64,AA==' } },
+      ],
+    }
+    expect(noteAsText({ title: ' Ψώνια ', text: '', content: doc })).toBe(
+      ['Ψώνια', '', 'Για το Σάββατο', '', '☑ Γάλα', '☐ Αυγά', '   ☐ Βιολογικά', '1. Πρώτα', '2. Μετά', '• Κάτι', '> Μην ξεχάσεις'].join('\n'),
+    )
+    expect(noteAsText({ title: '', text: 'μόνο κείμενο ', content: null })).toBe('μόνο κείμενο')
   })
 })

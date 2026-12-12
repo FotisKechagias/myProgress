@@ -19,6 +19,8 @@ export interface CalendarEvent {
   skip?: string[]
   /** Minutes before the start (all-day events start at 00:00). Negative = after. null = no reminder. */
   reminder: number | null
+  /** Where: shown on the card, opens in Maps. */
+  place?: string
   note?: string
   /** Picked in the form; without one, the title gives the colour (eventColor). */
   color?: EventColor
@@ -48,6 +50,9 @@ export function eventColor(e: Pick<CalendarEvent, 'color' | 'title'>): EventColo
   for (const ch of e.title.trim().toLocaleLowerCase('el-GR')) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0
   return EVENT_COLORS[hash % EVENT_COLORS.length].id
 }
+
+/** Apple Maps on the iPhone (a map page elsewhere). */
+export const mapsLink = (place: string) => `https://maps.apple.com/?q=${encodeURIComponent(place.trim())}`
 
 /** For style={{ '--ev': … }} */
 export const colorVar = (c: EventColor) => `var(--ev-${c})`

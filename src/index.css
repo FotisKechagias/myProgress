@@ -870,6 +870,10 @@ svg {
   margin-right: 4px;
 }
 
+.event-meta > span + .event-meta-icon {
+  margin-left: 6px;
+}
+
 .event-now {
   flex: none;
   padding: 3px 9px;
@@ -1411,6 +1415,18 @@ textarea.input {
   min-height: 88px;
   line-height: 1.4;
   resize: vertical;
+}
+
+.map-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 32px;
+  margin-top: -6px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .form-note a,

@@ -10,6 +10,7 @@ import {
   REPEAT_OPTIONS,
   colorVar,
   eventColor,
+  mapsLink,
   occursOn,
   repeatLabel,
   TIMED_REMINDERS,
@@ -63,6 +64,7 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
   const [weekdays, setWeekdays] = useState<number[]>(existing?.weekdays ?? [])
   const [reminder, setReminder] = useState<number | null>(existing ? existing.reminder : DEFAULT_TIMED_REMINDER)
   const [note, setNote] = useState(existing?.note ?? '')
+  const [place, setPlace] = useState(existing?.place ?? '')
   // Not picked: the title gives the colour (and the picker shows which).
   const [color, setColor] = useState<EventColor | undefined>(existing?.color)
   const [duration, setDuration] = useState<number | null>(existing?.duration ?? null)
@@ -103,6 +105,7 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
       allDay,
       time: allDay ? undefined : time,
       reminder,
+      place: place.trim() || undefined,
       note: note.trim() || undefined,
       color,
       duration: allDay || !duration ? undefined : duration,
@@ -180,6 +183,23 @@ function EventForm({ existing }: { existing?: CalendarEvent }) {
           <span className="field-label">Τίτλος</span>
           <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="π.χ. Γυμναστική" />
         </label>
+
+        <label className="field">
+          <span className="field-label">Τοποθεσία (προαιρετικά)</span>
+          <input
+            className="input"
+            value={place}
+            onChange={(e) => setPlace(e.target.value)}
+            placeholder="π.χ. Πατησίων 10, Αθήνα"
+            autoComplete="street-address"
+          />
+        </label>
+        {place.trim() && (
+          <a className="form-note map-link" href={mapsLink(place)} target="_blank" rel="noreferrer">
+            <Icon name="place" size={16} />
+            Άνοιγμα στους Χάρτες
+          </a>
+        )}
 
         <div className="field">
           <span className="field-label">Χρώμα</span>

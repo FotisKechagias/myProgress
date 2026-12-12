@@ -17,6 +17,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.59.0',
+    things: [
+      {
+        art: 'memo',
+        title: 'Στείλε μια σημείωση',
+        text: 'Σε μια σημείωση, ⋯ → Κοινοποίηση: στα Μηνύματα, στο Viber ή στο mail, με τα κουτάκια της λίστας.',
+        to: '/notebook',
+      },
+      {
+        art: 'calendar',
+        title: 'Τοποθεσία στα συμβάντα',
+        text: 'Γράψε πού είναι: φαίνεται στην κάρτα και ανοίγει στους Χάρτες.',
+        to: '/calendar',
+      },
+    ],
+  },
+  {
     version: '0.58.0',
     things: [
       {

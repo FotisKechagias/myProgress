@@ -48,6 +48,63 @@ export function checklist(content: unknown): { done: number; total: number } | n
   return total ? { done, total } : null
 }
 
+interface DocNode {
+  type?: string
+  text?: string
+  attrs?: Record<string, unknown>
+  content?: DocNode[]
+}
+
+const inline = (n: DocNode): string =>
+  n.type === 'text' ? (n.text ?? '') : n.type === 'hardBreak' ? '\n' : (n.content ?? []).map(inline).join('')
+
+/** The editor's document as plain lines: lists keep their marks (•, 1., ☐/☑), quotes their ">". */
+function lines(nodes: DocNode[] = []): string[] {
+  const out: string[] = []
+  for (const n of nodes) {
+    switch (n.type) {
+      case 'paragraph':
+      case 'heading':
+      case 'codeBlock':
+        out.push(...inline(n).split('\n'))
+        break
+      case 'blockquote':
+        out.push(...lines(n.content).map((l) => `> ${l}`))
+        break
+      case 'bulletList':
+      case 'orderedList':
+      case 'taskList': {
+        const start = Number(n.attrs?.start ?? 1)
+        ;(n.content ?? []).forEach((item, i) => {
+          const mark = n.type === 'bulletList' ? '•' : n.type === 'orderedList' ? `${start + i}.` : item.attrs?.checked ? '☑' : '☐'
+          const [first = '', ...rest] = lines(item.content)
+          out.push(`${mark} ${first}`, ...rest.map((l) => `   ${l}`))
+        })
+        break
+      }
+      case 'horizontalRule':
+        out.push('—')
+        break
+      case 'image':
+        break
+      default:
+        out.push(...lines(n.content))
+    }
+  }
+  return out
+}
+
+/** The note as text to send: the title, a blank line, then the text with its lists. */
+export function noteAsText(note: Pick<Note, 'title' | 'text' | 'content'>): string {
+  const body = note.content
+    ? lines((note.content as DocNode).content)
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+    : note.text.trim()
+  return [note.title.trim(), body].filter(Boolean).join('\n\n')
+}
+
 export const noteTitle = (n: Pick<Note, 'title' | 'text'>) => n.title.trim() || firstTextLine(n.text) || 'Χωρίς τίτλο'
 
 /** Lower case, without accents: "Σημείωση" and "σημειωση" match. */

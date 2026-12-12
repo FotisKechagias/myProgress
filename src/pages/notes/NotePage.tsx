@@ -15,7 +15,7 @@ import { deleteWithUndo } from '../../lib/undo'
 import { showToast } from '../../lib/toast'
 import { saveNote } from '../../notes/data'
 import { imageToDataUrl } from '../../notes/images'
-import type { Note } from '../../notes/model'
+import { noteAsText, noteTitle, type Note } from '../../notes/model'
 
 /** /notes/:id — opens a note; with ?new=1 it starts a new one that is stored once something is written. */
 export default function NotePage() {
@@ -125,6 +125,26 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
     showToast(next ? 'Καρφιτσώθηκε στην κορυφή' : 'Ξεκαρφιτσώθηκε', { glyph: 'push-pin-fill', color: 'var(--accent)' })
   }
 
+  // To Messages, Viber, mail…: the note as text, lists with ☐/☑ (copied where sharing is not offered).
+  async function share() {
+    const note = latest.current
+    const text = noteAsText(note)
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: noteTitle(note), text })
+      } catch {
+        // closed without sending
+      }
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(text)
+      showToast('Αντιγράφηκε')
+    } catch {
+      showToast('Δεν έγινε αντιγραφή', { glyph: 'warning-circle-fill', color: 'var(--warning)' })
+    }
+  }
+
   async function remove() {
     clearTimeout(timer.current)
     if (isStored.current) {
@@ -149,6 +169,7 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
             </span>
             <MoreMenu
               items={[
+                status !== null && { label: 'Κοινοποίηση', icon: 'share', onClick: () => void share() },
                 status === 'saved' && {
                   label: pinned ? 'Ξεκαρφίτσωμα' : 'Καρφίτσωμα',
                   icon: pinned ? 'unpin' : 'pin',

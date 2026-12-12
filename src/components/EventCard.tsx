@@ -47,9 +47,15 @@ export function EventCard({ occurrence, now }: { occurrence: Occurrence; now?: D
       </span>
       <span className="event-body">
         <span className="event-title">{event.title}</span>
-        {(repeat || note || event.reminder !== null) && (
+        {(repeat || note || event.place || event.reminder !== null) && (
           <span className="event-meta">
             {event.reminder !== null && <Icon name="bell" size={12} className="event-meta-icon" />}
+            {event.place && (
+              <>
+                <Icon name="place" size={12} className="event-meta-icon" />
+                <span className="event-place">{event.place}</span>
+              </>
+            )}
             {repeat && (
               <>
                 <Icon name="repeat" size={12} className="event-meta-icon" />
