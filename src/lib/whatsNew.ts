@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.79.0',
+    things: [
+      {
+        art: 'mood4',
+        title: 'Διάθεση με μια φράση',
+        text: 'Στο + ή στη Siri: «διάθεση καλή», «ενέργεια λίγη» ή «κουρασμένος» γράφει τη μέρα, όπως στο Κλείσιμο ημέρας.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.78.0',
     things: [
       {

@@ -17,6 +17,7 @@ beforeEach(async () => {
     db.workouts.clear(),
     db.bibleReads.clear(),
     db.notes.clear(),
+    db.journal.clear(),
   ])
 })
 
@@ -148,6 +149,19 @@ describe('a sentence, written', () => {
     await undo()
     expect(await db.notes.count()).toBe(0)
     expect(isWritable(sentence('σημείωση: ψωμί').items[0], ['notes'])).toBe(false)
+  })
+
+  it("mood and energy go into the day's answers, keeping what was not said; undo puts them back", async () => {
+    await db.journal.put({ date: '2026-12-11', mood: 2, note: 'Ήρεμη μέρα', updatedAt: 1 })
+    const undo = await writeSentence(sentence('ενέργεια πολλή'), 'revolut', [], NOW)
+    expect(await db.journal.get('2026-12-11')).toMatchObject({ mood: 2, energy: 5, note: 'Ήρεμη μέρα' })
+    await undo()
+    expect(await db.journal.get('2026-12-11')).toMatchObject({ mood: 2, note: 'Ήρεμη μέρα' })
+    expect(await db.journal.get('2026-12-11')).not.toHaveProperty('energy')
+    const again = await writeSentence(sentence('χθες διάθεση τέλεια'), 'revolut', ['finance', 'diet', 'workout', 'jw', 'notes'], NOW)
+    expect(await db.journal.get('2026-12-10')).toMatchObject({ mood: 5 })
+    await again()
+    expect(await db.journal.get('2026-12-10')).toBeUndefined()
   })
 
   it('an event over several days keeps its last day, into the new year', async () => {

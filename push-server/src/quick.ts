@@ -23,6 +23,7 @@ import {
   parseExpense,
   noteDoc,
   noteText,
+  type SpokenFeeling,
   parseSentence,
   resolveReading,
   sentenceText,
@@ -218,6 +219,17 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     return total
   }
 
+  /** The day's mood and energy go into its row; sealed, they wait in the inbox. */
+  const addFeeling = async (day: string, feeling: SpokenFeeling) => {
+    if (sealed) {
+      const id = crypto.randomUUID()
+      await save('inbox', id, { id, kind: 'journal', date: day, ...feeling, createdAt: now })
+      return
+    }
+    const before = await readRow<Record<string, unknown>>(db, sub, 'journal', day)
+    await save('journal', day, { ...before.value, ...feeling, date: day, updatedAt: now }, before.updated)
+  }
+
   if (action === 'sentence') {
     const accounts = await loadAccounts()
     const usual = usualOf(accounts)
@@ -296,6 +308,8 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
           if ((await readRow(db, sub, 'bibleReads', chapter)).value) continue
           await save('bibleReads', chapter, { chapter, date: day })
         }
+      } else if (item.kind === 'feeling') {
+        await addFeeling(day, item.feeling)
       } else if (item.kind === 'note') {
         const n = item.note
         const row = { id, area: 'notebook', folderId: null, title: n.title, content: noteDoc(n), text: noteText(n) }

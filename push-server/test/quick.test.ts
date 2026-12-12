@@ -241,6 +241,14 @@ describe('what Siri hears', () => {
     ])
   })
 
+  it("mood and energy go into the day's row, each kept when the other is said", async () => {
+    const key = await newKey()
+    expect((await say(key, 'sentence', 'διάθεση καλή')).text).toBe('Έγραψα: διάθεση Καλά.')
+    expect((await say(key, 'sentence', 'ενέργεια λίγη')).text).toBe('Έγραψα: ενέργεια Λίγη.')
+    const [day] = await rows('journal')
+    expect(day).toMatchObject({ date: '2026-12-07', mood: 4, energy: 2 })
+  })
+
   it('an event over several days keeps its last day', async () => {
     const key = await newKey()
     const reply = await say(key, 'sentence', 'διακοπές από 28 έως 3/1')

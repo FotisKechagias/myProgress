@@ -767,6 +767,78 @@ export function noteDoc(note: SpokenNote): { type: 'doc'; content: unknown[] } |
 /** The note's plain text, for search and the list's preview. */
 export const noteText = (note: SpokenNote) => note.lines?.join('\n') ?? note.body ?? ''
 
+// ---------- the day's mood and energy: "διάθεση καλή", "ενέργεια 2", "νιώθω τέλεια", "κουρασμένος" ----------
+
+/** 1–5, as on the day's close (lib/journal.ts; a test keeps the names the same). */
+export interface SpokenFeeling {
+  mood?: number
+  energy?: number
+}
+
+export const MOOD_NAMES = ['Άσχημα', 'Όχι καλά', 'Έτσι κι έτσι', 'Καλά', 'Τέλεια']
+export const ENERGY_NAMES = ['Καθόλου', 'Λίγη', 'Μέτρια', 'Αρκετή', 'Πολλή']
+
+/** Words for each value, longest first where they share a beginning ("πολύ καλά" before "καλά"). */
+const MOOD_SAID: [string, number][] = [
+  ['πολυ ασχημα', 1], ['πολυ κακα', 1], ['πολυ καλα', 5], ['πολυ καλη', 5], ['οχι καλα', 2], ['οχι καλη', 2],
+  ['οχι και τοσο', 2], ['τελεια', 5], ['υπεροχα', 5], ['αριστα', 5], ['φανταστικα', 5], ['καλα', 4], ['καλη', 4],
+  ['ωραια', 4], ['μετρια', 3], ['ουδετερα', 3], ['κανονικα', 3], ['οκ', 3], ['πεσμενη', 2], ['πεσμενοσ', 2],
+  ['κακη', 2], ['κακα', 2], ['ασχημα', 1], ['χαλια', 1], ['απαισια', 1],
+]
+const ENERGY_SAID: [string, number][] = [
+  ['πολυ λιγη', 1], ['πολυ χαμηλη', 1], ['καθολου', 1], ['μηδενικη', 1], ['λιγη', 2], ['χαμηλη', 2], ['μετρια', 3],
+  ['κανονικη', 3], ['αρκετη', 4], ['καλη', 4], ['πολλη', 5], ['υψηλη', 5], ['τερμα', 5], ['γεματη', 5],
+]
+/** How tired: "κουρασμένος" alone says the energy. */
+const TIRED: [RegExp, number][] = [
+  [/^εξαντλημεν/, 1], [/^ξεκουρασμεν/, 4], [/^κουρασμεν/, 2], [/^κομματια$/, 1],
+]
+const FEEL_WORDS = new Set(['νιωθω', 'νοιωθω', 'αισθανομαι'])
+const FEEL_FILLER = new Set(['μου', 'η', 'ειναι', 'ηταν', 'σημερα', 'στο', 'στα', 'σε', 'απο'])
+
+/** The value said from `i` on: "4", "4/5", "4 στα 5", or a word ("καλή", "πολύ λίγη"). */
+function feelingAt(list: Token[], i: number, said: [string, number][]): number | null {
+  while (list[i] && FEEL_FILLER.has(list[i].norm)) i++
+  const t = list[i]
+  if (!t) return null
+  const n = /^([1-5])(\/5)?$/.exec(t.norm)
+  if (n) return Number(n[1])
+  const two = `${t.norm} ${list[i + 1]?.norm ?? ''}`
+  const found = said.find(([w]) => (w.includes(' ') ? two === w : t.norm === w))
+  return found ? found[1] : null
+}
+
+export function parseFeeling(text: string): SpokenFeeling | null {
+  const list = tokens(text.replace(/έτσι (κι|και) έτσι|ετσι (κι|και) ετσι/giu, 'μέτρια'))
+  const out: SpokenFeeling = {}
+  list.forEach((t, i) => {
+    if (t.norm === 'διαθεση' || FEEL_WORDS.has(t.norm)) {
+      const v = feelingAt(list, i + 1, MOOD_SAID)
+      if (v) out.mood = v
+    } else if (t.norm === 'ενεργεια') {
+      const v = feelingAt(list, i + 1, ENERGY_SAID)
+      if (v) out.energy = v
+    }
+    const tired = TIRED.find(([re]) => re.test(t.norm))
+    if (tired && out.energy === undefined) out.energy = tired[1]
+  })
+  return out.mood || out.energy ? out : null
+}
+
+const isFeeling = (list: Token[]) =>
+  !hasMoney(list) &&
+  list.some((t) => t.norm === 'διαθεση' || t.norm === 'ενεργεια' || FEEL_WORDS.has(t.norm) || TIRED.some(([re]) => re.test(t.norm)))
+
+/** "διάθεση Καλά, ενέργεια Λίγη" */
+export function feelingText(f: SpokenFeeling): string {
+  return [
+    f.mood && `διάθεση ${MOOD_NAMES[f.mood - 1]}`,
+    f.energy && `ενέργεια ${ENERGY_NAMES[f.energy - 1]}`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 // ---------- a whole sentence: "χθες καφές 3,50 και 1 ώρα έργο" ----------
 
 export type SentenceItem =
@@ -780,6 +852,7 @@ export type SentenceItem =
   | { kind: 'workout'; said: string; workout: SpokenWorkout }
   | { kind: 'bible'; said: string; reading: SpokenReading }
   | { kind: 'note'; said: string; note: SpokenNote }
+  | { kind: 'feeling'; said: string; feeling: SpokenFeeling }
   | { kind: 'unknown'; said: string }
 
 export interface Sentence {
@@ -789,7 +862,18 @@ export interface Sentence {
 }
 
 const DAY_WORDS: Record<string, number> = { σημερα: 0, χθεσ: 1, χτεσ: 1, εχθεσ: 1, προχθεσ: 2, προχτεσ: 2 }
-type PieceKind = 'water' | 'service' | 'study' | 'event' | 'income' | 'transfer' | 'workout' | 'bible' | 'other' | 'numbers'
+type PieceKind =
+  | 'water'
+  | 'service'
+  | 'study'
+  | 'event'
+  | 'income'
+  | 'transfer'
+  | 'workout'
+  | 'bible'
+  | 'feeling'
+  | 'other'
+  | 'numbers'
 
 const isNumber = (t: Token) => /^\d+([.,:]\d+)?$/.test(t.norm)
 const hasMoney = (list: Token[]) => list.some((t) => isCurrency(t) || DECIMAL.test(t.norm))
@@ -804,6 +888,7 @@ function kindOf(piece: string, exercises: SpokenExercise[]): PieceKind {
     return 'numbers'
   }
   if (!hasMoney(list) && hasExercise(list, exercises)) return 'workout'
+  if (isFeeling(list) && parseFeeling(piece)) return 'feeling'
   if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'service'
   if (list.some((t) => t.norm.startsWith('μελετ'))) return 'study'
   if (isReading(list)) return 'bible'
@@ -869,7 +954,7 @@ export function parseSentence(
     break
   }
   let daysAgo = 0
-  const words = halfHours(spanDates(text))
+  const words = halfHours(spanDates(text.replace(/(έτσι|ετσι) (κι|και) (έτσι|ετσι)/giu, 'μέτρια')))
     .trim()
     .split(/\s+/)
     .filter((w) => {
@@ -886,6 +971,10 @@ export function parseSentence(
     if (kind === 'bible') {
       const reading = parseReading(said, true)
       if (reading) return { kind, said, reading }
+    }
+    if (kind === 'feeling') {
+      const feeling = parseFeeling(said)
+      if (feeling) return { kind, said, feeling }
     }
     if (kind === 'water') {
       const n = tokens(said).find((t) => /^\d+$/.test(t.norm))
@@ -916,8 +1005,12 @@ export function parseSentence(
   const joined: SentenceItem[] = []
   let workout: Extract<SentenceItem, { kind: 'workout' }> | null = null
   let reading: Extract<SentenceItem, { kind: 'bible' }> | null = null
+  let feeling: Extract<SentenceItem, { kind: 'feeling' }> | null = null
   for (const item of items) {
-    if (item.kind === 'workout' && workout) {
+    if (item.kind === 'feeling' && feeling) {
+      Object.assign(feeling, { said: `${feeling.said}, ${item.said}`, feeling: { ...feeling.feeling, ...item.feeling } })
+    } else if (item.kind === 'feeling') joined.push((feeling = { ...item }))
+    else if (item.kind === 'workout' && workout) {
       Object.assign(workout, { said: `${workout.said}, ${item.said}`, workout: joinWorkouts(workout.workout, item.workout) })
     } else if (item.kind === 'bible' && reading) {
       Object.assign(reading, { said: `${reading.said}, ${item.said}`, reading: joinReadings(reading.reading, item.reading) })
@@ -961,6 +1054,8 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
           return workoutReady(item.workout) ? `προπόνηση ${workoutText(item.workout)}` : ''
         case 'bible':
           return item.reading.chapters.length ? `ανάγνωση ${formatChapters(item.reading.chapters)}` : ''
+        case 'feeling':
+          return feelingText(item.feeling)
         case 'note':
           return item.note.lines
             ? `λίστα «${item.note.title}» με ${item.note.lines.length === 1 ? '1 πράγμα' : `${item.note.lines.length} πράγματα`}`

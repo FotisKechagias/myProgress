@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatChapters } from '../jw/books'
 import { checklistDoc } from '../notes/model'
+import { ENERGY, MOODS } from '../lib/journal'
 import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
 import { DEFAULT_ACCOUNTS, EXPENSE_CATEGORIES } from '../finance/model'
 import {
@@ -15,6 +16,10 @@ import {
   parseReading,
   resolveReading,
   noteDoc,
+  parseFeeling,
+  feelingText,
+  MOOD_NAMES,
+  ENERGY_NAMES,
   expenseNote,
   parseEvent,
   formatEuros,
@@ -442,6 +447,37 @@ describe('a note', () => {
     const item = parseSentence('ψώνια γάλα, αυγά', accounts).items[0]
     expect(sentenceText([item], () => '')).toBe('λίστα «Ψώνια» με 2 πράγματα')
     expect(item.kind === 'note' && noteDoc(item.note)).toEqual(checklistDoc(['Γάλα', 'Αυγά']))
+  })
+})
+
+describe("the day's mood and energy", () => {
+  const f = (text: string) => {
+    const r = parseFeeling(text)
+    return r && `${r.mood ?? '-'} ${r.energy ?? '-'}`
+  }
+
+  it('in numbers or in words, as on the day close', () => {
+    expect(f('διάθεση 4')).toBe('4 -')
+    expect(f('διάθεση 4/5 ενέργεια 2')).toBe('4 2')
+    expect(f('η διάθεσή μου είναι πολύ καλή')).toBe('5 -')
+    expect(f('διάθεση έτσι κι έτσι')).toBe('3 -')
+    expect(f('διάθεση όχι καλά')).toBe('2 -')
+    expect(f('νιώθω χάλια')).toBe('1 -')
+    expect(f('ενέργεια λίγη')).toBe('- 2')
+    expect(f('κουρασμένος')).toBe('- 2')
+    expect(f('εξαντλημένη αλλά διάθεση καλή')).toBe('4 1')
+    expect(f('διάθεση 7')).toBeNull()
+    expect(f('διάθεση')).toBeNull()
+  })
+
+  it('in a sentence: one entry, beside the others; says it back with the names of the day close', () => {
+    const s = parseSentence('καφές 2, διάθεση καλή και ενέργεια λίγη', accounts)
+    expect(s.items.map((i) => i.kind)).toEqual(['expense', 'feeling'])
+    expect(sentenceText(s.items.slice(1), () => '')).toBe('διάθεση Καλά, ενέργεια Λίγη')
+    expect(parseSentence('διάθεση έτσι κι έτσι', accounts).items.map((i) => i.kind)).toEqual(['feeling'])
+    expect(feelingText({ energy: 5 })).toBe('ενέργεια Πολλή')
+    expect(MOOD_NAMES).toEqual(MOODS.map((m) => m.label))
+    expect(ENERGY_NAMES).toEqual(ENERGY.map((m) => m.label))
   })
 })
 

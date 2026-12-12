@@ -15,10 +15,11 @@ import {
   type SentenceItem,
 } from '../siri/phrases'
 import { addDays, nowTime, toKey } from './date'
+import type { JournalDay } from './journal'
 import { readValue, writeValue } from './storage'
 
-/** The section each kind of entry belongs to: one that is hidden takes none. */
-export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, ModuleId> = {
+/** The section each kind of entry belongs to: one that is hidden takes none. The day's mood belongs to none. */
+export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, ModuleId | null> = {
   expense: 'finance',
   income: 'finance',
   transfer: 'finance',
@@ -29,11 +30,18 @@ export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, Modul
   workout: 'workout',
   bible: 'jw',
   note: 'notes',
+  feeling: null,
+}
+
+/** The kind's section is hidden. */
+export const isHiddenKind = (kind: Exclude<SentenceItem['kind'], 'unknown'>, hidden: ModuleId[]) => {
+  const module = ITEM_MODULE[kind]
+  return !!module && hidden.includes(module)
 }
 
 export const isWritable = (item: SentenceItem, hidden: ModuleId[]) =>
   item.kind !== 'unknown' &&
-  !hidden.includes(ITEM_MODULE[item.kind]) &&
+  !isHiddenKind(item.kind, hidden) &&
   (item.kind !== 'workout' || workoutReady(item.workout)) &&
   (item.kind !== 'bible' || item.reading.chapters.length > 0)
 
@@ -66,8 +74,19 @@ export async function writeSentence(
     notes: [] as string[],
   }
   const serviceBefore = new Map<string, number | undefined>()
+  let journalBefore: { had: JournalDay | undefined } | null = null
 
-  const tables = [db.transactions, db.waterLogs, db.studySessions, db.service, db.events, db.workouts, db.bibleReads, db.notes]
+  const tables = [
+    db.transactions,
+    db.waterLogs,
+    db.studySessions,
+    db.service,
+    db.events,
+    db.workouts,
+    db.bibleReads,
+    db.notes,
+    db.journal,
+  ]
   await db.transaction('rw', tables, async () => {
     for (const item of sentence.items) {
       if (!isWritable(item, hidden)) continue
@@ -186,6 +205,11 @@ export async function writeSentence(
           updatedAt: now.getTime(),
         })
         created.notes.push(id)
+      } else if (item.kind === 'feeling') {
+        // The day's answers, as on the day's close: what is not said stays.
+        const had = await db.journal.get(date)
+        journalBefore ??= { had }
+        await db.journal.put({ ...had, ...item.feeling, date, updatedAt: now.getTime() })
       }
     }
   })
@@ -197,6 +221,8 @@ export async function writeSentence(
       await db.workouts.bulkDelete(created.workouts)
       await db.bibleReads.bulkDelete(created.bibleReads)
       await db.notes.bulkDelete(created.notes)
+      if (journalBefore?.had) await db.journal.put({ ...journalBefore.had, updatedAt: Date.now() })
+      else if (journalBefore) await db.journal.delete(date)
       await db.waterLogs.bulkDelete(created.waterLogs)
       await db.studySessions.bulkDelete(created.studySessions)
       for (const [key, minutes] of serviceBefore) {

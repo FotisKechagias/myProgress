@@ -10,7 +10,7 @@ import { useAccounts } from '../finance/useAccounts'
 import { addDays, formatDayMonth, formatWeekdayDayMonth, fromKey, toKey } from '../lib/date'
 import { haptic } from '../lib/haptics'
 import { getHiddenModules } from '../lib/hiddenModules'
-import { ITEM_MODULE, entryCount, frequentItems, isWritable, rememberItems, writeSentence } from '../lib/quickEntry'
+import { entryCount, frequentItems, isHiddenKind, isWritable, rememberItems, writeSentence } from '../lib/quickEntry'
 import { readValue, writeValue } from '../lib/storage'
 import { showToast } from '../lib/toast'
 import { useGoBack } from '../lib/useGoBack'
@@ -23,6 +23,8 @@ import {
   parseSentence,
   resolveReading,
   workoutText,
+  ENERGY_NAMES,
+  MOOD_NAMES,
   type SentenceItem,
 } from '../siri/phrases'
 import { exercisesStore } from '../workout/exercises'
@@ -30,26 +32,18 @@ import { exercisesStore } from '../workout/exercises'
 const LAST_ACCOUNT_KEY = 'lastAccount'
 const DAYS = ['Σήμερα', 'Χθες', 'Προχθές']
 
-/** Tapped to add to the sentence: what can be said, one per section. */
-const EXAMPLES: { text: string; module: ModuleId }[] = [
-  { text: 'καφές 3,50', module: 'finance' },
-  { text: '2 ποτήρια νερό', module: 'diet' },
-  { text: '1 ώρα έργο', module: 'jw' },
-  { text: 'διάβασα τη Γραφή', module: 'jw' },
-  { text: 'μελέτη React 45 λεπτά', module: 'programming' },
-  { text: 'αύριο 10:00 οδοντίατρος', module: 'calendar' },
-  { text: '40 κάμψεις σε 10 λεπτά', module: 'workout' },
-  { text: 'σημείωση: πάρε γάλα', module: 'notes' },
+/** Tapped to add to the sentence: what can be said, and its section (none: always there). */
+const EXAMPLES: { text: string; kind: string; module?: ModuleId }[] = [
+  { text: 'καφές 3,50', kind: 'έξοδα και έσοδα', module: 'finance' },
+  { text: '2 ποτήρια νερό', kind: 'νερό', module: 'diet' },
+  { text: '1 ώρα έργο', kind: 'έργο', module: 'jw' },
+  { text: 'διάβασα τη Γραφή', kind: 'ανάγνωση Γραφής', module: 'jw' },
+  { text: 'μελέτη React 45 λεπτά', kind: 'μελέτη', module: 'programming' },
+  { text: 'αύριο 10:00 οδοντίατρος', kind: 'συμβάντα', module: 'calendar' },
+  { text: '40 κάμψεις σε 10 λεπτά', kind: 'προπονήσεις', module: 'workout' },
+  { text: 'σημείωση: πάρε γάλα', kind: 'σημειώσεις', module: 'notes' },
+  { text: 'διάθεση καλή', kind: 'διάθεση' },
 ]
-const KIND_WORDS: Record<ModuleId, string> = {
-  finance: 'έξοδα και έσοδα',
-  diet: 'νερό',
-  jw: 'έργο, ανάγνωση Γραφής',
-  programming: 'μελέτη',
-  calendar: 'συμβάντα',
-  workout: 'προπονήσεις',
-  notes: 'σημειώσεις',
-} as Record<ModuleId, string>
 
 interface Row {
   art: ArtName
@@ -87,8 +81,8 @@ export default function QuickEntryPage() {
       (i.kind === 'transfer' && !i.transfer.from),
   )
   const day = addDays(new Date(), -sentence.daysAgo)
-  const examples = EXAMPLES.filter((e) => !hidden.includes(e.module))
-  const kinds = [...new Set(examples.map((e) => KIND_WORDS[e.module]))]
+  const examples = EXAMPLES.filter((e) => !e.module || !hidden.includes(e.module))
+  const kinds = examples.map((e) => e.kind)
   // The user's own, once there are some (still understood, and not of a hidden section); else the examples.
   const own = frequent.filter((said) => resolveReading(parseSentence(said, choices, exercises), plan, today).items.every((i) => isWritable(i, hidden))).slice(0, 6)
   const chips = own.length ? own : examples.map((e) => e.text)
@@ -96,7 +90,7 @@ export default function QuickEntryPage() {
   function row(item: SentenceItem): Row {
     if (item.kind === 'unknown')
       return { art: 'idea', title: `«${item.said}»`, meta: 'Δεν το κατάλαβα, δεν θα γραφτεί.', left: true }
-    if (hidden.includes(ITEM_MODULE[item.kind])) {
+    if (isHiddenKind(item.kind, hidden)) {
       return { art: 'idea', title: `«${item.said}»`, meta: 'Η ενότητα είναι κρυμμένη, δεν θα γραφτεί.', left: true }
     }
     switch (item.kind) {
@@ -178,6 +172,16 @@ export default function QuickEntryPage() {
           art: 'book',
           title: r.plan ? 'Η ανάγνωση της ημέρας' : 'Ανάγνωση Γραφής',
           meta: formatChapters(r.chapters),
+        }
+      }
+      case 'feeling': {
+        const { mood, energy } = item.feeling
+        return {
+          art: mood ? (`mood${mood}` as ArtName) : 'fire',
+          title: mood && energy ? 'Διάθεση και ενέργεια' : mood ? 'Διάθεση' : 'Ενέργεια',
+          meta: [mood && MOOD_NAMES[mood - 1], energy && `ενέργεια ${ENERGY_NAMES[energy - 1].toLocaleLowerCase('el')}`]
+            .filter(Boolean)
+            .join(' · '),
         }
       }
       case 'note': {
