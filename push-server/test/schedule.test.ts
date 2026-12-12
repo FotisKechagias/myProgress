@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PushContent, Rule } from '../../src/push/protocol'
-import { dueRules, localTime, ruleFires } from '../src/schedule'
+import { dueRules, localTime, ruleFires, zonedToUtc } from '../src/schedule'
 
 const TZ = 'Europe/Athens'
 const push: PushContent = { kind: 'test', title: 't', body: 'b', url: '#/' }
@@ -73,5 +73,15 @@ describe('ruleFires', () => {
     expect(dueRules([reminder], ms, TZ)).toHaveLength(1)
     expect(dueRules([reminder], ms + 60_000, TZ)).toHaveLength(0)
     expect(dueRules([reminder], ms - 60_000, TZ)).toHaveLength(0)
+  })
+})
+describe('zonedToUtc', () => {
+  it('a wall-clock time in a time zone, in winter and in summer', () => {
+    expect(zonedToUtc('2026-12-07', 9 * 60, 'Europe/Athens')).toBe(Date.UTC(2026, 11, 7, 7, 0))
+    expect(zonedToUtc('2026-07-07', 9 * 60, 'Europe/Athens')).toBe(Date.UTC(2026, 6, 7, 6, 0))
+    expect(zonedToUtc('2026-12-07', 9 * 60, 'America/New_York')).toBe(Date.UTC(2026, 11, 7, 14, 0))
+    // Minutes past midnight, or before it, are the next or the day before.
+    expect(zonedToUtc('2026-12-07', 24 * 60 + 30, 'Europe/Athens')).toBe(Date.UTC(2026, 11, 7, 22, 30))
+    expect(zonedToUtc('2026-12-07', 540, 'UTC')).toBe(Date.UTC(2026, 11, 7, 9, 0))
   })
 })

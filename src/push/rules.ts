@@ -4,6 +4,7 @@ import type { WaterLog } from '../diet/model'
 import { waterLogsFor, waterPausedUntil, type WaterPref } from '../diet/water'
 import { addDays, toKey } from '../lib/date'
 import type { Rule } from './protocol'
+import { reminderText } from './reminderText'
 
 export interface TimedPref {
   on: boolean
@@ -218,17 +219,7 @@ export function jwRules(prefs: NotificationPrefs): Rule[] {
 }
 
 /** Text under the event title, as seen when the reminder arrives. */
-export function reminderText(e: CalendarEvent, reminder: number): string {
-  if (e.allDay) return reminder > 0 ? 'Αύριο, όλη μέρα' : 'Σήμερα, όλη μέρα'
-  const time = e.time ?? ''
-  if (reminder <= 0) return `Τώρα · ${time}`
-  if (reminder < 60) return `Σε ${reminder} λεπτά · ${time}`
-  if (reminder < 1440) {
-    const hours = reminder / 60
-    return `Σε ${hours} ${hours === 1 ? 'ώρα' : 'ώρες'} · ${time}`
-  }
-  return `Αύριο στις ${time}`
-}
+export { reminderText }
 
 /** One 'once' rule per upcoming reminder, for the next HORIZON_DAYS days. */
 export function eventRules(events: CalendarEvent[], now: Date): Rule[] {

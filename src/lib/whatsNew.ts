@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.4.0',
+    things: [
+      {
+        art: 'mic',
+        title: 'Η Siri θυμίζει στην ώρα της',
+        text: 'Μια υπενθύμιση που λες στη Siri, π.χ. «σε 20 λεπτά φούρνος», χτυπά στην ώρα της, ακόμα κι αν δεν ανοίξεις την εφαρμογή. Χρειάζονται ειδοποιήσεις ανοιχτές και σύνδεση με Google.',
+        to: '/settings/siri',
+      },
+    ],
+  },
+  {
     version: '1.3.0',
     things: [
       {

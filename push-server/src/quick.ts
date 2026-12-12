@@ -43,8 +43,11 @@ import {
   type LearnedWords,
 } from '../../src/siri/phrases'
 import type { ReadingPlan } from '../../src/jw/books'
+import type { Rule } from '../../src/push/protocol'
+import { reminderText } from '../../src/push/reminderText'
 import { CRYPTO_META_KEY, sealForPhones, type CryptoConfig } from '../../src/sync/seal'
 import { newSessionToken } from './auth'
+import { zonedToUtc } from './schedule'
 import { pushItems } from './sync'
 import { isText, isTimeZone, sha256 } from './util'
 
@@ -58,6 +61,10 @@ export interface QuickKey {
 
 /** `sentence`: several at once, "χθες καφές 3,50 και 1 ώρα έργο". */
 export const QUICK_ACTIONS = ['expense', 'water', 'service', 'study', 'sentence'] as const
+
+/** How far ahead a reminder said to Siri is sent to the phones (the phone's own schedule covers more). */
+const ALARM_DAYS = 30
+const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
 export type QuickAction = (typeof QUICK_ACTIONS)[number]
 
 const keyName = async (key: string) => `quick:${await sha256(key)}`
@@ -322,6 +329,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const day = shiftDate(date, -sentence.daysAgo)
     const at = now - sentence.daysAgo * 86_400_000
     let n = 0
+    const alarms: Rule[] = []
     // What is said back: as written (the priorities that fitted in their week).
     const written: SentenceItem[] = []
     let full = false
@@ -365,6 +373,13 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
           const repeat = item.event.repeat ?? 'none'
           const row = { id, title: item.event.title, date: on, allDay: !time, repeat, ...(weekdays ? { weekdays } : {}), reminder, createdAt }
           await save('events', id, time ? { ...row, time, ...(duration ? { duration } : {}) } : endDate ? { ...row, endDate } : row)
+          // It rings on this account's phones before the app is opened again (the phone's own rule, index.ts).
+          const rings = zonedToUtc(on, (time ? minutesOf(time) : 0) - reminder, record.tz)
+          if (!dry && rings > now && rings - now <= ALARM_DAYS * 86_400_000) {
+            const body = reminderText({ allDay: !time, time }, reminder)
+            const push = { kind: 'event', title: item.event.title, body, url: `#/calendar/${on}`, ttl: 3600 }
+            alarms.push({ id: `event-${id}-${on}`, type: 'once', at: rings, push })
+          }
         }
       } else if (item.kind === 'workout') {
         const w = item.workout
@@ -414,7 +429,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const missed = (plain.length ? ` Δεν κατάλαβα: ${plain.join(', ')}.` : '') + hinted.join('')
     const fullText = full ? ` Η εβδομάδα έχει ήδη ${PRIORITY_MAX} προτεραιότητες.` : ''
     if (!written.length) return said(`${fullText.trim()}${missed}${help}`)
-    return said(`Έγραψα${when}: ${sentenceText(written, name)}.${fullText}${missed}${help}`)
+    return { ...said(`Έγραψα${when}: ${sentenceText(written, name)}.${fullText}${missed}${help}`), alarms: { sub, rules: alarms } }
   }
 
   if (action === 'expense') {

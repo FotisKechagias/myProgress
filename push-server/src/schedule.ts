@@ -63,3 +63,15 @@ export function dueRules(rules: Rule[], minuteStart: number, timeZone: string): 
   const t = localTime(minuteStart, timeZone)
   return rules.filter((r) => !(r.pausedUntil && minuteStart < r.pausedUntil) && ruleFires(r, minuteStart, t))
 }
+/** The moment a wall-clock time is in a time zone: 'YYYY-MM-DD' and minutes since its midnight. */
+export function zonedToUtc(date: string, minutes: number, timeZone: string): number {
+  const [y, m, d] = date.split('-').map(Number)
+  const wall = Date.UTC(y, m - 1, d) + minutes * 60_000
+  let utc = wall
+  // Twice: once for the offset, once more if summer time starts or ends in between.
+  for (let k = 0; k < 2; k++) {
+    const t = localTime(utc, timeZone)
+    utc += wall - (Date.UTC(t.year, t.month - 1, t.day) + t.minutes * 60_000)
+  }
+  return utc
+}

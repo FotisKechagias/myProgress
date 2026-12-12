@@ -293,6 +293,49 @@ describe('what Siri hears', () => {
     expect(await rows('transactions')).toEqual([])
   })
 
+  it('a reminder said to Siri rings on the phones signed in to the account, before the app is opened', async () => {
+    const key = await newKey()
+    const MINE = '0b6f6c54-0d3e-4c5e-9d8a-2f1b9e7c1a11'
+    const OTHER = '1c7f6c54-0d3e-4c5e-9d8a-2f1b9e7c1a22'
+    const phone = (id: string, token?: string) =>
+      call(`/devices/${id}`, {
+        body: JSON.stringify({
+          secret: 's'.repeat(43),
+          subscription: { endpoint: 'https://web.push.apple.com/x', keys: { p256dh: 'p', auth: 'a' } },
+          timeZone: 'Europe/Athens',
+          rules: [],
+        }),
+        type: 'application/json',
+        token,
+      })
+    expect((await phone(MINE, TOKEN)).status).toBe(200)
+    expect((await phone(OTHER)).status).toBe(200)
+    await say(key, 'sentence', 'σε 20 λεπτά φούρνος και αύριο στις 9 γιατρός')
+    const state = JSON.parse(store.get('state')!)
+    expect(state.devices[MINE].sub).toBe('alice-sub')
+    // NOW is 00:30 on 7/12 in Athens (UTC+2).
+    expect(state.devices[MINE].rules).toEqual([
+      {
+        id: expect.stringMatching(/^event-[\w-]+-2026-12-07$/),
+        type: 'once',
+        at: NOW + 20 * 60_000,
+        push: { kind: 'event', title: 'Φούρνος', body: 'Τώρα · 00:50', url: '#/calendar/2026-12-07', ttl: 3600 },
+      },
+      {
+        id: expect.stringMatching(/^event-[\w-]+-2026-12-08$/),
+        type: 'once',
+        at: Date.UTC(2026, 11, 8, 7, 0) - 15 * 60_000,
+        push: { kind: 'event', title: 'Γιατρός', body: 'Σε 15 λεπτά · 09:00', url: '#/calendar/2026-12-08', ttl: 3600 },
+      },
+    ])
+    // Not signed in: not this account's.
+    expect(state.devices[OTHER]).not.toHaveProperty('sub')
+    expect(state.devices[OTHER].rules).toEqual([])
+    // The phone's own schedule replaces them; signed out, it is no longer the account's.
+    expect((await phone(MINE)).status).toBe(200)
+    expect(JSON.parse(store.get('state')!).devices[MINE]).not.toHaveProperty('sub')
+  })
+
   it('«κάθε 1 του μήνα» on its day of the month; «σε 3 μέρες» days on', async () => {
     const key = await newKey()
     const reply = await say(key, 'sentence', 'κάθε 1 του μήνα ενοίκιο και σε 3 μέρες λογιστής')

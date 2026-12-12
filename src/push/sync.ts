@@ -1,6 +1,6 @@
 // Keeps the server's copy of the schedule up to date. Shared by the app and the service worker
 // (which syncs after a water answer from a notification button, with no app open), so no window APIs here.
-import { PUSH_DEVICE_KEY as DEVICE_KEY, PUSH_SYNC_KEY as SYNC_KEY, getMeta, setMeta } from '../db'
+import { PUSH_DEVICE_KEY as DEVICE_KEY, PUSH_SYNC_KEY as SYNC_KEY, SYNC_SESSION_KEY, getMeta, setMeta } from '../db'
 import { PUSH_SERVER_URL } from './config'
 import type { DeviceUpdate, SubscriptionJSON } from './protocol'
 import { buildRules } from './rules'
@@ -37,12 +37,12 @@ async function sha256(text: string): Promise<string> {
   return toBase64Url(new Uint8Array(digest))
 }
 
-export async function post(path: string, body: unknown): Promise<Response> {
+export async function post(path: string, body: unknown, token?: string): Promise<Response> {
   let res: Response
   try {
     res = await fetch(`${PUSH_SERVER_URL}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify(body),
     })
   } catch {
@@ -54,18 +54,25 @@ export async function post(path: string, body: unknown): Promise<Response> {
 
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
+/** Signed in for sync: the server then knows the phone is this account's, so what Siri writes rings on it. */
+const syncToken = async () => (await getMeta<{ token?: string }>(SYNC_SESSION_KEY))?.token
+
+/** What the server has: sent again when it changes (signing in or out too). */
+const scheduleHash = (endpoint: string, rules: unknown, token: string | undefined) =>
+  sha256(JSON.stringify([timeZone(), endpoint, rules, token ?? '']))
+
 /** Sends this phone's subscription and schedule to the server. */
 export async function upload(device: PushDevice, subscription: PushSubscription): Promise<void> {
   const rules = await buildRules()
-  const tz = timeZone()
+  const token = await syncToken()
   const update: DeviceUpdate = {
     secret: device.secret,
     subscription: subscription.toJSON() as SubscriptionJSON,
-    timeZone: tz,
+    timeZone: timeZone(),
     rules,
   }
-  await post(`/devices/${device.id}`, update)
-  await setMeta(SYNC_KEY, { hash: await sha256(JSON.stringify([tz, subscription.endpoint, rules])), at: Date.now() })
+  await post(`/devices/${device.id}`, update, token)
+  await setMeta(SYNC_KEY, { hash: await scheduleHash(subscription.endpoint, rules, token), at: Date.now() })
 }
 
 /** Cheap to call often: it only uploads when something changed, or at least every few days. */
@@ -78,7 +85,7 @@ export async function syncSchedule(device: PushDevice, registration: ServiceWork
   }
 
   const rules = await buildRules()
-  const hash = await sha256(JSON.stringify([timeZone(), subscription.endpoint, rules]))
+  const hash = await scheduleHash(subscription.endpoint, rules, await syncToken())
   if (last && !last.error && last.hash === hash && Date.now() - last.at < 3 * DAY) return
 
   try {

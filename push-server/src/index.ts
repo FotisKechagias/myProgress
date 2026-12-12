@@ -28,6 +28,8 @@ interface Device {
   timeZone: string
   rules: Rule[]
   updatedAt: number
+  /** The Google account (its sub, never the email) the phone is signed in with, sent with its schedule. */
+  sub?: string
 }
 
 /** Everything lives in one KV value, so the minute check costs a single read. */
@@ -181,9 +183,39 @@ async function handleDevice(id: string, action: string, request: Request, env: E
   }
   if (!existing && Object.keys(state.devices).length >= MAX_DEVICES) throw new HttpError(429, 'too many devices')
 
-  state.devices[id] = { secretHash, subscription, timeZone: update.timeZone, rules: update.rules, updatedAt: Date.now() }
+  // Signed in for sync: the phone is that account's, so what Siri writes can ring on it (addRules).
+  const sub = await signedIn(request, env)
+  state.devices[id] = {
+    secretHash,
+    subscription,
+    timeZone: update.timeZone,
+    rules: update.rules,
+    updatedAt: Date.now(),
+    ...(sub ? { sub } : {}),
+  }
   await saveState(env, state)
   return { status: 200, data: { ok: true, rules: update.rules.length } }
+}
+
+/** The account a request is signed in with; null without a session (or with one that ended). */
+async function signedIn(request: Request, env: Env): Promise<string | null> {
+  if (!bearer(request)) return null
+  try {
+    return (await session(request, env)).session.sub
+  } catch {
+    return null
+  }
+}
+
+/** Adds rules to the phones of an account (a reminder said to Siri), until each phone sends its own schedule again. */
+async function addRules(env: Env, sub: string, rules: Rule[]): Promise<void> {
+  if (!rules.length) return
+  const state = await loadState(env)
+  const phones = Object.values(state.devices).filter((d) => d.sub === sub)
+  if (!phones.length) return
+  const ids = new Set(rules.map((r) => r.id))
+  for (const phone of phones) phone.rules = [...phone.rules.filter((r) => !ids.has(r.id)), ...rules].slice(-MAX_RULES)
+  await saveState(env, state)
 }
 
 // ---------- sign-in ----------
@@ -278,8 +310,9 @@ async function handleQuick(key: string, action: QuickAction, request: Request, e
     new Response(text, { status, headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } })
   if (request.method !== 'POST') return reply(405, 'Η συντόμευση χρειάζεται Μέθοδο POST.')
   try {
-    const { status, text } = await quick(env, key, action, request)
-    return reply(status, text)
+    const answer = await quick(env, key, action, request)
+    if ('alarms' in answer && answer.alarms) await addRules(env, answer.alarms.sub, answer.alarms.rules)
+    return reply(answer.status, answer.text)
   } catch (err) {
     console.error(err)
     return reply(500, 'Κάτι πήγε στραβά στον server. Δοκίμασε ξανά.')
