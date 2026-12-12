@@ -16,6 +16,7 @@ beforeEach(async () => {
     db.events.clear(),
     db.workouts.clear(),
     db.bibleReads.clear(),
+    db.notes.clear(),
   ])
 })
 
@@ -137,6 +138,16 @@ describe('a sentence, written', () => {
     // The day's reading without a plan has no chapters: nothing to write.
     expect(isWritable(sentence('διάβασα τη Γραφή').items[0], [])).toBe(false)
     expect(isWritable(sentence('διάβασα Γένεση 1').items[0], ['jw'])).toBe(false)
+  })
+
+  it('a note goes to the notebook; undo takes it out; it is not offered again', async () => {
+    const s = sentence('καφές 2 και σημείωση: ψωμί, γάλα')
+    const undo = await writeSentence(s, 'revolut', [], NOW)
+    const [note] = await db.notes.toArray()
+    expect(note).toMatchObject({ area: 'notebook', folderId: null, title: 'Ψωμί, γάλα', content: null, text: '' })
+    await undo()
+    expect(await db.notes.count()).toBe(0)
+    expect(isWritable(sentence('σημείωση: ψωμί').items[0], ['notes'])).toBe(false)
   })
 
   it('an event over several days keeps its last day, into the new year', async () => {

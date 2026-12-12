@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.78.0',
+    things: [
+      {
+        art: 'notebook',
+        title: 'Σημείωση με μια φράση',
+        text: 'Στο + ή στη Siri: «σημείωση: πάρε τηλέφωνο τον Νίκο» πάει στο Σημειωματάριο. «Ψώνια γάλα, αυγά και ψωμί» γίνεται λίστα να τσεκάρεις.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '0.77.0',
     things: [
       {

@@ -229,6 +229,18 @@ describe('what Siri hears', () => {
     expect(read).toEqual([933, 934, 935])
   })
 
+  it('a note, said to Siri, goes to the notebook as said', async () => {
+    const key = await newKey()
+    const reply = await say(key, 'sentence', 'σημείωση να πάρω τον Νίκο και τη Μαρία')
+    expect(reply.text).toBe('Έγραψα: σημείωση «Να πάρω τον Νίκο και τη Μαρία».')
+    expect((await say(key, 'sentence', 'ψώνια γάλα και αυγά')).text).toBe('Έγραψα: λίστα «Ψώνια» με 2 πράγματα.')
+    const notes = (await rows('notes')).sort((a, b) => Number(a.createdAt) - Number(b.createdAt))
+    expect(notes).toMatchObject([
+      { area: 'notebook', folderId: null, title: 'Να πάρω τον Νίκο και τη Μαρία', content: null, text: '' },
+      { title: 'Ψώνια', text: 'Γάλα\nΑυγά' },
+    ])
+  })
+
   it('an event over several days keeps its last day', async () => {
     const key = await newKey()
     const reply = await say(key, 'sentence', 'διακοπές από 28 έως 3/1')

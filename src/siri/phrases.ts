@@ -697,6 +697,76 @@ const joinReadings = (a: SpokenReading, b: SpokenReading): SpokenReading => ({
   plan: a.plan && b.plan,
 })
 
+// ---------- a note: "σημείωση: πάρε τηλέφωνο τον Νίκο", "ψώνια γάλα, αυγά και ψωμί" ----------
+
+export interface SpokenNote {
+  title: string
+  /** The note's text past its title, when the title had to be cut. */
+  body?: string
+  /** A list to tick off ("ψώνια …", "λίστα …"). */
+  lines?: string[]
+}
+
+const NOTE_WORDS = [['σημειωση'], ['σημειωσε'], ['σημειωσου'], ['να', 'θυμηθω'], ['θυμησου']]
+const LIST_WORDS: Record<string, string> = { ψωνια: 'Ψώνια', λιστα: 'Λίστα' }
+/** Where the sentence is split into parts; kept, so a note keeps its words as said. */
+const SEPARATOR = /(\s*(?:[;\n+]|,(?!\d)|\s(?:και|κι|επίσης)\s)\s*)/iu
+
+/** A note's title: all of it if short, else up to a word near 60 letters, with the rest in the body. */
+function noteTitle(text: string): SpokenNote {
+  const clean = capitalize(text.trim().replace(/\s+/g, ' '))
+  if (clean.length <= 80) return { title: clean }
+  const cut = clean.lastIndexOf(' ', 60)
+  return { title: `${clean.slice(0, cut > 20 ? cut : 60)}…`, body: clean }
+}
+
+/** The note a part begins ("σημείωση …"), with the rest of the sentence; null if it begins none. */
+function noteOf(rest: string): SpokenNote | null {
+  const words = rest.trim().split(/\s+/)
+  const norm = words.map((w) => normalize(w.replace(/[^\p{L}\p{N}]/gu, '')))
+  const lead = NOTE_WORDS.find((l) => l.every((w, i) => norm[i] === w))
+  if (lead) {
+    const text = words.slice(lead.length).join(' ').replace(/^[\s:,.–-]+/, '')
+    return text ? noteTitle(text) : null
+  }
+  const list = LIST_WORDS[norm[0]]
+  if (!list) return null
+  const after = words.slice(1).join(' ')
+  const colon = /^\s*:/.test(after) || /:$/.test(words[0])
+  const lines = after
+    .replace(/^\s*:\s*/, '')
+    .split(/\s*(?:[;\n+]|,|\s(?:και|κι)\s)\s*/iu)
+    .map((l) => l.trim().replace(/[.]+$/, ''))
+    .filter(Boolean)
+  // "ψώνια 30" and "ψώνια σκλαβενίτης 45 και καφές 3" are money; "ψώνια γάλα και αυγά" or "ψώνια: γάλα" a list.
+  const priced = tokens(lines[0] ?? '').some((t) => isInt(t) || DECIMAL.test(t.norm))
+  if (hasMoney(tokens(after)) || !lines.length || (!colon && (lines.length < 2 || priced))) return null
+  return { title: list, lines: lines.map(capitalize) }
+}
+
+/** The editor's document of a note (TipTap JSON, as notes/model.ts writes it). */
+export function noteDoc(note: SpokenNote): { type: 'doc'; content: unknown[] } | null {
+  if (note.lines) {
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'taskList',
+          content: note.lines.map((text) => ({
+            type: 'taskItem',
+            attrs: { checked: false },
+            content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+          })),
+        },
+      ],
+    }
+  }
+  return note.body ? { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: note.body }] }] } : null
+}
+
+/** The note's plain text, for search and the list's preview. */
+export const noteText = (note: SpokenNote) => note.lines?.join('\n') ?? note.body ?? ''
+
 // ---------- a whole sentence: "χθες καφές 3,50 και 1 ώρα έργο" ----------
 
 export type SentenceItem =
@@ -709,6 +779,7 @@ export type SentenceItem =
   | { kind: 'event'; said: string; event: SpokenEvent }
   | { kind: 'workout'; said: string; workout: SpokenWorkout }
   | { kind: 'bible'; said: string; reading: SpokenReading }
+  | { kind: 'note'; said: string; note: SpokenNote }
   | { kind: 'unknown'; said: string }
 
 export interface Sentence {
@@ -786,6 +857,17 @@ export function parseSentence(
   accounts: SpokenAccount[],
   exercises: SpokenExercise[] = DEFAULT_SPOKEN_EXERCISES,
 ): Sentence {
+  // A note takes the rest of the sentence as said, "και" and commas too.
+  const parts = text.split(SEPARATOR)
+  let note: Extract<SentenceItem, { kind: 'note' }> | null = null
+  for (let i = 0; i < parts.length; i += 2) {
+    const rest = parts.slice(i).join('')
+    const found = noteOf(rest)
+    if (!found) continue
+    note = { kind: 'note', said: rest.trim(), note: found }
+    text = parts.slice(0, Math.max(0, i - 1)).join('')
+    break
+  }
   let daysAgo = 0
   const words = halfHours(spanDates(text))
     .trim()
@@ -843,6 +925,7 @@ export function parseSentence(
     else if (item.kind === 'bible') joined.push((reading = { ...item }))
     else joined.push(item)
   }
+  if (note) joined.push(note)
   return { daysAgo, items: joined }
 }
 
@@ -878,6 +961,10 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
           return workoutReady(item.workout) ? `προπόνηση ${workoutText(item.workout)}` : ''
         case 'bible':
           return item.reading.chapters.length ? `ανάγνωση ${formatChapters(item.reading.chapters)}` : ''
+        case 'note':
+          return item.note.lines
+            ? `λίστα «${item.note.title}» με ${item.note.lines.length === 1 ? '1 πράγμα' : `${item.note.lines.length} πράγματα`}`
+            : `σημείωση «${item.note.title}»`
         default:
           return ''
       }

@@ -21,6 +21,8 @@ import {
   formatMinutes,
   parseDuration,
   parseExpense,
+  noteDoc,
+  noteText,
   parseSentence,
   resolveReading,
   sentenceText,
@@ -294,6 +296,10 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
           if ((await readRow(db, sub, 'bibleReads', chapter)).value) continue
           await save('bibleReads', chapter, { chapter, date: day })
         }
+      } else if (item.kind === 'note') {
+        const n = item.note
+        const row = { id, area: 'notebook', folderId: null, title: n.title, content: noteDoc(n), text: noteText(n) }
+        await save('notes', id, { ...row, createdAt, updatedAt: createdAt })
       }
     }
     const name = (id: string | undefined) => labelOf(accounts, id ?? usual)

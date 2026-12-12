@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatChapters } from '../jw/books'
+import { checklistDoc } from '../notes/model'
 import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
 import { DEFAULT_ACCOUNTS, EXPENSE_CATEGORIES } from '../finance/model'
 import {
@@ -13,6 +14,7 @@ import {
   workoutText,
   parseReading,
   resolveReading,
+  noteDoc,
   expenseNote,
   parseEvent,
   formatEuros,
@@ -399,6 +401,47 @@ describe('Bible reading', () => {
     const none = resolveReading(s, null, '2026-12-12').items[0]
     expect(none.kind === 'bible' && none.reading.chapters).toEqual([])
     expect(sentenceText([none], () => '')).toBe('')
+  })
+})
+
+describe('a note', () => {
+  const said = (text: string) => {
+    const s = parseSentence(text, accounts)
+    return s.items.map((i) =>
+      i.kind === 'note' ? `note ${i.note.title}${i.note.lines ? ` [${i.note.lines.join('|')}]` : ''}` : i.kind,
+    )
+  }
+
+  it('takes the rest of the sentence, "και" and commas too', () => {
+    expect(said('σημείωση: πάρε τηλέφωνο τον Νίκο και τη Μαρία, για το Σάββατο')).toEqual([
+      'note Πάρε τηλέφωνο τον Νίκο και τη Μαρία, για το Σάββατο',
+    ])
+    expect(said('καφές 3 και σημείωσε να αλλάξω λάδια')).toEqual(['expense', 'note Να αλλάξω λάδια'])
+    expect(said('να θυμηθώ το δώρο της Ελένης')).toEqual(['note Το δώρο της Ελένης'])
+    // A day inside a note stays in it.
+    expect(parseSentence('σημείωση χθες έκλεισα ραντεβού', accounts).daysAgo).toBe(0)
+    expect(said('σημείωση')).toEqual(['unknown'])
+  })
+
+  it('a long note keeps a short title and all of it in the body', () => {
+    const long = 'σημείωση ' + 'να ρωτήσω τον λογιστή για το έντυπο Ε1 και τις αποδείξεις της χρονιάς που πέρασε πριν τον Μάρτιο'
+    const item = parseSentence(long, accounts).items[0]
+    const n = item.kind === 'note' ? item.note : null
+    expect(n?.title.endsWith('…')).toBe(true)
+    expect(n!.title.length).toBeLessThanOrEqual(61)
+    expect(n?.body?.startsWith('Να ρωτήσω τον λογιστή')).toBe(true)
+    expect(noteDoc(n!)).toEqual({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: n!.body }] }] })
+  })
+
+  it('a list to tick off; "ψώνια 30" is still money', () => {
+    expect(said('ψώνια γάλα, αυγά και ψωμί')).toEqual(['note Ψώνια [Γάλα|Αυγά|Ψωμί]'])
+    expect(said('λίστα: μπαταρίες')).toEqual(['note Λίστα [Μπαταρίες]'])
+    expect(said('ψώνια 30')).toEqual(['expense'])
+    expect(said('ψώνια σκλαβενίτης 45 και καφές 3')).toEqual(['expense', 'expense'])
+    expect(said('ψώνια 30 ευρώ, γάλα')).toEqual(['expense', 'unknown'])
+    const item = parseSentence('ψώνια γάλα, αυγά', accounts).items[0]
+    expect(sentenceText([item], () => '')).toBe('λίστα «Ψώνια» με 2 πράγματα')
+    expect(item.kind === 'note' && noteDoc(item.note)).toEqual(checklistDoc(['Γάλα', 'Αυγά']))
   })
 })
 

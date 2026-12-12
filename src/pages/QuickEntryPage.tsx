@@ -39,6 +39,7 @@ const EXAMPLES: { text: string; module: ModuleId }[] = [
   { text: 'μελέτη React 45 λεπτά', module: 'programming' },
   { text: 'αύριο 10:00 οδοντίατρος', module: 'calendar' },
   { text: '40 κάμψεις σε 10 λεπτά', module: 'workout' },
+  { text: 'σημείωση: πάρε γάλα', module: 'notes' },
 ]
 const KIND_WORDS: Record<ModuleId, string> = {
   finance: 'έξοδα και έσοδα',
@@ -47,6 +48,7 @@ const KIND_WORDS: Record<ModuleId, string> = {
   programming: 'μελέτη',
   calendar: 'συμβάντα',
   workout: 'προπονήσεις',
+  notes: 'σημειώσεις',
 } as Record<ModuleId, string>
 
 interface Row {
@@ -176,6 +178,14 @@ export default function QuickEntryPage() {
           art: 'book',
           title: r.plan ? 'Η ανάγνωση της ημέρας' : 'Ανάγνωση Γραφής',
           meta: formatChapters(r.chapters),
+        }
+      }
+      case 'note': {
+        const n = item.note
+        return {
+          art: 'notebook',
+          title: n.title,
+          meta: n.lines ? `Λίστα · ${n.lines.join(', ')}` : 'Σημείωση στο Σημειωματάριο',
         }
       }
     }

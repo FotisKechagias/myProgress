@@ -4,7 +4,16 @@ import { db } from '../db'
 import type { AccountId, ExpenseCategory } from '../finance/model'
 import type { ModuleId } from '../modules'
 import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
-import { eventDate, eventEnd, expenseNote, workoutReady, type Sentence, type SentenceItem } from '../siri/phrases'
+import {
+  eventDate,
+  eventEnd,
+  expenseNote,
+  noteDoc,
+  noteText,
+  workoutReady,
+  type Sentence,
+  type SentenceItem,
+} from '../siri/phrases'
 import { addDays, nowTime, toKey } from './date'
 import { readValue, writeValue } from './storage'
 
@@ -19,6 +28,7 @@ export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, Modul
   event: 'calendar',
   workout: 'workout',
   bible: 'jw',
+  note: 'notes',
 }
 
 export const isWritable = (item: SentenceItem, hidden: ModuleId[]) =>
@@ -53,10 +63,11 @@ export async function writeSentence(
     events: [] as string[],
     workouts: [] as string[],
     bibleReads: [] as number[],
+    notes: [] as string[],
   }
   const serviceBefore = new Map<string, number | undefined>()
 
-  const tables = [db.transactions, db.waterLogs, db.studySessions, db.service, db.events, db.workouts, db.bibleReads]
+  const tables = [db.transactions, db.waterLogs, db.studySessions, db.service, db.events, db.workouts, db.bibleReads, db.notes]
   await db.transaction('rw', tables, async () => {
     for (const item of sentence.items) {
       if (!isWritable(item, hidden)) continue
@@ -162,6 +173,19 @@ export async function writeSentence(
         const fresh = chapters.filter((_, i) => !before[i])
         await db.bibleReads.bulkPut(fresh.map((chapter) => ({ chapter, date })))
         created.bibleReads.push(...fresh)
+      } else if (item.kind === 'note') {
+        // In the notebook, at its top level.
+        await db.notes.add({
+          id,
+          area: 'notebook',
+          folderId: null,
+          title: item.note.title,
+          content: noteDoc(item.note),
+          text: noteText(item.note),
+          createdAt: now.getTime(),
+          updatedAt: now.getTime(),
+        })
+        created.notes.push(id)
       }
     }
   })
@@ -172,6 +196,7 @@ export async function writeSentence(
       await db.events.bulkDelete(created.events)
       await db.workouts.bulkDelete(created.workouts)
       await db.bibleReads.bulkDelete(created.bibleReads)
+      await db.notes.bulkDelete(created.notes)
       await db.waterLogs.bulkDelete(created.waterLogs)
       await db.studySessions.bulkDelete(created.studySessions)
       for (const [key, minutes] of serviceBefore) {
@@ -201,11 +226,11 @@ function readUsed(): Used[] {
   }
 }
 
-/** Remembers each part written (on this device). Not events: "αύριο" is another day every time. */
+/** Remembers each part written (on this device). Not events ("αύριο" is another day every time), nor notes. */
 export function rememberItems(items: SentenceItem[], now = Date.now()): void {
   const list = readUsed()
   for (const item of items) {
-    if (item.kind === 'unknown' || item.kind === 'event') continue
+    if (item.kind === 'unknown' || item.kind === 'event' || item.kind === 'note') continue
     const said = item.said.trim().replace(/\s+/g, ' ')
     const key = said.toLocaleLowerCase('el')
     const found = list.find((u) => u.said.toLocaleLowerCase('el') === key)
