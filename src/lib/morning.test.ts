@@ -6,7 +6,7 @@ import { savePlan, setRead } from '../jw/bible'
 import { notificationFor } from '../push/notification'
 import { buildRules, DEFAULT_PREFS, morningRules, PREFS_KEY } from '../push/rules'
 import { setModuleHidden } from './hiddenModules'
-import { MORNING_EMPTY, eventsLine, morningText, priorityLine } from './morning'
+import { MORNING_EMPTY, eventsLine, fixedLine, morningText, priorityLine } from './morning'
 import { savePriorities, setPriorityDone } from './priorities'
 
 const thursday = new Date(2026, 11, 10, 8, 0)
@@ -87,6 +87,29 @@ describe('morningText', () => {
       '📖 Γένεση 10–12 · πίσω 1 · 🔥 3',
       '🎯 Δύο προπονήσεις · 1 από 3',
     ])
+  })
+
+  it('money: the fixed ones that fall today, income first; none with Οικονομικά hidden', async () => {
+    const fixed = (id: string, name: string, dayOfMonth: number, amount: number, kind?: 'income') => ({
+      id,
+      name,
+      amount,
+      account: 'revolut',
+      dayOfMonth,
+      lastMonth: '2026-11',
+      createdAt: 0,
+      ...(kind ? { kind } : {}),
+    })
+    await db.fixedExpenses.bulkAdd([
+      fixed('a', 'Ενοίκιο', 10, 35000),
+      fixed('b', 'Μισθός', 10, 145000, 'income'),
+      fixed('c', 'Κινητό', 12, 1500),
+    ])
+    expect((await morningText(thursday)).replace(/\u00a0/g, ' ')).toBe('💶 Μισθός +1.450,00 € · Ενοίκιο −350,00 €')
+    // The 31st falls on the month's last day.
+    expect(fixedLine([fixed('d', 'Ρεύμα', 31, 6000)], new Date(2027, 1, 28))?.replace(/\u00a0/g, ' ')).toBe('💶 Ρεύμα −60,00 €')
+    await setModuleHidden('finance', true)
+    expect(await morningText(thursday)).toBe(MORNING_EMPTY)
   })
 
   it('reading: left out when today is read, the plan is over and read, or the section is hidden', async () => {

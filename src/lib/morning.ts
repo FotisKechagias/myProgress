@@ -2,6 +2,8 @@
 // (the server only knows "time for the morning one"). Runs in the service worker, so no window APIs.
 import { occurrencesBetween, titleWithYears, type Occurrence } from '../calendar/events'
 import { db } from '../db'
+import { dueDate } from '../finance/fixed'
+import { formatMoney, type FixedExpense } from '../finance/model'
 import { formatChapters, getPlan, planStatus, readChapters } from '../jw/bible'
 import { fromKey, toKey } from './date'
 import { getHiddenModules } from './hiddenModules'
@@ -23,6 +25,16 @@ export function eventsLine(list: Occurrence[]): string | null {
   const shown = names.slice(0, list.length > MAX_EVENTS ? MAX_EVENTS - 1 : MAX_EVENTS)
   const more = list.length - shown.length
   return `📅 ${shown.join(' · ')}${more ? ` · +${more} ακόμα` : ''}`
+}
+
+/** "💶 Ενοίκιο −350,00 € · Μισθός +1.450,00 €": the fixed expenses and income that fall today. */
+export function fixedLine(list: FixedExpense[], today: Date): string | null {
+  const key = toKey(today)
+  const due = list
+    .filter((f) => toKey(dueDate(today, f.dayOfMonth)) === key)
+    .sort((a, b) => (a.kind === 'income' ? 0 : 1) - (b.kind === 'income' ? 0 : 1) || a.name.localeCompare(b.name, 'el'))
+  if (!due.length) return null
+  return `💶 ${due.map((f) => `${f.name} ${f.kind === 'income' ? '+' : '−'}${formatMoney(f.amount)}`).join(' · ')}`
 }
 
 /** "🎯 Να τελειώσω το project · 1 από 3"; on Monday with none set, an invitation to set them. */
@@ -53,17 +65,19 @@ async function readingLine(todayKey: string): Promise<string | null> {
   return null
 }
 
-/** One line per thing, in the order of the day: calendar, reading, the week's priority. */
+/** One line per thing, in the order of the day: calendar, money that comes or goes, reading, the week's priority. */
 export async function morningText(now = new Date()): Promise<string> {
   const todayKey = toKey(now)
   const day = fromKey(todayKey)!
-  const [events, hidden, priorities] = await Promise.all([
+  const [events, hidden, priorities, fixed] = await Promise.all([
     db.events.toArray(),
     getHiddenModules(),
     getPriorities(mondayKey(now)),
+    db.fixedExpenses.toArray(),
   ])
   const lines = [
     eventsLine(occurrencesBetween(events, day, day)),
+    hidden.includes('finance') ? null : fixedLine(fixed, day),
     hidden.includes('jw') ? null : await readingLine(todayKey),
     priorityLine(priorities, now.getDay() === 1),
   ].filter((line): line is string => !!line)

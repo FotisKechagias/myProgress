@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.83.0',
+    things: [
+      {
+        art: 'bell',
+        title: 'Τα πάγια στο πρωινό μήνυμα',
+        text: 'Η «Η μέρα σου» λέει και ό,τι μπαίνει σήμερα από τα πάγια: «Μισθός +1.450 € · Ενοίκιο −350 €».',
+        to: '/finance/fixed',
+      },
+    ],
+  },
+  {
     version: '0.82.0',
     things: [
       {

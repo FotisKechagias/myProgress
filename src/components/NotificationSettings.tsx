@@ -212,7 +212,7 @@ export default function NotificationSettings() {
         </div>
 
         <PrefRow
-          label="Η μέρα σου (πρωί): ημερολόγιο, ανάγνωση, προτεραιότητα"
+          label="Η μέρα σου (πρωί): ημερολόγιο, πάγια, ανάγνωση, προτεραιότητα"
           pref={prefs.morning}
           onChange={(morning) => savePrefs((p) => ({ ...p, morning }))}
         />
