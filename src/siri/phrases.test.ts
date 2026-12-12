@@ -3,6 +3,7 @@ import { formatChapters } from '../jw/books'
 import { checklistDoc } from '../notes/model'
 import { SLOTS } from '../diet/model'
 import { ENERGY, MOODS } from '../lib/journal'
+import { MAX_PRIORITIES } from '../lib/priorities'
 import { DEFAULT_ALL_DAY_REMINDER, DEFAULT_TIMED_REMINDER } from '../calendar/events'
 import { DEFAULT_ACCOUNTS, EXPENSE_CATEGORIES } from '../finance/model'
 import {
@@ -18,6 +19,9 @@ import {
   parseReading,
   resolveReading,
   noteDoc,
+  PRIORITY_MAX,
+  priorityMonday,
+  addPriorities,
   parseFeeling,
   feelingText,
   MOOD_NAMES,
@@ -496,6 +500,52 @@ describe('a note', () => {
     const item = parseSentence('ψώνια γάλα, αυγά', accounts).items[0]
     expect(sentenceText([item], () => '')).toBe('λίστα «Ψώνια» με 2 πράγματα')
     expect(item.kind === 'note' && noteDoc(item.note)).toEqual(checklistDoc(['Γάλα', 'Αυγά']))
+  })
+})
+
+describe("the week's priorities", () => {
+  const said = (text: string) =>
+    parseSentence(text, accounts).items.map((i) =>
+      i.kind === 'priority' ? `priority${i.priority.week ? ` ${i.priority.week}` : ''} [${i.priority.texts.join('|')}]` : i.kind,
+    )
+
+  it('one, or a list when said as many; the rest of the sentence is theirs', () => {
+    expect(said('προτεραιότητα: να τελειώσω την αναφορά και να τη στείλω')).toEqual(['priority [Να τελειώσω την αναφορά και να τη στείλω]'])
+    expect(said('προτεραιότητες: γυμναστική, γιαγιά και διάβασμα')).toEqual(['priority [Γυμναστική|Γιαγιά|Διάβασμα]'])
+    expect(said('καφές 3 και βάλε προτεραιότητα τρέξιμο')).toEqual(['expense', 'priority [Τρέξιμο]'])
+    expect(said('προτεραιότητες α, β, γ, δ')).toEqual(['priority [Α|Β|Γ]'])
+    expect(said('προτεραιότητα')).toEqual(['unknown'])
+  })
+
+  it('this week or the next, when said; "για" alone stays in the text', () => {
+    expect(said('προτεραιότητα της επόμενης εβδομάδας: εξετάσεις')).toEqual(['priority next [Εξετάσεις]'])
+    expect(said('προτεραιότητες για την άλλη βδομάδα γυμναστική και ύπνος')).toEqual(['priority next [Γυμναστική|Ύπνος]'])
+    expect(said('προτεραιότητα αυτής της εβδομάδας λογιστής')).toEqual(['priority this [Λογιστής]'])
+    expect(said('προτεραιότητα για τρέξιμο')).toEqual(['priority [Για τρέξιμο]'])
+  })
+
+  it('the Monday of their week: on a Sunday, unsaid, the next one', () => {
+    const p = (week?: 'this' | 'next') => ({ texts: ['x'], ...(week ? { week } : {}) })
+    expect(priorityMonday(p(), '2026-12-12')).toBe('2026-12-07')
+    expect(priorityMonday(p('next'), '2026-12-12')).toBe('2026-12-14')
+    expect(priorityMonday(p(), '2026-12-13')).toBe('2026-12-14')
+    expect(priorityMonday(p('this'), '2026-12-13')).toBe('2026-12-07')
+    expect(priorityMonday(p(), '2026-12-14')).toBe('2026-12-14')
+  })
+
+  it('added to the week: not twice, three at most, what is done stays', () => {
+    expect(PRIORITY_MAX).toBe(MAX_PRIORITIES)
+    const had = [{ text: 'Γυμναστική', done: true }]
+    expect(addPriorities(had, ['γυμναστική', 'Γιαγιά', 'Διάβασμα', 'Ύπνος'])).toEqual({
+      list: [
+        { text: 'Γυμναστική', done: true },
+        { text: 'Γιαγιά', done: false },
+        { text: 'Διάβασμα', done: false },
+      ],
+      added: 2,
+    })
+    const item = parseSentence('προτεραιότητες της επόμενης εβδομάδας: α και β', accounts).items[0]
+    expect(sentenceText([item], () => '')).toBe('προτεραιότητες της επόμενης εβδομάδας «Α», «Β»')
   })
 })
 

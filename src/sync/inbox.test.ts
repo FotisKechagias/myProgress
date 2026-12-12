@@ -4,7 +4,7 @@ import { db } from '../db'
 import { applyInbox, type InboxItem } from './inbox'
 
 beforeEach(async () => {
-  await Promise.all([db.inbox.clear(), db.service.clear(), db.journal.clear(), db.meals.clear(), db.mealPlan.clear()])
+  await Promise.all([db.inbox.clear(), db.service.clear(), db.journal.clear(), db.meals.clear(), db.mealPlan.clear(), db.meta.clear()])
 })
 
 describe('the inbox', () => {
@@ -44,6 +44,26 @@ describe('the inbox', () => {
       { id: '2026-12-08:lunch', date: '2026-12-08', slot: 'lunch', mealId: lentils!.id, cheat: false },
       { id: '2026-12-09:breakfast', date: '2026-12-09', slot: 'breakfast', mealId: null, cheat: true },
     ])
+    expect(await db.inbox.count()).toBe(0)
+  })
+
+  it("adds Siri's priorities to their week, three at most; nonsense is left out", async () => {
+    await db.meta.put({ key: 'priorities:2026-12-07', value: [{ text: 'Γυμναστική', done: true }] })
+    const items = [
+      { id: 'a', kind: 'priority', monday: '2026-12-07', texts: ['Γιαγιά', 'γυμναστική'], createdAt: 1 },
+      { id: 'b', kind: 'priority', monday: '2026-12-07', texts: ['Διάβασμα', 'Ύπνος'], createdAt: 2 },
+      { id: 'c', kind: 'priority', monday: '2026-12-14', texts: ['Εξετάσεις', ' ', 3], createdAt: 3 },
+      { id: 'd', kind: 'priority', monday: 'Δευτέρα', texts: ['Χ'], createdAt: 4 },
+    ]
+    await db.inbox.bulkPut(items as never[])
+    expect(await applyInbox(10)).toBe(4)
+    expect((await db.meta.get('priorities:2026-12-07'))?.value).toEqual([
+      { text: 'Γυμναστική', done: true },
+      { text: 'Γιαγιά', done: false },
+      { text: 'Διάβασμα', done: false },
+    ])
+    expect((await db.meta.get('priorities:2026-12-14'))?.value).toEqual([{ text: 'Εξετάσεις', done: false }])
+    expect(await db.meta.count()).toBe(2)
     expect(await db.inbox.count()).toBe(0)
   })
 })

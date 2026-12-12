@@ -52,13 +52,16 @@ export default function WaterCard({ details = false }: { details?: boolean }) {
         ? 'Μπράβο!'
         : 'Πιες ένα ποτήρι τώρα.'
       : 'Ήπιες νερό;'
+  // With no reminder left, what is left of the goal (not "Μπράβο!" alone at 3 of 8).
+  const left = water.goal > yes ? water.goal - yes : 0
+  const leftText = left ? `Μένουν ${left} ${left === 1 ? 'ποτήρι' : 'ποτήρια'} για τον στόχο.` : null
   const meta = !water.on
-    ? null
+    ? leftText
     : reached
       ? 'Οι υπενθυμίσεις σταματούν για σήμερα.'
       : next
         ? `Επόμενη υπενθύμιση στις ${next}`
-        : 'Καμία άλλη υπενθύμιση σήμερα.'
+        : (leftText ?? 'Καμία άλλη υπενθύμιση σήμερα.')
 
   return (
     <section className={reached ? 'card water-card is-reached' : 'card water-card'}>

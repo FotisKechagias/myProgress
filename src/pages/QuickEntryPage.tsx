@@ -10,7 +10,8 @@ import { db, getMeta, setMeta } from '../db'
 import { CHEAT_LABEL } from '../diet/model'
 import { CATEGORY_ORDER, accountLabel, categoryInfo, formatMoney, type AccountId, type ExpenseCategory } from '../finance/model'
 import { useAccounts } from '../finance/useAccounts'
-import { addDays, formatDayMonth, formatWeekdayDayMonth, fromKey, toKey } from '../lib/date'
+import { addDays, formatDayMonth, formatDayMonthNumeric, formatWeekdayDayMonth, fromKey, toKey } from '../lib/date'
+import { getPriorities, mondayKey } from '../lib/priorities'
 import { haptic } from '../lib/haptics'
 import { getHiddenModules } from '../lib/hiddenModules'
 import { entryCount, frequentItems, isHiddenKind, isWritable, rememberItems, writeSentence } from '../lib/quickEntry'
@@ -34,10 +35,13 @@ import {
   workoutText,
   learnKey,
   LEARNED_KEY,
+  addPriorities,
+  priorityMonday,
   type LearnedWords,
   ENERGY_NAMES,
   MOOD_NAMES,
   type SentenceItem,
+  type SpokenPriority,
 } from '../siri/phrases'
 import { exercisesStore } from '../workout/exercises'
 
@@ -56,6 +60,7 @@ const EXAMPLES: { text: string; kind: string; module?: ModuleId }[] = [
   { text: 'σημείωση: πάρε γάλα', kind: 'σημειώσεις', module: 'notes' },
   { text: 'διάθεση καλή', kind: 'διάθεση' },
   { text: 'αύριο βραδινό μουσακάς', kind: 'πρόγραμμα φαγητού', module: 'diet' },
+  { text: 'προτεραιότητα: γυμναστική 3 φορές', kind: 'προτεραιότητες της εβδομάδας' },
 ]
 
 interface Row {
@@ -75,6 +80,12 @@ export default function QuickEntryPage() {
   const planRow = useLiveQuery(async () => ({ plan: (await getPlan()) ?? null }), [])
   const meals = useLiveQuery(() => db.meals.toArray(), []) ?? []
   const learnedRow = useLiveQuery(async () => ({ words: (await getMeta<LearnedWords>(LEARNED_KEY)) ?? {} }), [])
+  // This week's and next week's priorities: how many more fit.
+  const weeks = useLiveQuery(async () => {
+    const monday = mondayKey(new Date())
+    const next = toKey(addDays(fromKey(monday)!, 7))
+    return { [monday]: await getPriorities(monday), [next]: await getPriorities(next) }
+  }, [])
   const [open, setOpen] = useState<string | null>(null)
   const accounts = useAccounts()
   const [text, setText] = useState('')
@@ -100,7 +111,12 @@ export default function QuickEntryPage() {
   const choices = accountChoices(accounts)
   const account = pickAccount(choices, picked)
   const sentence = resolveReading(parseSentence(text, choices, exercises, learned), plan, today)
-  const writable = sentence.items.filter((i) => isWritable(i, hidden))
+  /** The priorities said that still fit in their week (three at most). */
+  const fitting = (p: SpokenPriority) => {
+    const monday = priorityMonday(p, today)
+    return { monday, added: addPriorities(weeks?.[monday] ?? [], p.texts).added }
+  }
+  const writable = sentence.items.filter((i) => isWritable(i, hidden) && (i.kind !== 'priority' || fitting(i.priority).added > 0))
   const count = entryCount(writable)
   const needsAccount = writable.some(
     (i) =>
@@ -244,6 +260,24 @@ export default function QuickEntryPage() {
           art: 'notebook',
           title: n.title,
           meta: n.lines ? `Λίστα · ${n.lines.join(', ')}` : 'Σημείωση στο Σημειωματάριο',
+        }
+      }
+      case 'priority': {
+        const p = item.priority
+        const { monday, added } = fitting(p)
+        const thisWeek = monday === mondayKey(new Date())
+        const week = thisWeek ? 'αυτή την εβδομάδα' : `εβδομάδα από ${formatDayMonthNumeric(fromKey(monday)!)}`
+        const title = p.texts.join(', ')
+        if (!added) {
+          const full = thisWeek ? 'Αυτή η εβδομάδα' : `Η ${week}`
+          return { art: 'target', title, meta: `${full} έχει ήδη 3 προτεραιότητες, δεν θα γραφτεί.`, left: true }
+        }
+        return {
+          art: 'target',
+          title,
+          meta: [p.texts.length === 1 ? 'Προτεραιότητα' : 'Προτεραιότητες', week, added < p.texts.length && `χωράνε ${added}`]
+            .filter(Boolean)
+            .join(' · '),
         }
       }
     }

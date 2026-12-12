@@ -5,6 +5,7 @@ import { planId, type PlanEntry } from '../diet/model'
 import type { AccountId, ExpenseCategory } from '../finance/model'
 import type { ModuleId } from '../modules'
 import {
+  addPriorities,
   eventDate,
   eventEnd,
   expenseNote,
@@ -12,6 +13,7 @@ import {
   firstDay,
   noteDoc,
   noteText,
+  priorityMonday,
   spokenReminder,
   workoutReady,
   type Sentence,
@@ -35,6 +37,7 @@ export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, Modul
   note: 'notes',
   feeling: null,
   meal: 'diet',
+  priority: null,
 }
 
 /** The kind's section is hidden. */
@@ -81,6 +84,7 @@ export async function writeSentence(
   const planBefore = new Map<string, PlanEntry | undefined>()
   const serviceBefore = new Map<string, number | undefined>()
   let journalBefore: { had: JournalDay | undefined } | null = null
+  const prioritiesBefore = new Map<string, unknown>()
 
   const tables = [
     db.transactions,
@@ -94,6 +98,7 @@ export async function writeSentence(
     db.journal,
     db.meals,
     db.mealPlan,
+    db.meta,
   ]
   await db.transaction('rw', tables, async () => {
     for (const item of sentence.items) {
@@ -232,6 +237,13 @@ export async function writeSentence(
         const key = planId(on, m.slot)
         if (!planBefore.has(key)) planBefore.set(key, await db.mealPlan.get(key))
         await db.mealPlan.put({ id: key, date: on, slot: m.slot, mealId, cheat: m.cheat })
+      } else if (item.kind === 'priority') {
+        // The week's list (lib/priorities.ts): what is already there stays, at most three.
+        const key = `priorities:${priorityMonday(item.priority, toKey(now))}`
+        const had = (await db.meta.get(key))?.value
+        if (!prioritiesBefore.has(key)) prioritiesBefore.set(key, had)
+        const { list, added } = addPriorities(Array.isArray(had) ? had : [], item.priority.texts)
+        if (added) await db.meta.put({ key, value: list })
       } else if (item.kind === 'feeling') {
         // The day's answers, as on the day's close: what is not said stays.
         const had = await db.journal.get(date)
@@ -253,6 +265,10 @@ export async function writeSentence(
         else await db.mealPlan.delete(key)
       }
       await db.meals.bulkDelete(created.meals)
+      for (const [key, value] of prioritiesBefore) {
+        if (value === undefined) await db.meta.delete(key)
+        else await db.meta.put({ key, value })
+      }
       if (journalBefore?.had) await db.journal.put({ ...journalBefore.had, updatedAt: Date.now() })
       else if (journalBefore) await db.journal.delete(date)
       await db.waterLogs.bulkDelete(created.waterLogs)
@@ -284,11 +300,11 @@ function readUsed(): Used[] {
   }
 }
 
-/** Remembers each part written (on this device). Not events ("αύριο" is another day every time), nor notes. */
+/** Remembers each part written (on this device). Not events ("αύριο" is another day every time), notes or priorities. */
 export function rememberItems(items: SentenceItem[], now = Date.now()): void {
   const list = readUsed()
   for (const item of items) {
-    if (item.kind === 'unknown' || item.kind === 'event' || item.kind === 'note') continue
+    if (item.kind === 'unknown' || item.kind === 'event' || item.kind === 'note' || item.kind === 'priority') continue
     // "αύριο βραδινό…" is another day every time; "πρωινό αυγά" is the same.
     if (item.kind === 'meal' && item.meal.day) continue
     const said = item.said.trim().replace(/\s+/g, ' ')

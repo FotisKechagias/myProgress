@@ -790,6 +790,67 @@ export function noteDoc(note: SpokenNote): { type: 'doc'; content: unknown[] } |
 /** The note's plain text, for search and the list's preview. */
 export const noteText = (note: SpokenNote) => note.lines?.join('\n') ?? note.body ?? ''
 
+// ---------- the week's priorities: "προτεραιότητα: να τελειώσω την αναφορά", "προτεραιότητες: γυμναστική και γιαγιά" ----------
+
+export interface SpokenPriority {
+  texts: string[]
+  /** "της επόμενης εβδομάδας" / "αυτής της εβδομάδας"; unsaid, it is next week's on a Sunday (as the home page asks). */
+  week?: 'this' | 'next'
+}
+
+/** At most this many a week (lib/priorities.ts MAX_PRIORITIES; a test keeps them the same). */
+export const PRIORITY_MAX = 3
+const PRIORITY_WORDS = new Set(['προτεραιοτητα', 'προτεραιοτητεσ'])
+const PRIORITY_VERBS = new Set(['βαλε', 'προσθεσε', 'νεα', 'νεεσ'])
+const WEEK_WORDS = new Set(['τησ', 'την', 'για', 'αυτη', 'αυτησ', 'αυτην', 'επομενη', 'επομενησ', 'αλλη', 'αλλησ', 'εβδομαδα', 'εβδομαδασ', 'βδομαδα', 'βδομαδασ'])
+
+/** The priorities a part begins ("προτεραιότητα …"), with the rest of the sentence; null if it begins none. */
+function priorityOf(rest: string): SpokenPriority | null {
+  const words = rest.trim().split(/\s+/)
+  const norm = words.map((w) => normalize(w.replace(/[^\p{L}\p{N}]/gu, '')))
+  let i = PRIORITY_VERBS.has(norm[0]) ? 1 : 0
+  if (!PRIORITY_WORDS.has(norm[i])) return null
+  const many = norm[i].endsWith('εσ')
+  let j = ++i
+  while (j < norm.length && WEEK_WORDS.has(norm[j])) j++
+  // "για την επόμενη εβδομάδα", not "για τρέξιμο".
+  const said = norm.slice(i, j)
+  let week: SpokenPriority['week']
+  if (said.some((w) => w.includes('βδομαδ'))) {
+    week = said.some((w) => w.startsWith('επομεν') || w.startsWith('αλλ')) ? 'next' : 'this'
+    i = j
+  }
+  const text = words.slice(i).join(' ').replace(/^[\s:,.–-]+/, '').replace(/[.!]+$/, '').trim()
+  if (!text) return null
+  const texts = (many ? text.split(/\s*(?:[;\n+]|,|\s(?:και|κι)\s)\s*/iu) : [text])
+    .map((t) => capitalize(t.trim().replace(/\s+/g, ' ')))
+    .filter(Boolean)
+    .slice(0, PRIORITY_MAX)
+  return texts.length ? { texts, ...(week ? { week } : {}) } : null
+}
+
+/** 'YYYY-MM-DD' of the Monday of the week the priorities are for, from today's date. */
+export function priorityMonday(p: SpokenPriority, today: string): string {
+  const [y, m, d] = today.split('-').map(Number)
+  const base = Date.UTC(y, m - 1, d)
+  const weekday = (new Date(base).getUTCDay() + 6) % 7
+  const next = p.week === 'next' || (!p.week && weekday === 6)
+  return new Date(base + ((next ? 7 : 0) - weekday) * 86_400_000).toISOString().slice(0, 10)
+}
+
+/** The week's list with the new ones added (not twice, at most PRIORITY_MAX), and how many were added. */
+export function addPriorities(list: { text: string; done: boolean }[], texts: string[]): { list: { text: string; done: boolean }[]; added: number } {
+  const out: { text: string; done: boolean }[] = list.filter((p) => p && typeof p.text === 'string')
+  let added = 0
+  for (const text of texts) {
+    if (out.length >= PRIORITY_MAX) break
+    if (out.some((p) => normalize(p.text) === normalize(text))) continue
+    out.push({ text, done: false })
+    added++
+  }
+  return { list: out, added }
+}
+
 // ---------- the day's mood and energy: "διάθεση καλή", "ενέργεια 2", "νιώθω τέλεια", "κουρασμένος" ----------
 
 /** 1–5, as on the day's close (lib/journal.ts; a test keeps the names the same). */
@@ -955,6 +1016,7 @@ export type SentenceItem =
   | { kind: 'note'; said: string; note: SpokenNote }
   | { kind: 'feeling'; said: string; feeling: SpokenFeeling }
   | { kind: 'meal'; said: string; meal: SpokenMeal }
+  | { kind: 'priority'; said: string; priority: SpokenPriority }
   | { kind: 'unknown'; said: string }
 
 export interface Sentence {
@@ -1055,14 +1117,15 @@ export function parseSentence(
   exercises: SpokenExercise[] = DEFAULT_SPOKEN_EXERCISES,
   learned: LearnedWords = {},
 ): Sentence {
-  // A note takes the rest of the sentence as said, "και" and commas too.
+  // A note or the week's priorities take the rest of the sentence as said, "και" and commas too.
   const parts = text.split(SEPARATOR)
-  let note: Extract<SentenceItem, { kind: 'note' }> | null = null
+  let note: Extract<SentenceItem, { kind: 'note' | 'priority' }> | null = null
   for (let i = 0; i < parts.length; i += 2) {
     const rest = parts.slice(i).join('')
     const found = noteOf(rest)
-    if (!found) continue
-    note = { kind: 'note', said: rest.trim(), note: found }
+    const priority = found ? null : priorityOf(rest)
+    if (!found && !priority) continue
+    note = found ? { kind: 'note', said: rest.trim(), note: found } : { kind: 'priority', said: rest.trim(), priority: priority! }
     text = parts.slice(0, Math.max(0, i - 1)).join('')
     break
   }
@@ -1197,6 +1260,11 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
           return feelingText(item.feeling)
         case 'meal':
           return mealText(item.meal)
+        case 'priority': {
+          const { texts, week } = item.priority
+          const which = week === 'next' ? ' της επόμενης εβδομάδας' : ''
+          return `${texts.length === 1 ? 'προτεραιότητα' : 'προτεραιότητες'}${which} ${texts.map((t) => `«${t}»`).join(', ')}`
+        }
         case 'note':
           return item.note.lines
             ? `λίστα «${item.note.title}» με ${item.note.lines.length === 1 ? '1 πράγμα' : `${item.note.lines.length} πράγματα`}`

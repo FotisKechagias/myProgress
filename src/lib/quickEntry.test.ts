@@ -20,6 +20,7 @@ beforeEach(async () => {
     db.journal.clear(),
     db.meals.clear(),
     db.mealPlan.clear(),
+    db.meta.clear(),
   ])
 })
 
@@ -164,6 +165,27 @@ describe('a sentence, written', () => {
     expect(await db.journal.get('2026-12-10')).toMatchObject({ mood: 5 })
     await again()
     expect(await db.journal.get('2026-12-10')).toBeUndefined()
+  })
+
+  it("priorities go into the week's list, three at most; undo puts it back; they are not offered again", async () => {
+    // NOW is Friday 11/12: this week from Monday 7/12.
+    await db.meta.put({ key: 'priorities:2026-12-07', value: [{ text: 'Λογιστής', done: true }] })
+    const s = sentence('προτεραιότητες: γυμναστική, γιαγιά και ύπνος')
+    const undo = await writeSentence(s, 'revolut', ['notes'], NOW)
+    expect((await db.meta.get('priorities:2026-12-07'))?.value).toEqual([
+      { text: 'Λογιστής', done: true },
+      { text: 'Γυμναστική', done: false },
+      { text: 'Γιαγιά', done: false },
+    ])
+    await undo()
+    expect((await db.meta.get('priorities:2026-12-07'))?.value).toEqual([{ text: 'Λογιστής', done: true }])
+    const next = await writeSentence(sentence('προτεραιότητα της επόμενης εβδομάδας: εξετάσεις'), 'revolut', [], NOW)
+    expect((await db.meta.get('priorities:2026-12-14'))?.value).toEqual([{ text: 'Εξετάσεις', done: false }])
+    await next()
+    expect(await db.meta.get('priorities:2026-12-14')).toBeUndefined()
+    rememberItems(s.items)
+    rememberItems(s.items)
+    expect(frequentItems().some((f) => f.includes('προτεραιότητ'))).toBe(false)
   })
 
   it('a repeating event: its weekdays, from the first of them; a birthday every year', async () => {

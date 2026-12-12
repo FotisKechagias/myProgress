@@ -300,6 +300,29 @@ describe('what Siri hears', () => {
     expect((await rows('meals')).filter((m) => m.name === 'Φακές')).toHaveLength(1)
   })
 
+  it("priorities go into their week's list, three at most, and it says which fitted", async () => {
+    const key = await newKey()
+    // NOW is Monday 7/12 in Athens.
+    await pushRow('meta', 'priorities:2026-12-07', { key: 'priorities:2026-12-07', value: [{ text: 'Λογιστής', done: true }] })
+    expect((await say(key, 'sentence', 'προτεραιότητες: γυμναστική, γιαγιά και ύπνος')).text).toBe(
+      'Έγραψα: προτεραιότητες «Γυμναστική», «Γιαγιά». Η εβδομάδα έχει ήδη 3 προτεραιότητες.',
+    )
+    expect((await say(key, 'sentence', 'καφές 2 και προτεραιότητα διάβασμα')).text).toBe(
+      'Έγραψα: Καφές 2 € από Revolut. Η εβδομάδα έχει ήδη 3 προτεραιότητες.',
+    )
+    expect((await say(key, 'sentence', 'προτεραιότητα διάβασμα')).text).toBe('Η εβδομάδα έχει ήδη 3 προτεραιότητες.')
+    expect((await say(key, 'sentence', 'προτεραιότητα της επόμενης εβδομάδας: εξετάσεις')).text).toBe(
+      'Έγραψα: προτεραιότητα της επόμενης εβδομάδας «Εξετάσεις».',
+    )
+    const meta = await rows('meta')
+    expect(meta.find((m) => m.key === 'priorities:2026-12-07')?.value).toEqual([
+      { text: 'Λογιστής', done: true },
+      { text: 'Γυμναστική', done: false },
+      { text: 'Γιαγιά', done: false },
+    ])
+    expect(meta.find((m) => m.key === 'priorities:2026-12-14')?.value).toEqual([{ text: 'Εξετάσεις', done: false }])
+  })
+
   it("mood and energy go into the day's row, each kept when the other is said", async () => {
     const key = await newKey()
     expect((await say(key, 'sentence', 'διάθεση καλή')).text).toBe('Έγραψα: διάθεση Καλά.')
@@ -372,13 +395,15 @@ describe('what Siri hears', () => {
     expect((await say(key, 'study', 'React 45 λεπτά')).text).toBe('Μελέτη 45 λεπτά, React.')
     expect((await say(key, 'sentence', 'χθες καφές 2 και 30 λεπτά έργο')).text).toBe('Έγραψα για χθες: Καφές 2 €, έργο 30 λεπτά.')
     expect((await say(key, 'sentence', 'αύριο βραδινό μουσακάς')).text).toBe('Έγραψα: βραδινό αύριο: Μουσακάς.')
-    // Field service and meals wait in the inbox: the worker cannot read the day's row, nor the meals.
+    expect((await say(key, 'sentence', 'προτεραιότητα τρέξιμο')).text).toBe('Έγραψα: προτεραιότητα «Τρέξιμο».')
+    // Field service, meals and priorities wait in the inbox: the worker cannot read the day's row, the meals, the week's list.
     expect(await rows('service')).toEqual([])
     expect(await rows('mealPlan')).toEqual([])
     expect(await opened('inbox')).toEqual([
       expect.objectContaining({ kind: 'service', date: '2026-12-07', minutes: 60 }),
       expect.objectContaining({ kind: 'service', date: '2026-12-06', minutes: 30 }),
       expect.objectContaining({ kind: 'meal', date: '2026-12-08', slot: 'dinner', name: 'Μουσακάς', cheat: false }),
+      expect.objectContaining({ kind: 'priority', monday: '2026-12-07', texts: ['Τρέξιμο'] }),
     ])
     expect(await opened('waterLogs')).toEqual([expect.objectContaining({ drank: true })])
   })

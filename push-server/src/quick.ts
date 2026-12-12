@@ -10,7 +10,10 @@
 // public key: the worker cannot read it back, nor anything else, so it says no totals ("Σήμερα 12 €"),
 // and the field service minutes, which add to the day's row, wait in the inbox for a phone to add them.
 import {
+  addPriorities,
   CATEGORY_NAMES,
+  PRIORITY_MAX,
+  priorityMonday,
   DEFAULT_SPOKEN_ACCOUNTS,
   DEFAULT_SPOKEN_EXERCISES,
   LEARNED_KEY,
@@ -31,6 +34,7 @@ import {
   parseSentence,
   resolveReading,
   sentenceText,
+  type SentenceItem,
   unknownHint,
   workoutReady,
   type SpokenAccount,
@@ -317,7 +321,11 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const day = shiftDate(date, -sentence.daysAgo)
     const at = now - sentence.daysAgo * 86_400_000
     let n = 0
+    // What is said back: as written (the priorities that fitted in their week).
+    const written: SentenceItem[] = []
+    let full = false
     for (const item of known) {
+      written.push(item)
       const id = crypto.randomUUID()
       const createdAt = now + n++
       if (item.kind === 'expense') {
@@ -374,6 +382,20 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       } else if (item.kind === 'meal') {
         const on = eventDate(item.meal.day, date, sentence.daysAgo)
         if (on) await addMeal(item.meal, on, createdAt)
+      } else if (item.kind === 'priority') {
+        const monday = priorityMonday(item.priority, date)
+        if (sealed) {
+          await save('inbox', id, { id, kind: 'priority', monday, texts: item.priority.texts, createdAt })
+          continue
+        }
+        const key = `priorities:${monday}`
+        const before = await readRow<{ value?: unknown }>(db, sub, 'meta', key)
+        const had = Array.isArray(before.value?.value) ? (before.value.value as { text: string; done: boolean }[]) : []
+        const { list, added } = addPriorities(had, item.priority.texts)
+        if (added) await save('meta', key, { key, value: list }, before.updated)
+        if (added < item.priority.texts.length) full = true
+        written.pop()
+        if (added) written.push({ ...item, priority: { ...item.priority, texts: list.slice(-added).map((p) => p.text) } })
       } else if (item.kind === 'note') {
         const n = item.note
         const row = { id, area: 'notebook', folderId: null, title: n.title, content: noteDoc(n), text: noteText(n) }
@@ -389,7 +411,9 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       return hint ? [` Για «${i.said}»: ${hint.charAt(0).toLowerCase()}${hint.slice(1)}`] : []
     })
     const missed = (plain.length ? ` Δεν κατάλαβα: ${plain.join(', ')}.` : '') + hinted.join('')
-    return said(`Έγραψα${when}: ${sentenceText(known, name)}.${missed}${help}`)
+    const fullText = full ? ` Η εβδομάδα έχει ήδη ${PRIORITY_MAX} προτεραιότητες.` : ''
+    if (!written.length) return said(`${fullText.trim()}${missed}${help}`)
+    return said(`Έγραψα${when}: ${sentenceText(written, name)}.${fullText}${missed}${help}`)
   }
 
   if (action === 'expense') {
