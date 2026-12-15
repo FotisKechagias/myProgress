@@ -1966,3 +1966,33 @@ describe('chapters said before the book, bills split in halves, a bottle of wate
     expect(first('πλήρωσα το νερό 22')).toMatchObject({ kind: 'expense', expense: { category: 'fixed' } })
   })
 })
+describe('months ahead, the end of the month, days said loosely', () => {
+  const first = (s: string, today = '2026-12-15') => parseSentence(s, accounts, undefined, {}, today).items[0]
+
+  it('«σε ένα μήνα», «σε 2 μήνες»: that day, months ahead (or the month\'s last)', () => {
+    expect(first('σε ένα μήνα ραντεβού γιατρός')).toMatchObject({ kind: 'event', event: { title: 'Ραντεβού γιατρός', day: { day: 15, month: 1 } } })
+    expect(first('μετά από 3 μήνες οδοντίατρος')).toMatchObject({ kind: 'event', event: { day: { day: 15, month: 3 } } })
+    expect(first('σε ένα μήνα έλεγχος', '2027-01-31')).toMatchObject({ kind: 'event', event: { day: { day: 28, month: 2 } } })
+  })
+
+  it('«τέλος του μήνα», «στα τέλη Ιανουαρίου»: the month\'s last day; money keeps its note clean', () => {
+    expect(first('τέλος του μήνα πληρωμή ενοικίου')).toMatchObject({ kind: 'event', event: { title: 'Πληρωμή ενοικίου', day: { day: 31, month: 12 } } })
+    expect(first('στα τέλη Ιανουαρίου ταξίδι')).toMatchObject({ kind: 'event', event: { day: { day: 31, month: 1 } } })
+    expect(first('τέλος Φεβρουαρίου εξετάσεις')).toMatchObject({ kind: 'event', event: { day: { day: 28, month: 2 } } })
+    expect(first('ενοίκιο 450 τέλος του μήνα')).toMatchObject({ kind: 'expense', expense: { amount: 45000, note: 'Ενοίκιο' } })
+  })
+
+  it('«το μεσημεράκι», «νωρίς το απόγευμα», «την Τρίτη που έρχεται», «την προσεχή Πέμπτη»', () => {
+    expect(first('το μεσημεράκι φαγητό με τη μαμά')).toMatchObject({ kind: 'event', event: { title: 'Φαγητό με τη μαμά', time: '13:00' } })
+    expect(first('αύριο το βραδάκι βόλτα')).toMatchObject({ kind: 'event', event: { time: '21:00' } })
+    expect(first('νωρίς το απόγευμα γιατρός')).toMatchObject({ kind: 'event', event: { title: 'Γιατρός', time: '16:00' } })
+    expect(first('την Τρίτη που έρχεται γιατρός')).toMatchObject({ kind: 'event', event: { title: 'Γιατρός', day: { weekday: 1 } } })
+    expect(first('την προσεχή Πέμπτη σύσκεψη')).toMatchObject({ kind: 'event', event: { title: 'Σύσκεψη', day: { weekday: 3 } } })
+  })
+
+  it('«την παραμονή των Χριστουγέννων», «ανήμερα των Φώτων»; not «φώτα για το δέντρο 20»', () => {
+    expect(first('την παραμονή των Χριστουγέννων ρεβεγιόν')).toMatchObject({ kind: 'event', event: { day: { day: 24, month: 12 } } })
+    expect(first('ανήμερα των Φώτων εκκλησία')).toMatchObject({ kind: 'event', event: { day: { day: 6, month: 1 } } })
+    expect(first('φώτα για το δέντρο 20')).toMatchObject({ kind: 'expense' })
+  })
+})

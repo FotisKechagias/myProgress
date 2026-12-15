@@ -429,6 +429,8 @@ export function parseExpense(text: string, accounts: SpokenAccount[], learned: L
     }
   }
   dropCard(list)
+  // "ενοίκιο 450 τέλος του μήνα" (31/12): the day is not part of what it was.
+  for (let i = list.length - 1; i >= 0; i--) if (/^\d{1,2}\/\d{1,2}$/.test(list[i].norm)) list.splice(i, 1)
 
   const words = trimFiller(list)
   // "έφαγα 10": the verb said what it was, though it is not noted.
@@ -1718,13 +1720,13 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
   if (!hasMoney(list) && list.some((t) => t.norm.startsWith('νερ') || t.norm.startsWith('ποτηρ')) && !list.some(isBillWord)) return 'water'
   // "το βράδυ σινεμά", "το μεσημέρι φαγητό με τους γονείς": at that part of the day (not "το πρωί πήγα …", done).
   const part = list.findIndex((t) => Object.hasOwn(PART_HOUR, t.norm))
-  if (part >= 0 && part <= 1 && list.length > part + 1 && !isPast(list) && !list.some(isNumber) && parseEvent(piece)) return 'event'
+  if (part >= 0 && part <= (/^(νωρισ|αργα)$/.test(list[0]?.norm ?? '') ? 2 : 1) && list.length > part + 1 && !isPast(list) && !list.some(isNumber) && parseEvent(piece)) return 'event'
   return 'other'
 }
 
 /** What is written once done ("έργο", "καφές 3"), so a day of the week said with it is this past week's. */
 const PAST_KINDS = new Set<PieceKind>(['water', 'service', 'study', 'workout', 'bible', 'feeling', 'income', 'transfer'])
-const LATER_WEEK = /^(αλλη|αλλο|επομενη|επομενο|ερχομενη|ερχομενο)$/
+const LATER_WEEK = /^(αλλη|αλλο|επομενη|επομενο|ερχομενη|ερχομενο|προσεχη|προσεχο)$/
 
 /**
  * "την Παρασκευή έκανα 2 ώρες έργο", "το Σάββατο καφές 3": done on that day of this past week (today if it is
@@ -2039,6 +2041,14 @@ export function parseSentence(
     // "1/2 λίτρο", "1/2 ώρα": half (not the 1st of February).
     .replace(/(^|\s)1\/2(?=\s+(?:λ[ίι]τρ|κιλ|μπουκ))/giu, '$1μισό')
     .replace(/(^|\s)1\/2(?=\s+(?:ώρ|ωρ))/giu, '$1μισή')
+    // "το μεσημεράκι", "το απογευματάκι", "το βραδάκι": the part of the day.
+    .replace(/(^|\s)μεσημερ[άα]κι(?=\s|$|[,.])/giu, '$1μεσημέρι')
+    .replace(/(^|\s)απογευματ[άα]κι(?=\s|$|[,.])/giu, '$1απόγευμα')
+    .replace(/(^|\s)βραδ[άα]κι(?=\s|$|[,.])/giu, '$1βράδυ')
+    // "την Τρίτη που έρχεται": the coming one, as "την Τρίτη".
+    .replace(/(^|\s)(\p{L}+)\s+που\s+(?:μας\s+)?[έε]ρχεται(?=\s|$|[,.])/giu, (all, lead: string, word: string) =>
+      WEEKDAY_WORDS.includes(normalize(word)) || /^ε?βδομαδα$/.test(normalize(word)) ? `${lead}${word}` : all,
+    )
     // "το κεφάλαιο 3 του Ιωάννη", "τα κεφάλαια 1 έως 3 της Γένεσης": the book, then the chapters.
     .replace(
       /(^|\s)(?:τ[οα]\s+)?κεφ[άα]λαι[οα]\s+(\d{1,3}(?:\s*(?:-|–|έως|εως|ως|μέχρι|μεχρι|και)\s*\d{1,3})?)\s+(?:του|της|των)\s+((?:(?:[ΑΒΓαβγ]΄?|[123]|Πρώτη|Πρωτη|Δεύτερη|Δευτερη|Τρίτη|Τριτη)\s+)?\p{L}+)/giu,
@@ -2066,6 +2076,7 @@ export function parseSentence(
       const month = ['ιαν', 'φεβ', 'μαρ', 'απρ', 'μαι', 'ιουν', 'ιουλ', 'αυγ', 'σεπ', 'οκτ', 'νοε', 'δεκ'].indexOf(normalize(m).replace(/^(σεπ|νοε)\p{L}$/u, '$1')) + 1
       return month && Number(d) >= 1 && Number(d) <= 31 ? `${lead}${d}/${month}` : all
     })
+  if (today) text = monthsAhead(text, today)
   // A note or the week's priorities take the rest of the sentence as said, "και" and commas too; a list ends where the
   // sentence goes on ("τελείωσε το γάλα και καφές 3, μην ξεχάσω το κλειδί"), and another note can follow it.
   const notes: Extract<SentenceItem, { kind: 'note' | 'priority' }>[] = []
@@ -2262,6 +2273,31 @@ export function withNote(text: string, part: string): string | null {
   if (at < 0) return null
   const rest = [trimJoins(text.slice(0, at), true), trimJoins(text.slice(at + said.length), false)].filter(Boolean).join(', ')
   return rest ? `${rest}, σημείωση ${said}` : `σημείωση ${said}`
+}
+
+const MONTH_COUNT: Record<string, number> = { ενα: 1, εναν: 1, μια: 1, δυο: 2, τρεισ: 3, τεσσερισ: 4, πεντε: 5, εξι: 6 }
+
+/**
+ * "σε ένα μήνα", "σε 3 μήνες": that day of the month, months ahead ("D/M"); "τέλος του μήνα", "στο τέλος Ιανουαρίου":
+ * its last day. Needs today ('YYYY-MM-DD').
+ */
+function monthsAhead(text: string, today: string): string {
+  const [y, m, d] = today.split('-').map(Number)
+  const last = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate()
+  return text
+    .replace(/(^|\s)(?:σε|μετά από|μετα απο)\s+(\d{1,2}|\p{L}+)\s+μ[ήη]ν(?:α|ες|εσ)(?=\s|$|[,.])/giu, (all, lead: string, said: string) => {
+      const n = /^\d+$/.test(said) ? Number(said) : MONTH_COUNT[normalize(said)]
+      if (!n || n > 11) return all
+      const month0 = m - 1 + n
+      const year = y + Math.floor(month0 / 12)
+      const month = (month0 % 12) + 1
+      return `${lead}${Math.min(d, last(year, month))}/${month}`
+    })
+    .replace(/(^|\s)(?:(?:στο|στα|το|τα)\s+)?τ[έε]λ(?:ος|η)\s+(?:του\s+μ[ήη]να|(\p{L}+))(?=\s|$|[,.])/giu, (all, lead: string, name?: string) => {
+      const month = name ? MONTH_WORDS.indexOf(normalize(name)) + 1 : m
+      if (!month) return all
+      return `${lead}${last(month < m ? y + 1 : y, month)}/${month}`
+    })
 }
 
 /** What a sentence wrote, for Siri to say: "Καφές 3,50 € από Revolut, έργο 1 ώρα". */
@@ -2691,16 +2727,21 @@ const HOLIDAYS: [string[], { day: number; month: number }][] = [
   [['χριστουγεννα'], { day: 25, month: 12 }],
   [['πρωτοχρονια'], { day: 1, month: 1 }],
   [['θεοφανεια'], { day: 6, month: 1 }],
+  [['φωτων'], { day: 6, month: 1 }],
   [['πρωτομαγια'], { day: 1, month: 5 }],
   [['δεκαπενταυγουστο'], { day: 15, month: 8 }],
   [['δεκαπενταυγουστοσ'], { day: 15, month: 8 }],
   [['αγιου', 'βαλεντινου'], { day: 14, month: 2 }],
 ]
+/** "παραμονή Χριστουγέννων", "την παραμονή των Χριστουγέννων". */
 const holidayAt = (list: Token[], i: number) =>
-  HOLIDAYS.find(([words]) => words.every((w, k) => list[i + k]?.norm === w))?.[1] ?? null
+  HOLIDAYS.find(([words]) => {
+    const of = words.length > 1 && /^(των|του|τησ)$/.test(list[i + 1]?.norm ?? '') ? 1 : 0
+    return words.every((w, k) => list[i + k + (k > 0 ? of : 0)]?.norm === w)
+  })?.[1] ?? null
 
 const NEXT_WORDS = new Set(['αλλη', 'αλλο'])
-const COMING_WORDS = new Set(['επομενη', 'επομενο', 'ερχομενη', 'ερχομενο'])
+const COMING_WORDS = new Set(['επομενη', 'επομενο', 'ερχομενη', 'ερχομενο', 'προσεχη', 'προσεχεσ', 'προσεχο'])
 
 function dayOf(list: Token[], i: number): { day: EventDay; words: number } | null {
   const n = list[i].norm
