@@ -235,8 +235,9 @@ export async function writeSentence(
       } else if (item.kind === 'note' && item.note.lines) {
         // A list: added to the notebook's list of that name, or a new one.
         const { id: listId, before } = await addToList(item.note.title, item.note.lines, now.getTime())
-        if (before) listsBefore.push(before)
-        else created.notes.push(listId)
+        // Added to twice in one sentence: undone to how it was before the first (or deleted, if new).
+        if (!before) created.notes.push(listId)
+        else if (!created.notes.includes(listId) && !listsBefore.some((n) => n.id === listId)) listsBefore.push(before)
       } else if (item.kind === 'note') {
         // In the folder or section said ("σημείωση React: …"), else at the notebook's top level.
         const place = placeOf(item.note.title, await db.folders.toArray(), hidden)

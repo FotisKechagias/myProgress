@@ -448,14 +448,18 @@ export function parseExpense(text: string, accounts: SpokenAccount[], learned: L
 }
 
 /** "ήπια 2 καφέδες", "έφαγα 3 αυγά", "κάπνισα 5 τσιγάρα": how many, not what it cost. */
-const COUNT_VERBS = new Set(['ηπια', 'ηπιαμε', 'εφαγα', 'εφαγαμε', 'καπνισα', 'εμαθα', 'μαθαμε', 'εγραψα', 'ειδα', 'ειδαμε', 'επαιξα', 'επαιξαμε'])
+const COUNT_VERBS = new Set([
+  'ηπια', 'ηπιαμε', 'εφαγα', 'εφαγαμε', 'καπνισα', 'εμαθα', 'μαθαμε', 'εγραψα', 'ειδα', 'ειδαμε', 'επαιξα', 'επαιξαμε', 'εκανα', 'εκαναμε',
+])
 function isCount(list: Token[]): boolean {
   if (!COUNT_VERBS.has(list[0]?.norm ?? '') || list.some((t) => isCurrency(t))) return false
   const numbers = list.flatMap((t, i) => (isNumber(t) ? [i] : []))
   if (numbers.length !== 1) return false
   const at = numbers[0]
   // "ήπια καφέ 3" is what it cost; "ήπια 2 καφέδες" how many.
-  return /^\d{1,2}$/.test(list[at].norm) && at + 1 < list.length && /\p{L}/u.test(list[at + 1].norm)
+  if (!/^\d{1,2}$/.test(list[at].norm) || at + 1 >= list.length || !/\p{L}/u.test(list[at + 1].norm)) return false
+  // "έκανα 3 επισκέψεις" (not "έκανα 20 βενζίνη", "έκανα 50 ψώνια": what it cost).
+  return !/^(εκανα|εκαναμε)$/.test(list[0].norm) || !findCategory(list.slice(at + 1), {})
 }
 
 export interface SpokenIncome {
@@ -1057,7 +1061,9 @@ export interface SpokenNote {
   where?: string
 }
 
-const NOTE_WORDS = [['σημειωση'], ['σημειωσε'], ['σημειωσου'], ['να', 'θυμηθω'], ['θυμησου']]
+const NOTE_WORDS = [['σημειωση'], ['σημειωσε'], ['σημειωσου'], ['να', 'θυμηθω'], ['θυμησου'], ['γραψε', 'οτι'], ['γραψε', 'πωσ']]
+/** "μην ξεχάσω το κλειδί": a note, said whole. */
+const DONT_FORGET = /^(να )?μην (ξεχασω|ξεχασουμε) /
 const LIST_WORDS: Record<string, string> = { ψωνια: 'Ψώνια', λιστα: 'Λίστα' }
 const ADD_VERBS = new Set(['προσθεσε', 'βαλε'])
 const INTO_WORDS = new Set(['στα', 'στη', 'στην', 'στο'])
@@ -1117,16 +1123,37 @@ const listLines = (text: string) => {
 /** "να αγοράσω γάλα και ψωμί", "πρέπει να ψωνίσω αυγά": to buy, on the shopping list (with a day it is a reminder). */
 function buyOf(words: string[], norm: string[]): (SpokenNote & { tail?: string }) | null {
   const buy = norm.findIndex((w) => /^(αγορασω|αγορασουμε|ψωνισω|ψωνισουμε)$/.test(w))
-  if (buy < 1 || buy > 3 || norm[buy - 1] !== 'να' || !norm.slice(0, buy - 1).every((w) => /^(πρεπει|θελω|θελουμε)$/.test(w))) return null
+  const bought = buy >= 1 && buy <= 3 && norm[buy - 1] === 'να' && norm.slice(0, buy - 1).every((w) => /^(πρεπει|θελω|θελουμε)$/.test(w))
+  const need = bought ? 0 : NEED_LEADS.find((l) => l.every((w, i) => norm[i] === w))?.length ?? 0
+  if (!bought && !need) return null
   // "να αγοράσω γάλα και ψωμί. Νερό 2.": the list ends with the sentence, the rest goes on.
-  const said = words.slice(buy + 1).join(' ')
+  const said = words
+    .slice(bought ? buy + 1 : need)
+    .join(' ')
+    .replace(/^(το|τα|η|οι|ο|τη|την|τον)\s+/iu, '')
   const end = /(?<=\p{L})[.;!?]+\s/u.exec(said)
-  const items = end ? said.slice(0, end.index) : said
-  const tail = end ? said.slice(end.index + end[0].length).trim() : ''
+  let items = end ? said.slice(0, end.index) : said
+  let tail = end ? said.slice(end.index + end[0].length).trim() : ''
+  // "μας τελείωσαν τα αυγά και καφές 3": the list ends before a part with a number.
+  const parts = items.split(/(,\s*|\s+(?:και|κι)\s+)/iu)
+  const priced = parts.findIndex((p, k) => k % 2 === 0 && /\d/.test(p))
+  if (priced >= 2) {
+    tail = [parts.slice(priced).join(''), tail].filter(Boolean).join(', ')
+    items = parts.slice(0, priced - 1).join('')
+  }
   const lines = listLines(items)
   if (!lines.length || /\d/.test(items) || looksLikeEvent(tokens(items))) return null
+  // "χρειαζόμαστε γάλα" (not "χρειάζομαι ξεκούραση"): what the supermarket has.
+  if (need && !lines.some((l) => findCategory(tokens(l), {})?.category === 'supermarket')) return null
   return { title: 'Ψώνια', lines, ...(tail ? { tail } : {}) }
 }
+
+/** "χρειαζόμαστε γάλα", "τελείωσε το απορρυπαντικό", "δεν έχουμε ψωμί": to buy. */
+const NEED_LEADS = [
+  ['χρειαζομαστε'], ['χρειαζομαι'], ['μασ', 'χρειαζεται'], ['μασ', 'χρειαζονται'], ['τελειωσε'], ['τελειωσαν'], ['μασ', 'τελειωσε'],
+  ['μασ', 'τελειωσαν'], ['δεν', 'εχουμε'], ['δεν', 'εχει'], ['ξεμειναμε', 'απο'], ['ξεμεινα', 'απο'], ['λειπει'], ['λειπουν'],
+  ['μασ', 'λειπει'], ['μασ', 'λειπουν'],
+]
 
 /**
  * "πρόσθεσε γάλα και αυγά στα ψώνια", "βάλε μπαταρίες στη λίστα", "πρόσθεσε στη λίστα για ψώνια γάλα", "βάλε λάμπες
@@ -1198,6 +1225,10 @@ function noteOf(rest: string): (SpokenNote & { tail?: string }) | null {
   if (added) return added
   // "ιδέα: εφαρμογή για συνταγές": a note, as said.
   if (norm[0] === 'ιδεα' && words.length > 1 && !hasMoney(tokens(rest))) return noteTitle(rest.trim())
+  // "μην ξεχάσω το κλειδί" (not with a time: "μην ξεχάσω αύριο στις 9 γιατρό" is an event).
+  if (DONT_FORGET.test(norm.join(' ')) && !looksLikeEvent(tokens(rest)) && !hasMoney(tokens(rest))) {
+    return noteTitle(words.slice(norm[0] === 'να' ? 1 : 0).join(' '))
+  }
   const lead = NOTE_WORDS.find((l) => l.every((w, i) => norm[i] === w))
   if (lead) {
     const text = words
@@ -1264,7 +1295,7 @@ export interface SpokenPriority {
   week?: 'this' | 'next'
 }
 
-const PRIORITY_WORDS = new Set(['προτεραιοτητα', 'προτεραιοτητεσ'])
+const PRIORITY_WORDS = new Set(['προτεραιοτητα', 'προτεραιοτητεσ', 'στοχοσ', 'στοχοι'])
 const PRIORITY_VERBS = new Set(['βαλε', 'προσθεσε', 'νεα', 'νεεσ'])
 const WEEK_WORDS = new Set(['τησ', 'την', 'για', 'αυτη', 'αυτησ', 'αυτην', 'επομενη', 'επομενησ', 'αλλη', 'αλλησ', 'εβδομαδα', 'εβδομαδασ', 'βδομαδα', 'βδομαδασ'])
 
@@ -1272,12 +1303,19 @@ const WEEK_WORDS = new Set(['τησ', 'την', 'για', 'αυτη', 'αυτη�
 function priorityOf(rest: string): SpokenPriority | null {
   // "αυτή την εβδομάδα θέλω να τελειώσω την εργασία", "την επόμενη βδομάδα πρέπει να …".
   const want =
-    /^(?:για\s+)?(?:αυτή|αυτη|αυτήν|αυτην)?\s*(?:την|τη)\s+(?:(επόμενη|επομενη|άλλη|αλλη)\s+)?ε?βδομ[άα]δα,?\s+(?:θέλω|θελω|πρέπει|πρεπει)\s+(να\s+.+)$/iu.exec(
+    /^(?:για\s+)?(?:αυτή|αυτη|αυτήν|αυτην)?\s*(?:την|τη)\s+(?:(επόμενη|επομενη|άλλη|αλλη)\s+)?ε?βδομ[άα]δα,?\s+(?:(?:θέλω|θελω|πρέπει|πρεπει)\s+)?(να\s+.+)$/iu.exec(
       rest.trim(),
     )
-  if (want) {
-    const text = capitalize(want[2].replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim())
-    return { texts: [text], week: want[1] ? 'next' : 'this' }
+  // Not a time that week ("την επόμενη εβδομάδα να με πάρεις στις 5"), nor money.
+  if (want && !hasMoney(tokens(want[2])) && !tokens(want[2]).some((t) => isAt(t))) {
+    // "να τελειώσω το project και να πάω γυμναστήριο": two.
+    const texts = want[2]
+      .replace(/[.!]+$/, '')
+      .split(/\s*(?:,|\s(?:και|κι))\s+(?=να\s)/iu)
+      .map((t) => capitalize(t.replace(/\s+/g, ' ').trim()))
+      .filter(Boolean)
+      .slice(0, PRIORITY_MAX)
+    return { texts, week: want[1] ? 'next' : 'this' }
   }
   const words = rest.trim().split(/\s+/)
   const norm = words.map((w) => normalize(w.replace(/[^\p{L}\p{N}]/gu, '')))
@@ -1293,6 +1331,8 @@ function priorityOf(rest: string): SpokenPriority | null {
     week = said.some((w) => w.startsWith('επομεν') || w.startsWith('αλλ')) ? 'next' : 'this'
     i = j
   }
+  // "στόχος εβδομάδας: …" (not "στόχος 10.000 βήματα").
+  if (!week && norm[i - 1].startsWith('στοχ')) return null
   // "προτεραιότητα αύριο: …", "για σήμερα …": the week of that day (tomorrow on a Sunday is next week's, as unsaid).
   const day = norm[i] === 'για' ? i + 1 : i
   if (!week && (norm[day] === 'αυριο' || norm[day] === 'σημερα')) {
@@ -1337,7 +1377,7 @@ const MOOD_SAID: [string, number][] = [
   ['κακη', 2], ['κακα', 2], ['ασχημα', 1], ['ασχημη', 1], ['χαλια', 1], ['απαισια', 1], ['υπεροχη', 5], ['φανταστικη', 5],
   ['αριστη', 5], ['πολυ χαρουμενοσ', 5], ['πολυ χαρουμενη', 5], ['χαρουμενοσ', 4], ['χαρουμενη', 4], ['ευτυχισμενοσ', 5],
   ['ευτυχισμενη', 5], ['ενθουσιασμενοσ', 5], ['ενθουσιασμενη', 5], ['ηρεμοσ', 4], ['ηρεμη', 4], ['χαλαροσ', 4], ['χαλαρη', 4],
-  ['ικανοποιημενοσ', 4], ['ικανοποιημενη', 4], ['λυπημενοσ', 2], ['λυπημενη', 2], ['στενοχωρημενοσ', 2], ['στενοχωρημενη', 2],
+  ['ικανοποιημενοσ', 4], ['ικανοποιημενη', 4], ['λυπημενοσ', 2], ['λυπημενη', 2], ['στενοχωρημενοσ', 2], ['στενοχωρημενη', 2], ['στεναχωρημενοσ', 2], ['στεναχωρημενη', 2],
   ['θλιμμενοσ', 2], ['θλιμμενη', 2], ['αγχωμενοσ', 2], ['αγχωμενη', 2], ['νευριασμενοσ', 2], ['νευριασμενη', 2],
   ['θυμωμενοσ', 2], ['θυμωμενη', 2], ['χαλια μαυρα', 1], ['ετσι και ετσι', 3], ['δυσκολη', 2], ['δυσκολα', 2],
   ['ζορικη', 2], ['παραγωγικη', 4], ['ησυχη', 4], ['γεματη', 4],
@@ -1369,7 +1409,7 @@ function sleptEnergy(list: Token[], i: number): number | null {
 /** Said alone, how one feels: "στενοχωρημένη", "χαρούμενος", "είχα άγχος" (with "πολύ" one step further). */
 const MOOD_ALONE: [RegExp, number][] = [
   [/^ευτυχισμεν/, 5], [/^ενθουσιασμεν/, 5], [/^χαρουμεν/, 4], [/^ηρεμ(οσ|η|οι)$/, 4], [/^χαλαρ(οσ|η|οι)$/, 4],
-  [/^ικανοποιημεν/, 4], [/^χαρηκα$/, 4], [/^λυπημεν/, 2], [/^στενοχωρημεν/, 2], [/^στενοχωρηθηκα$/, 2], [/^θλιμμεν/, 2],
+  [/^ικανοποιημεν/, 4], [/^χαρηκα$/, 4], [/^λυπημεν/, 2], [/^στεν[αο]χωρημεν/, 2], [/^στεν[αο]χωρ(ηθηκα|εθηκα)$/, 2], [/^θλιμμεν/, 2],
   [/^αγχωμεν/, 2], [/^αγχωθηκα$/, 2], [/^νευριασμεν/, 2], [/^θυμωμεν/, 2], [/^πεσμεν(οσ|η|οι)$/, 2],
 ]
 /** "άγχος", "στρες": a low mood ("χωρίς άγχος": a good one). */
@@ -1629,7 +1669,7 @@ const isPayWord = (t: Token) => /^(πληρωσ|εξοφλησ)/.test(t.norm)
 const isBillWord = (t: Token) => /^(λογαριασμ|ευδαπ|ευαθ|δευα)/.test(t.norm) || isPayWord(t)
 /** "μελέτη", "προγραμματισμός", "κώδικας", "διάβασμα": the study section's time. */
 const isStudyWord = (t: Token) =>
-  /^(μελετ|προγραμματισ|κωδικ|διαβασμα$|coding$|αγγλικ|γαλλικ|γερμανικ|ισπανικ|ιταλικ|κινεζικ|ιαπωνικ|ρωσικ|τουρκικ|ολλανδικ|πορτογαλικ|αραβικ|κορεατικ|μαθηματικ|χημει|βιολογι|φυσικη$|στατιστικ|λογιστικ|duolingo|english$|french$|german$|spanish$|italian$)/.test(
+  /^(μελετ|προγραμματισ|κωδικ|διαβασμα$|coding$|προετοιμασ|αγγλικ|γαλλικ|γερμανικ|ισπανικ|ιταλικ|κινεζικ|ιαπωνικ|ρωσικ|τουρκικ|ολλανδικ|πορτογαλικ|αραβικ|κορεατικ|μαθηματικ|χημει|βιολογι|φυσικη$|στατιστικ|λογιστικ|duolingo|english$|french$|german$|spanish$|italian$)/.test(
     t.norm,
   )
 /** "μελέτη" always; the others with how long ("κάθε βράδυ στις 10 διάβασμα" is an event). */
@@ -2013,21 +2053,30 @@ export function parseSentence(
       const month = ['ιαν', 'φεβ', 'μαρ', 'απρ', 'μαι', 'ιουν', 'ιουλ', 'αυγ', 'σεπ', 'οκτ', 'νοε', 'δεκ'].indexOf(normalize(m).replace(/^(σεπ|νοε)\p{L}$/u, '$1')) + 1
       return month && Number(d) >= 1 && Number(d) <= 31 ? `${lead}${d}/${month}` : all
     })
-  // A note or the week's priorities take the rest of the sentence as said, "και" and commas too.
-  const parts = text.split(SEPARATOR)
-  let note: Extract<SentenceItem, { kind: 'note' | 'priority' }> | null = null
-  for (let i = 0; i < parts.length; i += 2) {
-    const rest = parts.slice(i).join('')
-    const found = noteOf(rest)
-    const priority = found ? null : priorityOf(rest)
-    if (!found && !priority) continue
-    // "πρόσθεσε γάλα στα ψώνια και καφές 3": the list, and the rest of the sentence after it.
-    const { tail, ...said } = found ?? {}
-    const own = tail ? rest.trim().slice(0, rest.trim().length - tail.length).replace(/[\s,]*(και|κι)?\s*$/iu, '') : rest.trim()
-    note = found ? { kind: 'note', said: own, note: said as SpokenNote } : { kind: 'priority', said: rest.trim(), priority: priority! }
-    text = [parts.slice(0, Math.max(0, i - 1)).join(''), tail].filter(Boolean).join(', ')
-    break
+  // A note or the week's priorities take the rest of the sentence as said, "και" and commas too; a list ends where the
+  // sentence goes on ("τελείωσε το γάλα και καφές 3, μην ξεχάσω το κλειδί"), and another note can follow it.
+  const notes: Extract<SentenceItem, { kind: 'note' | 'priority' }>[] = []
+  let kept = ''
+  let left = text
+  for (let round = 0; left && round < 5; round++) {
+    const parts = left.split(SEPARATOR)
+    let at = -1
+    for (let i = 0; i < parts.length && at < 0; i += 2) {
+      const rest = parts.slice(i).join('')
+      const found = noteOf(rest)
+      const priority = found ? null : priorityOf(rest)
+      if (!found && !priority) continue
+      // "πρόσθεσε γάλα στα ψώνια και καφές 3": the list, and the rest of the sentence after it.
+      const { tail, ...said } = found ?? {}
+      const own = tail ? rest.trim().slice(0, rest.trim().length - tail.length).replace(/[\s,]*(και|κι)?\s*$/iu, '') : rest.trim()
+      notes.push(found ? { kind: 'note', said: own, note: said as SpokenNote } : { kind: 'priority', said: rest.trim(), priority: priority! })
+      kept = [kept, parts.slice(0, Math.max(0, i - 1)).join('')].filter(Boolean).join(', ')
+      left = tail ?? ''
+      at = i
+    }
+    if (at < 0) break
   }
+  text = [kept, left].filter(Boolean).join(', ')
   const words = halfHours(spanDates(joinEvery(text.replace(/(έτσι|ετσι) (κι|και) (έτσι|ετσι)/giu, 'μέτρια'))))
     .trim()
     .split(/\s+/)
@@ -2119,7 +2168,7 @@ export function parseSentence(
     else if (item.kind === 'bible') joined.push((reading = { ...item }))
     else joined.push(item)
   }
-  if (note) joined.push(note)
+  joined.push(...notes)
   return { daysAgo, items: joined }
 }
 

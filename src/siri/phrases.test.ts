@@ -1895,3 +1895,46 @@ describe('evening things, languages, taxes', () => {
     expect(first('ζαχαροπλαστείο 12')).toMatchObject({ kind: 'expense', expense: { category: 'food' } })
   })
 })
+describe('things to remember, what ran out, the week\'s aims', () => {
+  const said = (s: string) => parseSentence(s, accounts).items
+  const first = (s: string) => said(s)[0]
+
+  it('«μην ξεχάσω …», «γράψε ότι …» are notes; with a time, an event', () => {
+    expect(first('μην ξεχάσω το κλειδί')).toMatchObject({ kind: 'note', note: { title: 'Μην ξεχάσω το κλειδί' } })
+    expect(first('να μην ξεχάσω να ποτίσω')).toMatchObject({ kind: 'note', note: { title: 'Μην ξεχάσω να ποτίσω' } })
+    expect(first('γράψε ότι ο κωδικός του wifi είναι 1234')).toMatchObject({ kind: 'note', note: { title: 'Ο κωδικός του wifi είναι 1234' } })
+    expect(first('μην ξεχάσω αύριο στις 9 γιατρό')).toMatchObject({ kind: 'event', event: { time: '09:00' } })
+    expect(first('γράψε καφές 3')).toMatchObject({ kind: 'expense' })
+  })
+
+  it('«χρειαζόμαστε γάλα», «τελείωσε το απορρυπαντικό» go on the shopping list; not «χρειάζομαι ξεκούραση»', () => {
+    expect(first('χρειαζόμαστε γάλα και ψωμί')).toMatchObject({ kind: 'note', note: { title: 'Ψώνια', lines: ['Γάλα', 'Ψωμί'] } })
+    expect(first('τελείωσε το απορρυπαντικό')).toMatchObject({ kind: 'note', note: { title: 'Ψώνια', lines: ['Απορρυπαντικό'] } })
+    expect(first('δεν έχουμε αυγά')).toMatchObject({ kind: 'note', note: { lines: ['Αυγά'] } })
+    expect(first('χρειάζομαι ξεκούραση')).toMatchObject({ kind: 'unknown' })
+    expect(said('μας τελείωσαν τα αυγά και καφές 3').map((i) => i.kind)).toEqual(['expense', 'note'])
+  })
+
+  it('«αυτή την εβδομάδα να …» are the week\'s priorities, several with «και να»', () => {
+    expect(first('αυτή την εβδομάδα να τελειώσω το project και να πάω γυμναστήριο')).toMatchObject({
+      kind: 'priority',
+      priority: { texts: ['Να τελειώσω το project', 'Να πάω γυμναστήριο'], week: 'this' },
+    })
+    expect(first('την επόμενη εβδομάδα να κλείσω ραντεβού στον γιατρό')).toMatchObject({ kind: 'priority', priority: { week: 'next' } })
+    expect(first('στόχος εβδομάδας να διαβάσω 2 βιβλία')).toMatchObject({ kind: 'priority', priority: { texts: ['Να διαβάσω 2 βιβλία'] } })
+    expect(first('την επόμενη εβδομάδα να με πάρεις στις 5')).toMatchObject({ kind: 'event' })
+    expect(first('στόχος 10000 βήματα')).toMatchObject({ kind: 'unknown' })
+  })
+
+  it('«έκανα 3 επισκέψεις» is not 3 euros; «έκανα 20 βενζίνη» is', () => {
+    expect(first('έκανα 3 επισκέψεις')).toMatchObject({ kind: 'unknown' })
+    expect(first('έκανα 20 βενζίνη')).toMatchObject({ kind: 'expense', expense: { amount: 2000 } })
+    expect(first('έκανα 50 ψώνια')).toMatchObject({ kind: 'expense', expense: { amount: 5000, category: 'supermarket' } })
+  })
+
+  it('«στεναχωρημένος» either way; «προετοιμασία» is study', () => {
+    expect(first('ήμουν στεναχωρημένος σήμερα')).toMatchObject({ kind: 'feeling', feeling: { mood: 2 } })
+    expect(first('στεναχωρήθηκα')).toMatchObject({ kind: 'feeling', feeling: { mood: 2 } })
+    expect(first('προετοιμασία για τη συνάθροιση 45 λεπτά')).toMatchObject({ kind: 'study', minutes: 45 })
+  })
+})

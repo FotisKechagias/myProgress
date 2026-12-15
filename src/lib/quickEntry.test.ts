@@ -22,6 +22,32 @@ describe('a list said by the name of one there is', () => {
     expect(notes[0]).toMatchObject({ text: 'Γάλα\nΑυγά', updatedAt: at.getTime() })
     expect(await db.transactions.count()).toBe(0)
   })
+
+  it('added to twice in one sentence, with a note after; undone as it was', async () => {
+    const at = new Date(2026, 11, 13, 10, 0)
+    await writeSentence(sentence('ψώνια γάλα και αυγά'), 'revolut', [], at)
+    const undo = await writeSentence(
+      sentence('να αγοράσω ψωμί. Τελείωσε το απορρυπαντικό και καφές 3, μην ξεχάσω το κλειδί'),
+      'revolut',
+      [],
+      new Date(2026, 11, 13, 11, 0),
+    )
+    let notes = await db.notes.toArray()
+    expect(notes.map((n) => n.title).sort()).toEqual(['Μην ξεχάσω το κλειδί', 'Ψώνια'])
+    expect(notes.find((n) => n.title === 'Ψώνια')).toMatchObject({ text: 'Γάλα\nΑυγά\nΨωμί\nΑπορρυπαντικό' })
+    expect(await db.transactions.count()).toBe(1)
+    await undo()
+    notes = await db.notes.toArray()
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toMatchObject({ text: 'Γάλα\nΑυγά', updatedAt: at.getTime() })
+  })
+
+  it('a new list added to twice is gone after undo', async () => {
+    const undo = await writeSentence(sentence('χρειαζόμαστε γάλα. Τελείωσε το απορρυπαντικό'), 'revolut', [], NOW)
+    expect((await db.notes.toArray()).map((n) => n.text)).toEqual(['Γάλα\nΑπορρυπαντικό'])
+    await undo()
+    expect(await db.notes.count()).toBe(0)
+  })
 })
 
 beforeEach(async () => {
