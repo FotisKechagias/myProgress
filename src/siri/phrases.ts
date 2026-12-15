@@ -145,7 +145,12 @@ interface Token {
 
 function tokens(text: string): Token[] {
   const words: Token[] = []
-  const spaced = text.replace(/€/g, ' € ').replace(/(\d)(μμ|πμ|μ\.μ\.?|π\.μ\.?|pm|am)(?=\s|$|[,;])/giu, '$1 $2')
+  const spaced = text
+    .replace(/€/g, ' € ')
+    .replace(/(\d)(μμ|πμ|μ\.μ\.?|π\.μ\.?|pm|am)(?=\s|$|[,;])/giu, '$1 $2')
+    // Typed fast: "καφές3,50", "3,50ευρώ", "40κάμψεις" (not "3x10", "1η", "A4").
+    .replace(/(\p{L}{2,})(\d)/gu, '$1 $2')
+    .replace(/(\d)(\p{L}{3,})/gu, '$1 $2')
   for (const raw of spaced.split(/\s+/)) {
     // Digits keep their , . or : inside; punctuation around a word goes.
     const cleaned = raw.replace(/^[^\p{L}\p{N}€]+|[^\p{L}\p{N}€]+$/gu, '')
@@ -402,7 +407,7 @@ export function parseIncome(text: string, accounts: SpokenAccount[]): SpokenInco
   const said = words.map((t) => t.text).join(' ')
   const from = takenFrom(tokens(text))
   // "πήρα μισθό": the salary, as the form names it; "πήρα 50 από τον μπαμπά": "Από τον μπαμπά".
-  const note = /^μισθ(ο|ου)$/.test(normalize(said)) ? 'Μισθός' : from && said ? `Από ${from.text} ${said}` : capitalize(said)
+  const note = /^μισθ(οσ|ο|ου)$/.test(normalize(said)) ? 'Μισθός' : from && said ? `Από ${from.text} ${said}` : capitalize(said)
   return { amount, ...(note ? { note } : {}), ...(account ? { account } : {}) }
 }
 
@@ -1226,17 +1231,34 @@ const CHEAT = /^(cheat|τσιτ)$/
 
 /** A meal's name of the day ("πρωινό", "βραδινό"), with no money and no time ("βραδινό στις 9" is an event). */
 /** "το βράδυ τρώμε πίτσα": with eating said, the part of the day is its meal. */
-const PART_SLOTS: Record<string, SpokenSlot> = { πρωι: 'breakfast', μεσημερι: 'lunch', βραδυ: 'dinner' }
+const PART_SLOTS: Record<string, SpokenSlot> = { πρωι: 'breakfast', μεσημερι: 'lunch', βραδυ: 'dinner', αποψε: 'dinner' }
 const EATING = /^(φαω|φαμε|εφαγα|φαγαμε|τρωω|τρωμε|φτιαχνω|φτιαχνουμε|μαγειρευω|μαγειρευουμε)$/
 
+/** Dishes: "αύριο το βράδυ πίτσα" is a meal (not "αύριο το πρωί γιατρός", "το πρωί ψάρεμα"). */
+const DISH =
+  /^(φακεσ$|φασολ|ρεβυθ|μακαρον|μουσακ|παστιτσ|γεμιστ|κοτοπουλ|μπιφτεκ|κεφτεδ|ψαρι(α)?$|σαλατ|σουπα$|σουπεσ$|ρυζι|πιλαφ|μπριζολ|χοιριν|μοσχαρ|αρνι|κοκκινιστ|σπαγγετ|σπαγετ|ομελετ|αυγα$|αυγο$|γιαουρτ|δημητριακ|τοστ|σουβλακ|πιτσ|γυρο|κρεπ|burger|μπεργκερ|σνιτσελ|λαζαν|αρακα|μπαμι|σπανακορυζ|πρασορυζ|ντολμαδ|γιουβετσ|κριθαρακ|τραχανα|χυλοπιτ|ζυμαρικ|πουρε|πατατ|μελιτζαν|ιμαμ|σουτζουκακ|κεμπαπ|μπακαλιαρ|γαριδ|καλαμαρ|χταποδ|σαρδελ|γαυρ|τσιπουρ|λαβρακ|σολομ|τονο$|κιμα|μπολονεζ|καρμποναρ|ριζοτ|σουσι|νουντλ|κοτοσουπ|μπουγατσ|τυροπιτ|σπανακοπιτ|βρωμη|πανκεικ|pancake)/
+/** "με τους γονείς", "με τη Μαρία": with someone, so an event (not "κοτόπουλο με πατάτες"). */
+const withSomeone = (list: Token[]) =>
+  list.some(
+    (w, i) =>
+      w.norm === 'με' &&
+      (/^(τον|την|τη|τουσ|τισ|το|τα)$|^(φιλ|γονει)/.test(list[i + 1]?.norm ?? '') || /^\p{Lu}/u.test(list[i + 1]?.text ?? '')),
+  )
+/** "φαγητό στη γιαγιά": somewhere, so an event. */
+const AT_PLACE = /^(στη|στην|στο|στον|στα|στουσ|στισ|εξω)$/
+
 /**
- * The meal a word names: "βραδινό", or "βράδυ" when eating is said (or was, before "και"). Not with
- * someone ("τρώμε με τους γονείς" is an event) nor a number ("πίτσα 12" is money).
+ * The meal a word names: "βραδινό", or "βράδυ" when eating is said (or was, before "και") or a dish
+ * ("το βράδυ πίτσα"). Not with someone ("τρώμε με τους γονείς" is an event) nor a number ("πίτσα 12" is money).
  */
 function slotOf(list: Token[], t: Token, eating = false): SpokenSlot | null {
   if (Object.hasOwn(SLOT_WORDS, t.norm)) return SLOT_WORDS[t.norm]
-  if (!Object.hasOwn(PART_SLOTS, t.norm) || !(eating || list.some((w) => EATING.test(w.norm)))) return null
-  return list.some((w) => w.norm === 'με' || /\d/.test(w.norm)) ? null : PART_SLOTS[t.norm]
+  const dish = list.some((w) => DISH.test(w.norm))
+  const eats = eating || list.some((w) => EATING.test(w.norm))
+  if (!Object.hasOwn(PART_SLOTS, t.norm) || !(eats || dish)) return null
+  // "απόψε τρώμε έξω", "φαγητό στη γιαγιά": an outing (but "έφαγα μακαρόνια στο σπίτι" is a meal).
+  if (list.some((w) => AT_PLACE.test(w.norm)) && !(eats && dish)) return null
+  return withSomeone(list) || list.some((w) => /\d/.test(w.norm)) ? null : PART_SLOTS[t.norm]
 }
 
 /** "το βράδυ σαλάτα", after a meal: another meal. */
@@ -1447,6 +1469,8 @@ export function parseSentence(
   exercises: SpokenExercise[] = DEFAULT_SPOKEN_EXERCISES,
   learned: LearnedWords = {},
 ): Sentence {
+  // "καφές 3 κ νερό 2": "κ" typed for "και".
+  text = text.replace(/(^|\s)κ(?=\s)/giu, '$1και')
   // A note or the week's priorities take the rest of the sentence as said, "και" and commas too.
   const parts = text.split(SEPARATOR)
   let note: Extract<SentenceItem, { kind: 'note' | 'priority' }> | null = null

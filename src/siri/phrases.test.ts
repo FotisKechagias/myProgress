@@ -1234,3 +1234,36 @@ describe('hundreds and thousands in words, a list without its name, dictation', 
     expect(parseSentence('σημείωση: και μετά...', accounts).items[0]).toMatchObject({ note: { title: 'Και μετά...' } })
   })
 })
+describe('meals by the dish, typed fast', () => {
+  const said = (text: string) => {
+    const items = parseSentence(text, accounts).items
+    return items.map((i) => `${i.kind} ${sentenceText([i], () => 'Revolut')}`)
+  }
+
+  it('«αύριο το βράδυ πίτσα», «σήμερα το μεσημέρι φακές», «απόψε σουβλάκια»: meals of the plan', () => {
+    expect(said('αύριο το βράδυ πίτσα')).toEqual(['meal βραδινό αύριο: Πίτσα'])
+    expect(said('σήμερα το μεσημέρι φακές')).toEqual(['meal μεσημεριανό: Φακές'])
+    expect(said('το βράδυ κοτόπουλο με πατάτες')).toEqual(['meal βραδινό: Κοτόπουλο με πατάτες'])
+    expect(said('το πρωί έφαγα αυγά με τοστ')).toEqual(['meal πρωινό: Αυγά με τοστ'])
+    expect(said('απόψε σουβλάκια')).toEqual(['meal βραδινό: Σουβλάκια'])
+    // With someone, somewhere, or not a dish: an event, as before.
+    expect(said('αύριο το βράδυ τρώμε με τους γονείς')).toEqual(['event Τρώμε με τους γονείς αύριο στις 21:00'])
+    expect(said('αύριο το βράδυ πίτσα με τη Μαρία')).toEqual(['event Πίτσα με τη Μαρία αύριο στις 21:00'])
+    expect(said('αύριο το μεσημέρι φαγητό στη γιαγιά')).toEqual(['event Φαγητό στη γιαγιά αύριο στις 13:00'])
+    expect(said('απόψε τρώμε έξω')).toEqual(['event Τρώμε έξω σήμερα στις 21:00'])
+    expect(said('αύριο το πρωί γιατρός')).toEqual(['event Γιατρός αύριο στις 09:00'])
+    expect(said('θύμισέ μου απόψε να βγάλω τα σκουπίδια')[0]).toMatch(/^event Να βγάλω τα σκουπίδια/)
+    // A price is money.
+    expect(said('πίτσα 12')).toEqual(['expense Πίτσα 12 € από Revolut'])
+  })
+
+  it('«καφές3,50», «3,50ευρώ», «κ» for «και», «μισθος»', () => {
+    expect(said('καφές3,50')).toEqual(['expense Καφές 3,50 € από Revolut'])
+    expect(said('καφές 3,50ευρώ')).toEqual(['expense Καφές 3,50 € από Revolut'])
+    expect(said('καφες 3.5 κ νερο 2')).toEqual(['expense Καφές 3,50 € από Revolut', 'water 2 ποτήρια νερό'])
+    expect(said('μισθος 1200')).toEqual(['income έσοδο Μισθός 1.200 € σε Revolut'])
+    // Not "3x10", "1η του μήνα".
+    expect(parseWorkout('3x10 κάμψεις σε 5 λεπτά')).toMatchObject({ exercises: [{ id: 'pushups', reps: 30 }] })
+    expect(parseEvent('κάθε 1η του μήνα ενοίκιο')).toMatchObject({ repeat: 'monthly', day: { monthDay: 1 } })
+  })
+})
