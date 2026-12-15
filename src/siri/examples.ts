@@ -22,7 +22,7 @@ export const SENTENCE_EXAMPLES: SentenceExample[] = [
   { text: 'σημείωση: πάρε γάλα', kind: 'σημειώσεις', module: 'notes' },
   { text: 'πρόσθεσε ψωμί στα ψώνια', kind: 'λίστες', module: 'notes' },
   { text: 'διάθεση καλή', kind: 'διάθεση' },
-  { text: 'αύριο βραδινό μουσακάς', kind: 'πρόγραμμα φαγητού', module: 'diet' },
+  { text: 'αύριο το βράδυ μουσακάς', kind: 'πρόγραμμα φαγητού', module: 'diet' },
   { text: 'προτεραιότητα: γυμναστική 3 φορές', kind: 'προτεραιότητες της εβδομάδας' },
 ]
 

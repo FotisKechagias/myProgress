@@ -147,6 +147,8 @@ function tokens(text: string): Token[] {
   const words: Token[] = []
   const spaced = text
     .replace(/€/g, ' € ')
+    // "45′", "10'": minutes.
+    .replace(/(\d)\s*[′']/g, '$1 λεπτά ')
     .replace(/(\d)(μμ|πμ|μ\.μ\.?|π\.μ\.?|pm|am)(?=\s|$|[,;])/giu, '$1 $2')
     // Typed fast: "καφές3,50", "3,50ευρώ", "40κάμψεις" (not "3x10", "1η", "A4").
     .replace(/(\p{L}{2,})(\d)/gu, '$1 $2')
@@ -1569,6 +1571,12 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
   if (!list.length) return null
   const shown = said.trim().replace(/\s+/g, ' ')
   if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'Λείπει πόση ώρα, π.χ. «1 ώρα έργο».'
+  // "θύμισέ μου να ποτίσω": when?
+  const lead = remindLead(list)
+  if (lead > 0 && list.length > lead && !list.some(isNumber)) {
+    return `Λείπει πότε, π.χ. «θύμισέ μου στις 6 ${list.slice(lead).map((t) => t.text).join(' ')}».`
+  }
+  if (list.some(isWorkoutWord) && !list.some(isNumber)) return 'Λείπουν επαναλήψεις και χρόνος, π.χ. «40 κάμψεις σε 10 λεπτά».'
   if (list.some(isStudyWord)) return `Λείπει πόση ώρα, π.χ. «${shown} 45 λεπτά».`
   if (list.some((t) => Object.hasOwn(SLOT_WORDS, t.norm)) && !hasMoney(list)) {
     return 'Λείπει τι φαγητό, π.χ. «βραδινό μουσακάς».'
@@ -1665,6 +1673,11 @@ export interface SpokenEvent {
   duration?: number
   /** "σε 2 ώρες": minutes from now; resolveLater gives it its day and time. */
   inMinutes?: number
+  /**
+   * A reminder without a day "στις 9", with no part of the day said: it may be the evening, so resolveLater
+   * makes it 21:00 once 9:00 has passed (not "στις 9 το πρωί", "στις 09:00").
+   */
+  loose?: boolean
 }
 
 const isTo = (t: Token | undefined) => !!t && (t.norm === 'εωσ' || t.norm === 'μεχρι' || t.norm === 'ωσ')
@@ -1853,6 +1866,10 @@ export function eventEnd(event: SpokenEvent, start: string): string | undefined 
   return end && end > start ? end : undefined
 }
 
+/** Days said just before an hour: "Πέμπτη 5 και μισή", "αύριο 7 και τέταρτο". */
+const DAY_LEAD =
+  '(?:αύριο|αυριο|μεθαύριο|μεθαυριο|σήμερα|σημερα|απόψε|αποψε|δευτέρα|δευτερα|τρίτη|τριτη|τετάρτη|τεταρτη|πέμπτη|πεμπτη|παρασκευή|παρασκευη|σάββατο|σαββατο|κυριακή|κυριακη)'
+
 /**
  * "στις 6 και μισή" → "στις 6:30" (else "και" would split it), "στις 7 παρά τέταρτο" → "στις 6:45",
  * "σε 1 ώρα και 20 λεπτά" → "σε 80 λεπτά".
@@ -1865,6 +1882,9 @@ function halfHours(text: string): string {
       return number(h) > 0 && Number.isInteger(number(m)) && number(m) > 0 ? `${lead}${Math.round(minutes)} λεπτά` : all
     })
     .replace(/(στις\s+)(\d{1,2})\s+και\s+μισ[ηή]/giu, '$1$2:30')
+    // "Πέμπτη 5 και μισή", "αύριο 7 και τέταρτο": after a day too.
+    .replace(new RegExp(`(${DAY_LEAD}\\s+)(\\d{1,2})\\s+και\\s+μισ[ηή]`, 'giu'), '$1$2:30')
+    .replace(new RegExp(`(${DAY_LEAD}\\s+)(\\d{1,2})\\s+και\\s+τ[εέ]ταρτο`, 'giu'), '$1$2:15')
     // "στις 7 και 45", "στις 9 και 5" (not "στις 7 και 2 ποτήρια", "… και 50 ευρώ").
     .replace(
       /(στις\s+)(\d{1,2})\s+και\s+(\d{1,2})(?=\s|$)(?!\s+(?:ποτ|ωρ|ώρ|λεπ|ευρ|€|χιλ|κιλ|φορ|σελ|μερ|μέρ|εβδ|βδ))/giu,
@@ -2085,12 +2105,14 @@ export function parseEvent(text: string): SpokenEvent | null {
     timeAt = i
   }
   // "θύμισέ μου απόψε …", "αύριο το πρωί γιατρός": at that part of the day, not all day (nor in the title).
+  let fromPart = false
   if (hour < 0) {
     const at = list.findIndex((t, i) => !used.has(i) && Object.hasOwn(PART_HOUR, t.norm) && t.norm !== 'αποψε')
     if (at >= 0) {
       hour = PART_HOUR[list[at].norm]
       used.add(at)
       timeAt = at
+      fromPart = true
     } else if (tonight) hour = PART_HOUR.αποψε
   }
   let part: 'am' | 'pm' | 'noon' | null = tonight ? 'pm' : null
@@ -2107,6 +2129,7 @@ export function parseEvent(text: string): SpokenEvent | null {
     else if (!part && hour >= 1 && hour <= 6 && !written.startsWith('0')) hour += 12
     if (hour > 23 || minute > 59) return null
   }
+  const loose = !part && !fromPart && hour >= 7 && hour <= 11 && !written.startsWith('0')
   // Till when: "έως 12" (the first such time after the start), or for how long: "για 2 ώρες".
   let duration = 0
   if (timeAt >= 0) {
@@ -2141,6 +2164,7 @@ export function parseEvent(text: string): SpokenEvent | null {
     // With a time it is that one day; a repeating one does not last days.
     ...(until && !time && !repeat ? { until } : {}),
     ...(remind ? { remind: true } : {}),
+    ...(remind && loose && !day && !every ? { loose: true } : {}),
     ...(duration && time ? { duration } : {}),
     ...(repeat ? { repeat } : {}),
     ...(every?.weekdays ? { weekdays: every.weekdays } : {}),
@@ -2193,7 +2217,14 @@ export function resolveLater(sentence: Sentence, clock: string): Sentence {
     ...sentence,
     items: sentence.items.map((item) => {
       if (item.kind !== 'event') return item
-      if (next(item)) return { ...item, event: { ...item.event, day: { inDays: item.event.time! <= clock ? 1 : 0 } } }
+      if (next(item)) {
+        const time = item.event.time!
+        // "θύμισέ μου στις 7 να φύγω" said at 14:00: at 19:00.
+        const [eh, em] = time.split(':').map(Number)
+        const evening = `${eh + 12}:${String(em).padStart(2, '0')}`
+        if (item.event.loose && time <= clock && evening > clock) return { ...item, event: { ...item.event, day: { inDays: 0 }, time: evening } }
+        return { ...item, event: { ...item.event, day: { inDays: time <= clock ? 1 : 0 } } }
+      }
       if (!later(item)) return item
       const { event } = item
       const at = h * 60 + m + event.inMinutes!

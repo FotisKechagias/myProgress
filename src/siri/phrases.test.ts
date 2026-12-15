@@ -1267,3 +1267,35 @@ describe('meals by the dish, typed fast', () => {
     expect(parseEvent('κάθε 1η του μήνα ενοίκιο')).toMatchObject({ repeat: 'monthly', day: { monthDay: 1 } })
   })
 })
+describe('reminders in the evening, half past after a day, what is missing', () => {
+  const at = (said: string, clock: string) => {
+    const item = resolveLater(parseSentence(said, accounts), clock).items[0]
+    return item.kind === 'event' ? [item.event.day, item.event.time] : null
+  }
+
+  it('«θύμισέ μου στις 7 να φύγω» said in the afternoon is at 19:00', () => {
+    expect(at('θύμισέ μου στις 9 φάρμακο', '14:00')).toEqual([{ inDays: 0 }, '21:00'])
+    expect(at('θύμισέ μου στις 7 και 10 να φύγω', '14:00')).toEqual([{ inDays: 0 }, '19:10'])
+    // Said in the morning, or late at night, or with the part of the day, or as 09:00: as before.
+    expect(at('θύμισέ μου στις 9 φάρμακο', '08:00')).toEqual([{ inDays: 0 }, '09:00'])
+    expect(at('θύμισέ μου στις 9 φάρμακο', '22:30')).toEqual([{ inDays: 1 }, '09:00'])
+    expect(at('θύμισέ μου στις 9 το πρωί φάρμακο', '14:00')).toEqual([{ inDays: 1 }, '09:00'])
+    expect(at('θύμισέ μου στις 09:00 φάρμακο', '14:00')).toEqual([{ inDays: 1 }, '09:00'])
+    expect(at('θύμισέ μου το πρωί να πάρω τηλέφωνο', '14:00')).toEqual([{ inDays: 1 }, '09:00'])
+    // With a day it is that day's time.
+    expect(at('θύμισέ μου αύριο στις 9 φάρμακο', '14:00')).toEqual([{ inDays: 1 }, '09:00'])
+  })
+
+  it('«Πέμπτη 5 και μισή», «αύριο 7 και τέταρτο»', () => {
+    expect(parseEvent('ραντεβού κομμωτήριο Πέμπτη 5 και μισή')).toMatchObject({ title: 'Ραντεβού κομμωτήριο', day: { weekday: 3 }, time: '17:30' })
+    expect(parseEvent('αύριο 7 και τέταρτο γυμναστήριο')).toMatchObject({ day: { inDays: 1 }, time: '07:15' })
+    expect(parseSentence('ραντεβού κομμωτήριο Πέμπτη 5 και μισή', accounts).items.map((i) => i.kind)).toEqual(['event'])
+  })
+
+  it('«10′» is minutes; hints for a reminder without when, a workout without numbers', () => {
+    expect(parseWorkout('κάμψεις 50 σε 10′')).toMatchObject({ seconds: 600 })
+    expect(parseSentence('έργο 45′', accounts).items[0]).toMatchObject({ kind: 'service', minutes: 45 })
+    expect(unknownHint('θύμισέ μου να ποτίσω')).toBe('Λείπει πότε, π.χ. «θύμισέ μου στις 6 να ποτίσω».')
+    expect(unknownHint('έκανα γυμναστική')).toBe('Λείπουν επαναλήψεις και χρόνος, π.χ. «40 κάμψεις σε 10 λεπτά».')
+  })
+})
