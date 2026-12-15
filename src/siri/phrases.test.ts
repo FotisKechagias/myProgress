@@ -1172,3 +1172,65 @@ describe('hours from–to, holidays, money from someone, a week priority', () =>
     expect(text('έκανα 1 ώρα προγραμματισμό')).toBe('μελέτη 1 ώρα, Προγραμματισμό')
   })
 })
+describe('hundreds and thousands in words, a list without its name, dictation', () => {
+  const text = (said: string) => sentenceText(parseSentence(said, accounts).items, () => 'Revolut')
+
+  it('«ενοίκιο τριακόσια πενήντα», «μισθός χίλια διακόσια», «δύο χιλιάδες»', () => {
+    expect(expense('ενοίκιο τριακόσια πενήντα')).toEqual({ amount: 35000, category: 'fixed', note: 'Ενοίκιο' })
+    expect(expense('πλήρωσα εκατό ευρώ ρεύμα')).toMatchObject({ amount: 10000, category: 'fixed' })
+    expect(expense('διακόσια πενήντα σούπερ μάρκετ')).toMatchObject({ amount: 25000, category: 'supermarket' })
+    expect(text('μισθός χίλια διακόσια')).toBe('έσοδο Μισθός 1.200 € σε Revolut')
+    expect(text('μισθός χίλια διακόσια πενήντα πέντε')).toBe('έσοδο Μισθός 1.255 € σε Revolut')
+    expect(text('δύο χιλιάδες μπόνους')).toBe('έσοδο Μπόνους 2.000 € σε Revolut')
+    // As before: "τρία πενήντα", tens and units.
+    expect(expense('καφές τρία πενήντα')).toMatchObject({ amount: 350 })
+    expect(expense('σαράντα πέντε σούπερ μάρκετ')).toMatchObject({ amount: 4500 })
+  })
+
+  it('«πρόσθεσε γάλα, αυγά, ψωμί»: the shopping list', () => {
+    expect(parseSentence('πρόσθεσε γάλα, αυγά, ψωμί', accounts).items[0]).toMatchObject({
+      kind: 'note',
+      note: { title: 'Ψώνια', lines: ['Γάλα', 'Αυγά', 'Ψωμί'] },
+    })
+    // Not money, a reminder, or "βάλε".
+    expect(parseSentence('πρόσθεσε καφέ 3', accounts).items[0].kind).not.toBe('note')
+    expect(parseSentence('πρόσθεσε αύριο στις 10 γιατρό', accounts).items[0].kind).toBe('event')
+    expect(parseSentence('βάλε ξυπνητήρι', accounts).items[0].kind).not.toBe('note')
+  })
+
+  it('a list said without commas (as Siri writes it): one thing at a time, its words together', () => {
+    const lines = (said: string) => {
+      const item = parseSentence(said, accounts).items[0]
+      return item.kind === 'note' ? item.note.lines : null
+    }
+    expect(lines('πρόσθεσε γάλα αυγά και ψωμί στα ψώνια')).toEqual(['Γάλα', 'Αυγά', 'Ψωμί'])
+    expect(lines('ψώνια γάλα αυγά ψωμί')).toEqual(['Γάλα', 'Αυγά', 'Ψωμί'])
+    expect(lines('πρόσθεσε χαρτί κουζίνας και γάλα στα ψώνια')).toEqual(['Χαρτί κουζίνας', 'Γάλα'])
+    expect(lines('πρόσθεσε γιαούρτι με μέλι φρέσκο γάλα και ψωμί ολικής αλέσεως στα ψώνια')).toEqual([
+      'Γιαούρτι με μέλι',
+      'Φρέσκο γάλα',
+      'Ψωμί ολικής αλέσεως',
+    ])
+    expect(lines('βάλε 2 κιλά πατάτες ένα πακέτο μακαρόνια και κρέας στα ψώνια')).toEqual([
+      '2 κιλά πατάτες',
+      'Ένα πακέτο μακαρόνια',
+      'Κρέας',
+    ])
+    expect(lines('πρόσθεσε καθαριστικό για τα τζάμια σακούλες σκουπιδιών και μπαταρίες AA στα ψώνια')).toEqual([
+      'Καθαριστικό για τα τζάμια',
+      'Σακούλες σκουπιδιών',
+      'Μπαταρίες AA',
+    ])
+    expect(lines('πρόσθεσε γάλα πλήρες κιμά και Coca Cola στα ψώνια')).toEqual(['Γάλα πλήρες', 'Κιμά', 'Coca Cola'])
+    expect(lines('λίστα για το ταξίδι διαβατήριο φορτιστής και παπούτσια')).toEqual(['Διαβατήριο', 'Φορτιστής', 'Παπούτσια'])
+    expect(parseSentence('λίστα για το ταξίδι διαβατήριο και φορτιστής', accounts).items[0]).toMatchObject({ note: { title: 'Ταξίδι' } })
+    // With commas, each part as written.
+    expect(lines('ψώνια: τυρί φέτα, γάλα')).toEqual(['Τυρί φέτα', 'Γάλα'])
+  })
+
+  it('«με την κάρτα της Πειραιώς», a full stop at the end', () => {
+    expect(expense('αγόρασα ρούχα 60 με την κάρτα της Πειραιώς')).toEqual({ amount: 6000, category: 'other', note: 'Ρούχα', account: 'piraeus' })
+    expect(parseSentence('Σημείωση: να πάρω τηλέφωνο τον Νίκο.', accounts).items[0]).toMatchObject({ note: { title: 'Να πάρω τηλέφωνο τον Νίκο' } })
+    expect(parseSentence('σημείωση: και μετά...', accounts).items[0]).toMatchObject({ note: { title: 'Και μετά...' } })
+  })
+})

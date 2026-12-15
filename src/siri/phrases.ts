@@ -100,6 +100,43 @@ const HALVES: Record<string, string> = {
   οχτωμισι: '8,5', οκτωμισι: '8,5', εννιαμισι: '9,5', δεκαμισι: '10,5',
 }
 
+const HUNDREDS: Record<string, number> = {
+  εκατο: 100, εκατον: 100, διακοσια: 200, τριακοσια: 300, τετρακοσια: 400, πεντακοσια: 500, εξακοσια: 600,
+  επτακοσια: 700, εφτακοσια: 700, οκτακοσια: 800, οχτακοσια: 800, εννιακοσια: 900, εννεακοσια: 900,
+}
+
+/** "χίλια διακόσια", "τριακόσια πενήντα", "δύο χιλιάδες": a number of hundreds or thousands, said in words. */
+function bigNumberAt(words: Token[], i: number): { n: number; words: number } | null {
+  const w = (k: number) => words[k]?.norm ?? ''
+  const unit = (k: number) => (Object.hasOwn(UNITS, w(k)) ? UNITS[w(k)] : 0)
+  let j = i
+  let total = 0
+  if (w(j) === 'χιλια') {
+    total = 1000
+    j++
+  } else if (unit(j) >= 1 && unit(j) < 10 && /^χιλιαδ(α|εσ)$/.test(w(j + 1))) {
+    total = unit(j) * 1000
+    j += 2
+  }
+  if (Object.hasOwn(HUNDREDS, w(j))) {
+    total += HUNDREDS[w(j)]
+    j++
+  }
+  if (!total) return null
+  if (Object.hasOwn(TENS, w(j))) {
+    total += TENS[w(j)]
+    j++
+    if (unit(j) >= 1 && unit(j) < 10) {
+      total += unit(j)
+      j++
+    }
+  } else if (unit(j) >= 1) {
+    total += unit(j)
+    j++
+  }
+  return { n: total, words: j - i }
+}
+
 interface Token {
   /** As said, for the note. */
   text: string
@@ -120,7 +157,11 @@ function tokens(text: string): Token[] {
   const out: Token[] = []
   for (let i = 0; i < words.length; i++) {
     const t = words[i]
-    if (Object.hasOwn(HALVES, t.norm)) {
+    const big = bigNumberAt(words, i)
+    if (big) {
+      out.push({ text: words.slice(i, i + big.words).map((w) => w.text).join(' '), norm: String(big.n) })
+      i += big.words - 1
+    } else if (Object.hasOwn(HALVES, t.norm)) {
       out.push({ text: t.text, norm: HALVES[t.norm] })
     } else if (Object.hasOwn(TENS, t.norm)) {
       const next = words[i + 1]
@@ -237,7 +278,9 @@ function dropCard(list: Token[]): void {
   let from = at
   if (/^(την|τη)$/.test(list[from - 1]?.norm ?? '')) from--
   if (list[from - 1]?.norm !== 'με') return
-  list.splice(from - 1, at - from + 2)
+  // "με την κάρτα της Πειραιώς": the account is taken already, "της" goes too.
+  const of = /^(τησ|του)$/.test(list[at + 1]?.norm ?? '') ? 1 : 0
+  list.splice(from - 1, at - from + 2 + of)
 }
 
 /** "καφές 3,50", "φρέντο 3,5 μετρητά", "πίτσα 30 μοιρασμένο σε 3". Null without an amount. */
@@ -844,13 +887,58 @@ const NOTE_WORDS = [['σημειωση'], ['σημειωσε'], ['σημειωσ
 const LIST_WORDS: Record<string, string> = { ψωνια: 'Ψώνια', λιστα: 'Λίστα' }
 const ADD_VERBS = new Set(['προσθεσε', 'βαλε'])
 const INTO_WORDS = new Set(['στα', 'στη', 'στην', 'στο'])
-const listLines = (text: string) =>
-  text
-    .replace(/^\s*:\s*/, '')
+/** Join the words on both sides into one thing: "γιαούρτι με μέλι", "καθαριστικό για τα τζάμια". */
+const JOIN_BOTH = new Set(['με', 'χωρισ', 'για', 'απο', 'σε', 'του', 'τησ', 'των'])
+/** Join the next word to the item: "τα τζάμια", "φρέσκο γάλα", "2 κιλά πατάτες". */
+const JOIN_NEXT = new Set(['το', 'τα', 'τη', 'την', 'τον', 'τισ', 'τουσ', 'ο', 'η', 'οι'])
+const BEFORE_NOUN =
+  /^(φρεσκ|αγελαδιν|κατσικισι|προβει|πρασιν|κοκκιν|κιτριν|ασπρ|μαυρ|λευκ|ελαφρ|βιολογικ|μεγαλ|μικρ|κατεψυγμεν|τριμμεν|ψιλ|χοντρ|παρθεν|καστανη|αλατισμεν|ανθρακουχ|σπιτικ|τοστ$)/
+const MEASURE = /^(κιλ(ο|α)|λιτρ(ο|α)|πακετ(ο|α)|κουτ(ι|ια)|μπουκαλ(ι|ια)|τεμαχι(ο|α)|γραμμαρια|ματσ(ο|α)|σακουλακι(α)?|βαζ(ο|α)|δεσμιδ(α|εσ))$/
+/** Said after what it describes: "γάλα πλήρες", "ψωμί ολικής αλέσεως", "χαρτί κουζίνας", "σακούλες σκουπιδιών". */
+const AFTER_NOUN = /^(πληρεσ|ελαφρυ|light|zero|ζιρο|αποβουτυρωμεν\p{L}*)$/u
+/** Nouns that only look like "of …" ("κρέας", not "κουζίνας"). */
+const NOT_OF = new Set(['κρεασ', 'κιμασ', 'ανανασ', 'χαλβασ', 'ταραμασ', 'μουσακασ', 'πατσασ'])
+// "φορτιστής", "κιμάς": the stress on the end says one thing, not "of" ("κουζίνας", "ζάχαρης"); but "ολικής",
+// "χαμηλής" are "of".
+const isOf = (n: string, said: string) =>
+  (/(ου|ων|εωσ|ασ|ησ)$/.test(n) && !NOT_OF.has(n) && (!/(άς|ής)$/iu.test(said) || /(ικησ|ηλησ|ινησ)$/.test(n))) ||
+  AFTER_NOUN.test(n)
+
+/**
+ * "γάλα αυγά ψωμί": said without commas (as Siri writes a list), the things one by one, the words of one
+ * thing kept together.
+ */
+function spokenItems(line: string): string[] {
+  const items: string[][] = []
+  let open = false
+  let wasNumber = false
+  for (const w of line.split(/\s+/).filter(Boolean)) {
+    const n = normalize(w.replace(/[^\p{L}\p{N}%]/gu, ''))
+    const number = /^\d/.test(n) || Object.hasOwn(UNITS, n)
+    const latin = /^[a-z0-9%]+$/.test(n)
+    const prev = items[items.length - 1]
+    const prevLatin = !!prev && /^[a-z0-9%]+$/i.test(normalize(prev[prev.length - 1]))
+    // "μπαταρίες AA", "χαρτί A4": a short code goes with what it is.
+    const code = /^[A-Z0-9]{1,3}$/.test(w.replace(/[^\p{L}\p{N}]/gu, '')) && !/^\d+$/.test(n)
+    if (prev && (open || JOIN_BOTH.has(n) || (!number && isOf(n, w.replace(/[^\p{L}]/gu, ''))) || n.includes('%') || code || (latin && prevLatin))) prev.push(w)
+    else items.push([w])
+    open = JOIN_BOTH.has(n) || JOIN_NEXT.has(n) || BEFORE_NOUN.test(n) || number || (wasNumber && MEASURE.test(n))
+    wasNumber = number
+  }
+  return items.map((i) => i.join(' '))
+}
+
+const listLines = (text: string) => {
+  const said = text.replace(/^\s*:\s*/, '')
+  // Commas said or typed: each part is one thing, as written.
+  const marked = /[,;\n+]/.test(said)
+  return said
     .split(/\s*(?:[;\n+]|,|\s(?:και|κι)\s)\s*/iu)
     .map((l) => l.trim().replace(/[.]+$/, ''))
     .filter(Boolean)
+    .flatMap((l) => (marked ? [l] : spokenItems(l)))
     .map(capitalize)
+}
 
 /**
  * "πρόσθεσε γάλα και αυγά στα ψώνια", "βάλε μπαταρίες στη λίστα", "πρόσθεσε στη λίστα για ψώνια γάλα", "βάλε λάμπες
@@ -889,14 +977,20 @@ function listAddOf(words: string[], norm: string[]): (SpokenNote & { tail?: stri
     if (!lines.length || hasMoney(tokens(lines.join(' ')))) return null
     return { title: normalize(title.replace(/[,.]+$/, '')) === 'ψωνια' ? 'Ψώνια' : title.replace(/[,.]+$/, ''), lines, ...(tail ? { tail } : {}) }
   }
-  return null
+  // "πρόσθεσε γάλα, αυγά, ψωμί": no list named, no number, not a reminder or a note: the shopping list.
+  const rest = words.slice(1).join(' ')
+  if (norm[0] !== 'προσθεσε' || /\d/.test(rest) || looksLikeEvent(tokens(rest))) return null
+  if (norm.some((w) => /^(υπενθυμ|σημειωσ|προτεραιοτ|εξοδ|εσοδ|νερο)/.test(w))) return null
+  const lines = listLines(rest)
+  return lines.length && !hasMoney(tokens(rest)) ? { title: 'Ψώνια', lines } : null
 }
 /** Where the sentence is split into parts; kept, so a note keeps its words as said. */
 const SEPARATOR = /(\s*(?:[;\n+]|,(?!\d)|\s(?:και|κι|επίσης)\s)\s*)/iu
 
 /** A note's title: all of it if short, else up to a word near 60 letters, with the rest in the body. */
 function noteTitle(text: string): SpokenNote {
-  const clean = capitalize(text.trim().replace(/\s+/g, ' '))
+  // Dictation ends with a full stop: not part of the title ("…" and "..." stay).
+  const clean = capitalize(text.trim().replace(/\s+/g, ' ').replace(/(?<!\.)\.$/, ''))
   if (clean.length <= 80) return { title: clean }
   const cut = clean.lastIndexOf(' ', 60)
   return { title: `${clean.slice(0, cut > 20 ? cut : 60)}…`, body: clean }
@@ -933,11 +1027,15 @@ function noteOf(rest: string): (SpokenNote & { tail?: string }) | null {
     while (name.length && /^(για|των|με|το|τα|τη|την|τις|τους)$/iu.test(name[0])) name.shift()
     if (name.length) list = capitalize(name.join(' '))
     after = after.slice(colonAt)
+  } else if (norm[0] === 'λιστα' && !shopping && norm[1] === 'για' && /^(το|τα|τη|την|τον|τισ|τουσ)$/.test(norm[2] ?? '') && words.length > 4) {
+    // "λίστα για το ταξίδι διαβατήριο και φορτιστής" (said, no colon): its name is the word after "για το".
+    list = capitalize(words[3].replace(/[.:,]+$/, ''))
+    after = `: ${words.slice(4).join(' ')}`
   }
   const colon = /^\s*:/.test(after) || /:$/.test(words[0])
   const lines = listLines(after)
   // "ψώνια 30" and "ψώνια σκλαβενίτης 45 και καφές 3" are money; "ψώνια γάλα και αυγά" or "ψώνια: γάλα" a list.
-  const priced = tokens(lines[0] ?? '').some((t) => isInt(t) || DECIMAL.test(t.norm))
+  const priced = tokens(after.split(/,|\s(?:και|κι)\s/iu)[0] ?? '').some((t) => isInt(t) || DECIMAL.test(t.norm))
   if (hasMoney(tokens(after)) || !lines.length || (!colon && !shopping && (lines.length < 2 || priced))) return null
   return { title: list, lines }
 }
