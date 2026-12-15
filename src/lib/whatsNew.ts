@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.45.0',
+    things: [
+      {
+        art: 'workout',
+        title: '«Σκουότ 30», «lunges 20»',
+        text: 'Οι δικές σου ασκήσεις γράφονται και με τα άλλα ονόματά τους: «Καθίσματα» και ως «σκουότ» ή «squats», «Προβολές» ως «lunges», «Άλματα» ως «jumping jacks».',
+        to: '/workout/exercises',
+      },
+    ],
+  },
+  {
     version: '1.44.0',
     things: [
       {

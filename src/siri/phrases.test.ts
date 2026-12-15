@@ -9,6 +9,7 @@ import { DEFAULT_ACCOUNTS, EXPENSE_CATEGORIES } from '../finance/model'
 import {
   CATEGORY_NAMES,
   DEFAULT_SPOKEN_ACCOUNTS,
+  DEFAULT_SPOKEN_EXERCISES,
   SPOKEN_EVENT_REMINDER,
   spokenReminder,
   eventDate,
@@ -1994,5 +1995,26 @@ describe('months ahead, the end of the month, days said loosely', () => {
     expect(first('την παραμονή των Χριστουγέννων ρεβεγιόν')).toMatchObject({ kind: 'event', event: { day: { day: 24, month: 12 } } })
     expect(first('ανήμερα των Φώτων εκκλησία')).toMatchObject({ kind: 'event', event: { day: { day: 6, month: 1 } } })
     expect(first('φώτα για το δέντρο 20')).toMatchObject({ kind: 'expense' })
+  })
+})
+describe('the user\'s own exercises by their other names', () => {
+  const own = [
+    ...DEFAULT_SPOKEN_EXERCISES,
+    { id: 'sq', label: 'Καθίσματα' },
+    { id: 'lu', label: 'Προβολές' },
+    { id: 'al', label: 'Άλματα' },
+  ]
+  const first = (s: string) => parseSentence(s, accounts, own).items[0]
+
+  it('«σκουότ», «squats» for «Καθίσματα»; «lunges» for «Προβολές»; «jumping jacks» for «Άλματα»', () => {
+    expect(first('σκουότ 30')).toMatchObject({ kind: 'workout', workout: { exercises: [{ id: 'sq', reps: 30 }] } })
+    expect(first('squats 30 σε 5 λεπτά')).toMatchObject({ kind: 'workout', workout: { exercises: [{ id: 'sq', reps: 30 }], seconds: 300 } })
+    expect(first('lunges 20')).toMatchObject({ kind: 'workout', workout: { exercises: [{ id: 'lu', reps: 20 }] } })
+    expect(first('jumping jacks 50')).toMatchObject({ kind: 'workout', workout: { exercises: [{ id: 'al', reps: 50 }] } })
+  })
+
+  it('without such an exercise, the word is not one ("curl 20")', () => {
+    expect(first('curl 20')).toMatchObject({ kind: 'expense' })
+    expect(parseSentence('σκουότ 30', accounts).items[0]).toMatchObject({ kind: 'expense' })
   })
 })

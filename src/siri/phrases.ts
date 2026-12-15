@@ -754,6 +754,23 @@ const EXERCISE_WORDS: Record<string, string[]> = {
   abs: ['κοιλιακ', 'abs', 'crunch', 'κραντσ'],
 }
 
+/** Names of the same exercise, for the user's own ("Καθίσματα" is also "σκουότ", "squats"). */
+const EXERCISE_ALIASES = [
+  ['καθισμα', 'σκουοτ', 'σκουατ', 'squat', 'κοκκορακ'],
+  ['προβολ', 'lunge', 'λαντζ'],
+  ['burpee', 'μπερπι', 'μπορπι'],
+  ['σανιδ', 'plank', 'πλανκ'],
+  ['ορειβατ', 'mountain'],
+  ['αλματ', 'jumping', 'τζαμπινγκ'],
+  ['γεφυρ', 'bridge', 'μπριτζ'],
+  ['κωπηλατ', 'κωπηλασ', 'row'],
+  ['αναβαθ', 'step'],
+  ['ανυψωσ', 'raise'],
+  ['σχοινακ', 'σχοινι', 'rope'],
+  ['πιεσεισ', 'press'],
+  ['curl', 'κερλ'],
+]
+
 /** Words for a workout as a whole, for one said with only its time ("γυμναστική 30 λεπτά"). */
 const WORKOUT_WORDS = ['γυμναστικ', 'προπονησ', 'workout', 'ασκησ']
 const SETS_WORDS = new Set(['σετ', 'σειρεσ', 'σειρα'])
@@ -785,6 +802,14 @@ function exerciseAt(list: Token[], i: number, exercises: SpokenExercise[]): { ex
     }
   }
   if (best) return best
+  // "σκουότ 30" for one named "Καθίσματα": the other names of the user's own exercises.
+  const alias = exercises.find((e) => {
+    const first = stems(e.label)[0] ?? ''
+    const group = EXERCISE_ALIASES.find((g) => g.some((a) => first.startsWith(a) || a.startsWith(first)))
+    return first.length >= 4 && !!group?.some((a) => list[i].norm.startsWith(a))
+  })
+  // "jumping jacks", "mountain climbers": one name.
+  if (alias) return { exercise: alias, words: /^(jacks?|climbers?|ups?)$/.test(list[i + 1]?.norm ?? '') ? 2 : 1 }
   const other = exercises.find((e) => EXERCISE_WORDS[e.id]?.some((s) => list[i].norm.startsWith(s)))
   // "push ups", "pull up": one name.
   return other ? { exercise: other, words: /^ups?$/.test(list[i + 1]?.norm ?? '') ? 2 : 1 } : null
