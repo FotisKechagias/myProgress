@@ -35,6 +35,7 @@ import {
   parseExpense,
   parseSentence,
   parseTransfer,
+  parseIncome,
   learnKey,
   noteCategory,
   unknownHint,
@@ -1103,5 +1104,71 @@ describe('chapters of the plan, the mood in a word, the weekend, more shops', ()
     expect(expense('εισιτήριο σινεμά 9')).toMatchObject({ category: 'entertainment' })
     expect(expense('μετρό 1,40')).toMatchObject({ category: 'other', note: 'Μετρό' })
     expect(noteCategory('Βενζίνη')).toBe('other')
+  })
+})
+describe('hours from–to, holidays, money from someone, a week priority', () => {
+  const kinds = (text: string) => parseSentence(text, accounts).items.map((i) => (i.kind === 'expense' ? i.expense.category : i.kind))
+  const text = (said: string) => sentenceText(parseSentence(said, accounts).items, () => 'Revolut')
+
+  it('«έργο από τις 10 έως τις 12» is 2 hours; «10-12», «9:30 μέχρι 11», «9 με 5»', () => {
+    expect(parseDuration('από τις 10 έως τις 12')?.minutes).toBe(120)
+    expect(parseDuration('10-12')?.minutes).toBe(120)
+    expect(parseDuration('9:30 μέχρι 11')?.minutes).toBe(90)
+    expect(parseDuration('9 με 5')?.minutes).toBe(480)
+    expect(parseDuration('10:00 έως 12:30 React')).toEqual({ minutes: 150, rest: 'React' })
+    // Not a range: hours said, or a plain time.
+    expect(parseDuration('1 έως 2 ώρες')?.minutes).not.toBe(60)
+    expect(parseDuration('1:30')?.minutes).toBe(90)
+    expect(text('έργο από τις 10 έως τις 12')).toBe('έργο 2 ώρες')
+  })
+
+  it('«τη Δευτέρα 9 με 5 δουλειά»: 9:00 to 17:00', () => {
+    expect(parseEvent('τη Δευτέρα 9 με 5 δουλειά')).toEqual({ title: 'Δουλειά', day: { weekday: 0 }, time: '09:00', duration: 480 })
+    expect(parseEvent('αύριο καφές με 2 φίλους')).toBeNull()
+  })
+
+  it('days known by name keep it in the title; «την επόμενη εβδομάδα»; «κάθε πρώτη του μήνα»', () => {
+    expect(parseEvent('Πρωτοχρονιά τραπέζι στους γονείς')).toEqual({ title: 'Πρωτοχρονιά τραπέζι στους γονείς', day: { day: 1, month: 1 } })
+    expect(parseEvent('Χριστούγεννα στο χωριό')).toMatchObject({ day: { day: 25, month: 12 } })
+    expect(parseEvent('παραμονή Πρωτοχρονιάς στις 9 το βράδυ ρεβεγιόν')).toMatchObject({ day: { day: 31, month: 12 }, time: '21:00' })
+    expect(eventDate({ day: 1, month: 1 }, '2026-12-15')).toBe('2027-01-01')
+    // A gift with an amount is an expense.
+    expect(kinds('δώρα Χριστουγέννων 50')).toEqual(['other'])
+    expect(parseEvent('την επόμενη εβδομάδα συνέντευξη')).toEqual({ title: 'Συνέντευξη', day: { weekday: 0 } })
+    expect(parseEvent('κάθε πρώτη του μήνα ενοίκιο')).toMatchObject({ title: 'Ενοίκιο', repeat: 'monthly', day: { monthDay: 1 } })
+    expect(parseEvent('την τρίτη του μήνα πληρωμή')).toMatchObject({ day: { monthDay: 3 } })
+  })
+
+  it('«πούλησα το ποδήλατο 80», «πήρα 50 από τον μπαμπά»: income', () => {
+    expect(parseIncome('πούλησα το ποδήλατο 80', accounts)).toEqual({ amount: 8000, note: 'Ποδήλατο' })
+    expect(parseIncome('πήρα 50 από τον μπαμπά', accounts)).toEqual({ amount: 5000, note: 'Από τον μπαμπά' })
+    expect(kinds('πήρα 50 από τον μπαμπά')).toEqual(['income'])
+    expect(kinds('πήραμε 20 από τη γιαγιά')).toEqual(['income'])
+    // Bought, or from the ATM.
+    expect(kinds('πήρα ψωμί 2 από τον φούρνο')).toEqual(['food'])
+    expect(kinds('πήρα 3 από τον φούρνο')).toEqual(['food'])
+    expect(kinds('πήρα 50 από το ATM')).toEqual(['transfer'])
+  })
+
+  it('«καφές και τοστ 5,50»: one amount for both', () => {
+    expect(text('καφές και τοστ 5,50')).toBe('Καφές και τοστ 5,50 € από Revolut')
+    // Not a word that is no expense, nor after a comma.
+    expect(kinds('πάρε γάλα και καφές 3')).toEqual(['unknown', 'coffee'])
+    expect(kinds('καφές, τοστ 5,50')).toEqual(['unknown', 'food'])
+  })
+
+  it('«αυτή την εβδομάδα θέλω να …»: a priority of the week', () => {
+    expect(parseSentence('αυτή την εβδομάδα θέλω να τελειώσω την εργασία', accounts).items[0]).toMatchObject({
+      kind: 'priority',
+      priority: { texts: ['Να τελειώσω την εργασία'], week: 'this' },
+    })
+    expect(parseSentence('την επόμενη βδομάδα πρέπει να πάω στην εφορία', accounts).items[0]).toMatchObject({
+      priority: { texts: ['Να πάω στην εφορία'], week: 'next' },
+    })
+  })
+
+  it('«έκανα», «τις» are not what was done', () => {
+    expect(text('μελέτησα 2 ώρες για τις εξετάσεις')).toBe('μελέτη 2 ώρες, Εξετάσεις')
+    expect(text('έκανα 1 ώρα προγραμματισμό')).toBe('μελέτη 1 ώρα, Προγραμματισμό')
   })
 })

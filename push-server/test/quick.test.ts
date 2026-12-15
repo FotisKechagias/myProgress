@@ -486,6 +486,17 @@ describe('what Siri hears', () => {
     expect(txs[1]).toEqual(expect.objectContaining({ kind: 'expense', amount: 200, category: 'coffee' }))
   })
 
+  it('sold, money from someone, hours from–to, a holiday', async () => {
+    const key = await newKey()
+    expect((await say(key, 'sentence', 'πούλησα το ποδήλατο 80 και πήρα 50 από τον μπαμπά')).text).toBe(
+      'Έγραψα: έσοδο Ποδήλατο 80 € σε Revolut, έσοδο Από τον μπαμπά 50 € σε Revolut.',
+    )
+    expect((await rows('transactions')).every((t) => t.kind === 'income')).toBe(true)
+    expect((await say(key, 'sentence', 'έργο από τις 10 έως τις 12')).text).toBe('Έγραψα: έργο 2 ώρες.')
+    expect((await say(key, 'sentence', 'Πρωτοχρονιά τραπέζι στους γονείς')).text).toBe('Έγραψα: Πρωτοχρονιά τραπέζι στους γονείς 1/1.')
+    expect(await rows('events')).toEqual([expect.objectContaining({ title: 'Πρωτοχρονιά τραπέζι στους γονείς', date: '2027-01-01' })])
+  })
+
   it('a shared bill: your part is written, the total in the note', async () => {
     const key = await newKey()
     const reply = await say(key, 'sentence', 'πίτσα 30 μοιρασμένο σε 3')
