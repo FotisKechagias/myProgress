@@ -143,6 +143,7 @@ describe('event reminders', () => {
     expect(eventMessage(ev({}), '2026-12-07', at(6, 20, 0)).body).toBe('Αύριο · 10:00')
     expect(eventMessage(ev({ duration: 60 }), '2026-12-07', at(7, 10, 0)).body).toBe('Τώρα · έως 11:00')
     expect(eventMessage(ev({}), '2026-12-07', at(7, 10, 0)).body).toBe('Τώρα · 10:00')
+    expect(eventMessage(ev({ place: 'Μαρούσι' }), '2026-12-07', at(7, 9, 45)).body).toBe('Σε 15′ · 10:00 · Μαρούσι')
   })
 
   it('all day, and the note under it', () => {

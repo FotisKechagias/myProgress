@@ -204,7 +204,7 @@ export function jwMessage(j: { todayMinutes: number; monthMinutes: number; goalH
 
 // ---------- Event reminders
 
-/** "Σε 15′ · 10:00–11:00", "Τώρα · 10:00", "Αύριο · 10:00"; and the first line of the note under it. */
+/** "Σε 15′ · 10:00–11:00", "Τώρα · 10:00", "Αύριο · 10:00" (and where: "· Μαρούσι"); the first line of the note under it. */
 export function eventMessage(e: CalendarEvent, date: string, now: Date): Message {
   const start = startOn(e, date)
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -218,6 +218,8 @@ export function eventMessage(e: CalendarEvent, date: string, now: Date): Message
     else if (days >= 1) when = `${days === 1 ? 'Αύριο' : `Σε ${days} μέρες`} · ${timeLabel(e)}`
     else when = `Σε ${formatHM(minutes * 60)} · ${timeLabel(e)}`
   }
+  const place = e.place?.trim()
+  if (place) when += ` · ${place}`
   const note = e.note?.split('\n')[0].trim()
   return { title: e.title, body: note ? `${when}\n${note}` : when }
 }

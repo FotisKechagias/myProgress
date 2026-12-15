@@ -206,9 +206,9 @@ function tokens(text: string): Token[] {
 const isInt = (t: Token | undefined) => !!t && /^\d+$/.test(t.norm)
 const isCurrency = (t: Token | undefined) => !!t && CURRENCY.has(t.norm)
 const DECIMAL = /^(\d+)[.,](\d{1,2})$/
-/** Said after a number that is not money: "30 λεπτά", "2 ώρες", "5 χιλιόμετρα", "2 κιλά". */
+/** Said after a number that is not money: "30 λεπτά", "2 ώρες", "5 χιλιόμετρα", "2 κιλά", "10.000 βήματα", "20 λέξεις". */
 const UNIT_WORD =
-  /^(ωρ(α|εσ|ασ|ων)|λεπτ(α|ο|ου|ων)|δευτερολεπτ\p{L}*|τεταρτ(ο|α)|(η)?μερ(α|εσ)|(ε)?βδομαδ(α|εσ)|λιτρ\p{L}*|μπουκαλ\p{L}*|χιλιομετρ\p{L}*|χλμ|km|μετρα|κιλα|κιλο|kg|γραμμαρια|ποτηρι(α)?|φορεσ|σελιδεσ)$/u
+  /^(ωρ(α|εσ|ασ|ων)|λεπτ(α|ο|ου|ων)|δευτερολεπτ\p{L}*|τεταρτ(ο|α)|(η)?μερ(α|εσ)|(ε)?βδομαδ(α|εσ)|λιτρ\p{L}*|μπουκαλ\p{L}*|χιλιομετρ\p{L}*|χλμ|km|μετρα|κιλα|κιλο|kg|γραμμαρια|ποτηρι(α)?|φορεσ|σελιδ(α|εσ|ων)|βημα(τα|των)?|λεξ(η|εισ|εων)|τσιγαρ(ο|α|ων)|ερωτησ(η|εισ|εων)|γραμμ(η|εσ|ων)|στιχ(ο|οι|ουσ|ων)|σετ)$/u
 
 /** Finds the amount in cents and takes its words out: "3,50", "3 ευρώ και 50 λεπτά", "τρία πενήντα", "12 €". */
 function takeAmount(list: Token[]): number | null {
@@ -395,6 +395,7 @@ export function noteCategory(note: string, learned: LearnedWords = {}): SpokenCa
 export function parseExpense(text: string, accounts: SpokenAccount[], learned: LearnedWords = {}): SpokenExpense | null {
   const { rest, people } = takeShared(text)
   const list = tokens(rest)
+  if (isCount(list)) return null
   const time = takeClock(list)
   const total = takeAmount(list)
   if (total === null || total <= 0 || total > 10_000_000) return null
@@ -430,6 +431,17 @@ export function parseExpense(text: string, accounts: SpokenAccount[], learned: L
     ...(people ? { shared: { total, people } } : {}),
     ...(time ? { time } : {}),
   }
+}
+
+/** "ήπια 2 καφέδες", "έφαγα 3 αυγά", "κάπνισα 5 τσιγάρα": how many, not what it cost. */
+const COUNT_VERBS = new Set(['ηπια', 'ηπιαμε', 'εφαγα', 'εφαγαμε', 'καπνισα', 'εμαθα', 'μαθαμε', 'εγραψα', 'ειδα', 'ειδαμε', 'επαιξα', 'επαιξαμε'])
+function isCount(list: Token[]): boolean {
+  if (!COUNT_VERBS.has(list[0]?.norm ?? '') || list.some((t) => isCurrency(t))) return false
+  const numbers = list.flatMap((t, i) => (isNumber(t) ? [i] : []))
+  if (numbers.length !== 1) return false
+  const at = numbers[0]
+  // "ήπια καφέ 3" is what it cost; "ήπια 2 καφέδες" how many.
+  return /^\d{1,2}$/.test(list[at].norm) && at + 1 < list.length && /\p{L}/u.test(list[at + 1].norm)
 }
 
 export interface SpokenIncome {
@@ -1241,6 +1253,12 @@ function priorityOf(rest: string): SpokenPriority | null {
     week = said.some((w) => w.startsWith('επομεν') || w.startsWith('αλλ')) ? 'next' : 'this'
     i = j
   }
+  // "προτεραιότητα αύριο: …", "για σήμερα …": the week of that day (tomorrow on a Sunday is next week's, as unsaid).
+  const day = norm[i] === 'για' ? i + 1 : i
+  if (!week && (norm[day] === 'αυριο' || norm[day] === 'σημερα')) {
+    if (norm[day] === 'σημερα') week = 'this'
+    i = day + 1
+  }
   const text = words.slice(i).join(' ').replace(/^[\s:,.–-]+/, '').replace(/[.!]+$/, '').trim()
   if (!text) return null
   const texts = (many ? text.split(/\s*(?:[;\n+]|,|\s(?:και|κι)\s)\s*/iu) : [text])
@@ -1959,8 +1977,16 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
   }
   if (list.some(isWorkoutWord) && !list.some(isNumber)) return 'Λείπουν επαναλήψεις και χρόνος, π.χ. «40 κάμψεις σε 10 λεπτά».'
   // "περπάτησα 40 λεπτά": the workouts count repetitions.
-  if (list.some((t) => /^(περπατ|τρεξ|ετρεξ|τρεχ|ποδηλατ|κολυμπ|κολυμβ|κολυμπησ)/.test(t.norm)) && list.some(isTimeWord) && !hasMoney(list)) {
+  if (
+    list.some((t) => /^(περπατ|τρεξ|ετρεξ|τρεχ|ποδηλατ|κολυμπ|κολυμβ|γυμναστηρ|gym$|yoga$|γιογκα|pilates$|πιλατεσ|βαρη$|crossfit$)/.test(t.norm)) &&
+    list.some(isTimeWord) &&
+    !hasMoney(list)
+  ) {
     return 'Οι προπονήσεις μετράνε επαναλήψεις, π.χ. «40 κάμψεις σε 10 λεπτά».'
+  }
+  // "ήπια 2 καφέδες": how many, not what it cost.
+  if (isCount(list) && /^(ηπια|ηπιαμε|εφαγα|εφαγαμε)$/.test(list[0].norm)) {
+    return `Για έξοδο λείπει πόσο κόστισε, π.χ. «${shown} 7».`
   }
   if (list.some(isStudyWord)) return `Λείπει πόση ώρα, π.χ. «${shown} 45 λεπτά».`
   if (list.some((t) => Object.hasOwn(SLOT_WORDS, t.norm)) && !hasMoney(list)) {

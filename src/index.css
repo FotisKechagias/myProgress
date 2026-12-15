@@ -4275,6 +4275,12 @@ button.widget-check:active {
   white-space: nowrap;
 }
 
+/* Where: after the title, quieter; it is the first to be cut short. */
+.agenda-place {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
 .agenda-at {
   margin-right: 2px;
   color: var(--text-2);

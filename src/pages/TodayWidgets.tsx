@@ -651,6 +651,9 @@ function Agenda({
                     </span>
                     <span className="agenda-title">
                       {titleWithYears(event, date)}
+                      {!past && event.place?.trim() && (
+                        <span className="agenda-place"> · {event.place.trim()}</span>
+                      )}
                     </span>
                     {soon && <span className="agenda-when">{soon}</span>}
                   </li>
@@ -669,6 +672,9 @@ function Agenda({
                       </>
                     )}
                     {titleWithYears(upcoming.event, upcoming.date)}
+                    {upcoming.event.place?.trim() && (
+                      <span className="agenda-place"> · {upcoming.event.place.trim()}</span>
+                    )}
                   </span>
                 </li>
               )}

@@ -1572,6 +1572,32 @@ describe('an event today without a day', () => {
     expect(parseEvent('όλη την ημέρα σεμινάριο την Παρασκευή')).toMatchObject({ title: 'Σεμινάριο', day: { weekday: 4 } })
   })
 
+  it('«έκανα 10000 βήματα», «ήπια 2 καφέδες»: how many, not euros; «ήπια καφέ 3» is spent', () => {
+    const kinds = (said: string) => parseSentence(said, accounts).items.map((i) => i.kind).join(' ')
+    expect(kinds('έκανα 10000 βήματα')).toBe('unknown')
+    expect(kinds('έμαθα 10 λέξεις αγγλικά')).toBe('unknown')
+    expect(kinds('ήπια 2 καφέδες')).toBe('unknown')
+    expect(kinds('έφαγα 2 αυγά')).toBe('unknown')
+    expect(kinds('κάπνισα 5 τσιγάρα')).toBe('unknown')
+    expect(unknownHint('ήπια 2 καφέδες')).toBe('Για έξοδο λείπει πόσο κόστισε, π.χ. «ήπια 2 καφέδες 7».')
+    expect(unknownHint('γυμναστήριο 1 ώρα')).toBe('Οι προπονήσεις μετράνε επαναλήψεις, π.χ. «40 κάμψεις σε 10 λεπτά».')
+    expect(parseSentence('ήπια καφέ 3', accounts).items[0]).toMatchObject({ kind: 'expense', expense: { amount: 300 } })
+    expect(parseSentence('έφαγα 2 σουβλάκια 7', accounts).items[0]).toMatchObject({ kind: 'expense', expense: { amount: 700 } })
+    expect(parseSentence('ήπια 3 ευρώ καφέ', accounts).items[0]).toMatchObject({ kind: 'expense', expense: { amount: 300 } })
+    expect(parseSentence('έκανα 30 βενζίνη', accounts).items[0]).toMatchObject({ kind: 'expense', expense: { amount: 3000 } })
+  })
+
+  it('«προτεραιότητα αύριο: …» leaves the day out of the text', () => {
+    expect(parseSentence('προτεραιότητα αύριο: να τελειώσω το report', accounts).items[0]).toMatchObject({
+      kind: 'priority',
+      priority: { texts: ['Να τελειώσω το report'] },
+    })
+    expect(parseSentence('προτεραιότητα για σήμερα τράπεζα', accounts).items[0]).toMatchObject({
+      kind: 'priority',
+      priority: { texts: ['Τράπεζα'], week: 'this' },
+    })
+  })
+
   it('where, in capitals after «στο»/«στη», is its place; a person or a lower-case word stays in the title', () => {
     const where = (said: string) => {
       const e = parseEvent(said)
