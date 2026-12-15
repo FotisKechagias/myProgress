@@ -1551,3 +1551,22 @@ describe('the time an expense was paid', () => {
     expect(sentenceText(s.items, () => '')).toBe('Καφές 3 € στις 09:00')
   })
 })
+describe('an event today without a day', () => {
+  const at = (said: string, clock: string) => resolveLater(parseSentence(said, accounts), clock).items[0]
+
+  it('«στις 9 κλήση» said at 12:30 is at 21:00; before 9:00, at 9:00; «το πρωί», «09:00» stay', () => {
+    expect(at('στις 9 κλήση με τον Γιάννη', '12:30')).toMatchObject({ event: { title: 'Κλήση με τον Γιάννη', time: '21:00' } })
+    expect(at('στις 9 κλήση με τον Γιάννη', '08:00')).toMatchObject({ event: { time: '09:00' } })
+    expect(at('στις 7-9 μάθημα', '12:30')).toMatchObject({ event: { time: '19:00', duration: 120 } })
+    expect(at('στις 9 το πρωί κλήση', '12:30')).toMatchObject({ event: { time: '09:00' } })
+    expect(at('στις 09:00 κλήση', '12:30')).toMatchObject({ event: { time: '09:00' } })
+    // Late at night, 21:00 has passed too: as said.
+    expect(at('στις 9 κλήση', '22:00')).toMatchObject({ event: { time: '09:00' } })
+    expect(at('αύριο στις 9 κλήση', '12:30')).toMatchObject({ event: { time: '09:00', day: { inDays: 1 } } })
+  })
+
+  it('«όλη μέρα» is left out of the title', () => {
+    expect(parseEvent('αύριο όλη μέρα εκδρομή')).toEqual({ title: 'Εκδρομή', day: { inDays: 1 } })
+    expect(parseEvent('όλη την ημέρα σεμινάριο την Παρασκευή')).toMatchObject({ title: 'Σεμινάριο', day: { weekday: 4 } })
+  })
+})

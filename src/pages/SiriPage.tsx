@@ -181,7 +181,7 @@ export default function SiriPage() {
           ))}
         </ul>
       </section>
-      <p className="group-footer">Ή πολλά μαζί, με «και»: «καφές 3,50 και 1 ώρα έργο». Και «χθες» ή «προχθές».</p>
+      <p className="group-footer">Ή πολλά μαζί, με «και»: «καφές 3,50 και 1 ώρα έργο». Και «χθες», «το Σάββατο» ή «πριν 3 μέρες».</p>
     </>
   )
   const status = message && (

@@ -1992,8 +1992,8 @@ export interface SpokenEvent {
   /** "σε 2 ώρες": minutes from now; resolveLater gives it its day and time. */
   inMinutes?: number
   /**
-   * A reminder without a day "στις 9", with no part of the day said: it may be the evening, so resolveLater
-   * makes it 21:00 once 9:00 has passed (not "στις 9 το πρωί", "στις 09:00").
+   * Without a day "στις 9", with no part of the day said: it may be the evening, so resolveLater makes it 21:00
+   * once 9:00 has passed (not "στις 9 το πρωί", "στις 09:00").
    */
   loose?: boolean
 }
@@ -2473,6 +2473,12 @@ export function parseEvent(text: string): SpokenEvent | null {
     }
   }
   if (!day && hour < 0 && !every) return null
+  // "αύριο όλη μέρα εκδρομή": all day already, without a time; not in the title.
+  for (let i = 0; hour < 0 && i < list.length; i++) {
+    if (list[i].norm !== 'ολη' && list[i].norm !== 'ολοκληρη') continue
+    const k = /^(τη|την)$/.test(list[i + 1]?.norm ?? '') ? i + 2 : i + 1
+    if (/^η?μερα$/.test(list[k]?.norm ?? '')) for (let w = i; w <= k; w++) used.add(w)
+  }
   for (let i = list.length - 2; i >= 0; i--) if (used.has(i + 1) && LEAD_WORDS.has(list[i].norm)) used.add(i)
   const rest = trimFiller(list.filter((_, i) => !used.has(i)))
   if (!rest.length || rest.some((t) => /\d/.test(t.norm))) return null
@@ -2487,7 +2493,7 @@ export function parseEvent(text: string): SpokenEvent | null {
     // With a time it is that one day; a repeating one does not last days.
     ...(until && !time && !repeat ? { until } : {}),
     ...(remind ? { remind: true } : {}),
-    ...(remind && loose && !day && !every ? { loose: true } : {}),
+    ...(loose && !day && !every ? { loose: true } : {}),
     ...(duration && time ? { duration } : {}),
     ...(repeat ? { repeat } : {}),
     ...(every?.weekdays ? { weekdays: every.weekdays } : {}),
@@ -2528,13 +2534,16 @@ function dayText(d: EventDay | null): string {
 
 /**
  * "σε 2 ώρες": the day and the time, from the time now ('HH:MM'). And a reminder without a day ("θύμισέ μου στις 9
- * φάρμακο", "… το πρωί") is the next such time: tomorrow once it has passed today.
+ * φάρμακο", "… το πρωί") is the next such time: tomorrow once it has passed today. An event without a day ("στις 7
+ * σινεμά", said at 15:00) is today, at 19:00 once 7:00 has passed.
  */
 export function resolveLater(sentence: Sentence, clock: string): Sentence {
   const later = (i: SentenceItem) => i.kind === 'event' && !!i.event.inMinutes && !i.event.time
-  const next = (i: SentenceItem) =>
-    i.kind === 'event' && !(i.daysAgo ?? sentence.daysAgo) && !!i.event.remind && !i.event.day && !i.event.repeat && !!i.event.time && !i.event.inMinutes
-  if (!sentence.items.some((i) => later(i) || next(i))) return sentence
+  const today = (i: SentenceItem) =>
+    i.kind === 'event' && !(i.daysAgo ?? sentence.daysAgo) && !i.event.day && !i.event.repeat && !!i.event.time && !i.event.inMinutes
+  const next = (i: SentenceItem) => today(i) && i.kind === 'event' && !!i.event.remind
+  const loose = (i: SentenceItem) => today(i) && i.kind === 'event' && !!i.event.loose
+  if (!sentence.items.some((i) => later(i) || next(i) || loose(i))) return sentence
   const [h, m] = clock.split(':').map(Number)
   return {
     ...sentence,
@@ -2547,6 +2556,11 @@ export function resolveLater(sentence: Sentence, clock: string): Sentence {
         const evening = `${eh + 12}:${String(em).padStart(2, '0')}`
         if (item.event.loose && time <= clock && evening > clock) return { ...item, event: { ...item.event, day: { inDays: 0 }, time: evening } }
         return { ...item, event: { ...item.event, day: { inDays: time <= clock ? 1 : 0 } } }
+      }
+      if (loose(item)) {
+        const [eh, em] = item.event.time!.split(':').map(Number)
+        const late = `${eh + 12}:${String(em).padStart(2, '0')}`
+        return item.event.time! <= clock && late > clock ? { ...item, event: { ...item.event, time: late } } : item
       }
       if (!later(item)) return item
       const { event } = item
