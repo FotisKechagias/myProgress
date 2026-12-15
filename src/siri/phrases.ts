@@ -1463,11 +1463,45 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
   return 'other'
 }
 
+/** What is written once done ("έργο", "καφές 3"), so a day of the week said with it is this past week's. */
+const PAST_KINDS = new Set<PieceKind>(['water', 'service', 'study', 'workout', 'bible', 'feeling', 'income', 'transfer'])
+const LATER_WEEK = /^(αλλη|αλλο|επομενη|επομενο|ερχομενη|ερχομενο)$/
+
+/**
+ * "την Παρασκευή έκανα 2 ώρες έργο", "το Σάββατο καφές 3": done on that day of this past week (today if it is
+ * today), the day taken out of the part. Not an event ("Τρίτη 8 αγγλικά") or a meal of the plan, which are ahead.
+ */
+function pastWeekday(
+  piece: string,
+  todayWeekday: number,
+  exercises: SpokenExercise[],
+  accounts: SpokenAccount[],
+): { piece: string; day: number } | null {
+  const words = piece.split(/\s+/)
+  const norms = words.map((w) => normalize(w.replace(/[^\p{L}]/gu, '')))
+  const at = norms.findIndex((n, k) => WEEKDAY_WORDS.includes(n) && norms[k - 1] !== 'καθε' && !LATER_WEEK.test(norms[k - 1] ?? ''))
+  if (at < 0) return null
+  const whole = kindOf(piece, exercises, accounts)
+  if ((whole === 'event' && parseEvent(piece)) || whole === 'meal') return null
+  let from = at
+  if (/^(περασμεν|προηγουμεν)/.test(norms[from - 1] ?? '')) from--
+  if (/^(τη|την|το)$/.test(norms[from - 1] ?? '')) from--
+  const rest = [...words.slice(0, from), ...words.slice(at + 1)].join(' ')
+  const kind = rest ? kindOf(rest, exercises, accounts) : 'numbers'
+  if (!PAST_KINDS.has(kind) && kind !== 'numbers' && !(kind === 'other' && /\d/.test(rest))) return null
+  return { piece: rest, day: (todayWeekday - WEEKDAY_WORDS.indexOf(norms[at]) + 7) % 7 }
+}
+
 /**
  * Splits at "και", commas (not inside "3,50"), "+" and new lines. A part that is only numbers ("30 λεπτά",
  * "50") finishes the part next to it that it fits: a time goes with έργο or μελέτη, money with an expense.
  */
-function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccount[]): { text: string; kind: PieceKind; day?: number }[] {
+function pieces(
+  text: string,
+  exercises: SpokenExercise[],
+  accounts: SpokenAccount[],
+  todayWeekday?: number,
+): { text: string; kind: PieceKind; day?: number }[] {
   // The parts, and whether "και" came before each one (not a comma).
   const parts = text.split(SEPARATOR)
   const raw: string[] = []
@@ -1477,7 +1511,7 @@ function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccou
   let pending: number | undefined
   for (let p = 0; p < parts.length; p += 2) {
     let day: number | undefined
-    const piece = parts[p]
+    let piece = parts[p]
       .trim()
       .split(/\s+/)
       .filter((w) => {
@@ -1488,6 +1522,10 @@ function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccou
       })
       .join(' ')
       .replace(THEN, '')
+    if (day === undefined && todayWeekday !== undefined) {
+      const past = pastWeekday(piece, todayWeekday, exercises, accounts)
+      if (past) ({ piece, day } = past)
+    }
     if (!piece) {
       // "καφές 3, χθες": the day alone goes with the part before it, or else the next.
       if (day !== undefined && raw.length && rawDay[raw.length - 1] === undefined) rawDay[raw.length - 1] = day
@@ -1555,6 +1593,10 @@ function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccou
       time
         ? kind === 'service' || kind === 'study' || kind === 'workout'
         : kind === 'other' || kind === 'income' || kind === 'transfer'
+    // "το Σάββατο 2 ώρες έργο και την Κυριακή 1 ώρα": the same again, on its own day.
+    if (prev && time && rawDay[i] !== undefined && prev.day !== undefined && rawDay[i] !== prev.day && (prev.kind === 'service' || prev.kind === 'study')) {
+      return void out.push({ text: piece, kind: prev.kind, day: rawDay[i] })
+    }
     if (prev && (cents || fits(prev.kind))) {
       prev.text += ` και ${piece}`
       prev.day ??= rawDay[i]
@@ -1592,6 +1634,8 @@ export function parseSentence(
   accounts: SpokenAccount[],
   exercises: SpokenExercise[] = DEFAULT_SPOKEN_EXERCISES,
   learned: LearnedWords = {},
+  /** 'YYYY-MM-DD': with it, "την Παρασκευή καφές 3" is this past Friday. */
+  today?: string,
 ): Sentence {
   // "καφές 3 κ νερό 2": "κ" typed for "και"; "εργω 1 ωρα": the word it sounds like.
   text = fixTypos(text.replace(/(^|\s)κ(?=\s)/giu, '$1και'))
@@ -1613,7 +1657,7 @@ export function parseSentence(
   const words = halfHours(spanDates(joinEvery(text.replace(/(έτσι|ετσι) (κι|και) (έτσι|ετσι)/giu, 'μέτρια'))))
     .trim()
     .split(/\s+/)
-  const said = pieces(words.join(' '), exercises, accounts)
+  const said = pieces(words.join(' '), exercises, accounts, today ? weekdayOf(today) : undefined)
   // "χθες …": the day said for a part is the day of the parts after it, until another is said; the parts before the
   // first day said are on that day too ("καφές 3 και νερό 2 χθες").
   const first = said.find((p) => p.day !== undefined)?.day ?? 0
@@ -2376,6 +2420,24 @@ export function resolveLater(sentence: Sentence, clock: string): Sentence {
 }
 
 /** The event's date, 'YYYY-MM-DD', from today's ('YYYY-MM-DD'); null for a date that does not exist (31/2). */
+/** 0 for a Monday … 6 for a Sunday, of 'YYYY-MM-DD'. */
+function weekdayOf(date: string): number {
+  const [y, m, d] = date.split('-').map(Number)
+  return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7
+}
+
+/** The day so many days before `today` ('YYYY-MM-DD'): "Σήμερα", "Χθες", "Προχθές", or its name ("Παρασκευή"). */
+export function pastDayName(daysAgo: number, today: string): string {
+  return daysAgo <= 2 ? ['Σήμερα', 'Χθες', 'Προχθές'][daysAgo] : WEEKDAY_NAMES[(weekdayOf(today) - (daysAgo % 7) + 7) % 7]
+}
+
+/** For Siri to say: "για σήμερα", "για χθες", "για προχθές", "για την Παρασκευή". */
+export function forPastDay(daysAgo: number, today: string): string {
+  if (daysAgo === 0) return 'για σήμερα'
+  if (daysAgo <= 2) return daysAgo === 1 ? 'για χθες' : 'για προχθές'
+  return `για ${WEEKDAY_ON[(weekdayOf(today) - (daysAgo % 7) + 7) % 7]}`
+}
+
 export function eventDate(day: EventDay | null, today: string, daysAgo = 0): string | null {
   const [y, m, d] = today.split('-').map(Number)
   const DAY = 86_400_000

@@ -42,6 +42,7 @@ import {
   unknownHint,
   formatMinutes,
   parseSentence,
+  pastDayName,
   resolveLater,
   resolveReading,
   workoutText,
@@ -61,7 +62,6 @@ import { exercisesStore } from '../workout/exercises'
 import { hasList, sameTitle } from '../notes/listLines'
 
 const LAST_ACCOUNT_KEY = 'lastAccount'
-const DAYS = ['Σήμερα', 'Χθες', 'Προχθές']
 
 interface Row {
   art: ArtName
@@ -125,7 +125,7 @@ export default function QuickEntryPage() {
 
   const choices = accountChoices(accounts)
   const account = pickAccount(choices, picked)
-  const said = resolveReading(parseSentence(text, choices, exercises, learned), plan, today, read)
+  const said = resolveReading(parseSentence(text, choices, exercises, learned, today), plan, today, read)
   // "σε 2 ώρες": shown from now, written from when it is written.
   const sentence = resolveLater(said, nowTime(new Date()))
   /** The priorities said that still fit in their week (three at most). */
@@ -421,7 +421,7 @@ export default function QuickEntryPage() {
             <Fragment key={ago}>
               <h2 className="group-title">
                 {g === 0 && 'Θα γραφτούν · '}
-                {DAYS[ago]}, {formatDayMonth(addDays(new Date(), -ago))}
+                {pastDayName(ago, today)}, {formatDayMonth(addDays(new Date(), -ago))}
               </h2>
               <section className="card list-card">
                 {sentence.items.map((item, i) => {

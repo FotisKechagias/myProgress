@@ -19,6 +19,7 @@ import {
   LEARNED_KEY,
   spokenReminder,
   eventDate,
+  forPastDay,
   eventEnd,
   expenseNote,
   findMeal,
@@ -373,7 +374,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const accounts = await loadAccounts()
     const usual = usualOf(accounts)
     const learned = await loadLearned()
-    const parsed = parseSentence(await spokenText(request), accounts, await loadExercises(), learned)
+    const parsed = parseSentence(await spokenText(request), accounts, await loadExercises(), learned, date)
     const plan = parsed.items.some((i) => i.kind === 'bible' && i.reading.plan) ? await loadPlan() : null
     // "διάβασα 3 κεφάλαια": the plan's next ones not read yet.
     const read = plan && parsed.items.some((i) => i.kind === 'bible' && i.reading.count) ? await loadRead() : undefined
@@ -509,7 +510,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       }
     }
     const name = (id: string | undefined) => labelOf(accounts, id ?? usual)
-    const when = sentence.daysAgo === 1 ? ' για χθες' : sentence.daysAgo === 2 ? ' για προχθές' : ''
+    const when = sentence.daysAgo ? ` ${forPastDay(sentence.daysAgo, date)}` : ''
     const unknown = sentence.items.filter((i) => i.kind === 'unknown')
     const plain = unknown.filter((i) => !unknownHint(i.said, learned)).map((i) => `«${i.said}»`)
     const hinted = unknown.flatMap((i) => {
@@ -531,10 +532,9 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     }
     // More than one day: "Έγραψα για σήμερα: 3 ποτήρια νερό· για χθες: έργο 2 ώρες."
     const days = [...new Set(written.map(agoOf))]
-    const forDay = (d: number) => (d === 1 ? 'για χθες' : d === 2 ? 'για προχθές' : 'για σήμερα')
     const wrote =
       days.length > 1
-        ? `Έγραψα ${days.map((d) => `${forDay(d)}: ${sentenceText(written.filter((i) => agoOf(i) === d), name)}`).join('· ')}.`
+        ? `Έγραψα ${days.map((d) => `${forPastDay(d, date)}: ${sentenceText(written.filter((i) => agoOf(i) === d), name)}`).join('· ')}.`
         : `Έγραψα${when}: ${sentenceText(written, name)}.`
     return { ...said(`${wrote}${limits.join('')}${fullText}${missed}${help}`), phones }
   }

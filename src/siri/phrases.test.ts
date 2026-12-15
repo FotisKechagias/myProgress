@@ -38,6 +38,8 @@ import {
   parseIncome,
   learnKey,
   noteCategory,
+  pastDayName,
+  forPastDay,
   unknownHint,
   firstDay,
   eventTime,
@@ -1448,5 +1450,36 @@ describe('a sentence of more than one day', () => {
     expect(days('χθες καφές 3 και 1 ώρα έργο')).toEqual([1, ['expense:-', 'service:-']])
     expect(days('καφές 3 και 1 ώρα έργο χθες')).toEqual([1, ['expense:-', 'service:-']])
     expect(days('καφές 3, χθες')).toEqual([1, ['expense:-']])
+  })
+})
+describe('a day of this past week, for what was done', () => {
+  // Tuesday 15/12/2026.
+  const at = (text: string) => {
+    const s = parseSentence(text, accounts, undefined, {}, '2026-12-15')
+    return [s.daysAgo, ...s.items.map((i) => `${i.kind}${i.daysAgo === undefined ? '' : `@${i.daysAgo}`}`)]
+  }
+
+  it('is that day, taken out of what is written', () => {
+    expect(at('το Σάββατο έκανα 2 ώρες έργο')).toEqual([3, 'service'])
+    expect(at('την Παρασκευή καφές 3')).toEqual([4, 'expense'])
+    expect(JSON.stringify(parseSentence('την Παρασκευή καφές 3', accounts, undefined, {}, '2026-12-15'))).not.toMatch(/Παρασκευ/i)
+    expect(at('την περασμένη Πέμπτη πλήρωσα ρεύμα 60')).toEqual([5, 'expense'])
+    expect(at('Δευτέρα έργο 1 ώρα')).toEqual([1, 'service'])
+    expect(at('την Τρίτη καφές 2')).toEqual([0, 'expense'])
+    expect(at('την Κυριακή ήπια 3 νερά')).toEqual([2, 'water'])
+    expect(at('το Σάββατο 2 ώρες έργο και την Κυριακή 1 ώρα')).toEqual([3, 'service@3', 'service@2'])
+  })
+
+  it('not an event or a meal of the plan, which are ahead; not without the date', () => {
+    expect(at('Τρίτη 8 αγγλικά')).toEqual([0, 'event'])
+    expect(at('την Παρασκευή στις 9 γιατρός')).toEqual([0, 'event'])
+    expect(at('την Παρασκευή βραδινό μουσακάς')).toEqual([0, 'meal'])
+    expect(at('κάθε Παρασκευή 7 γυμναστήριο')).toEqual([0, 'event'])
+    expect(parseSentence('το Σάββατο έκανα 2 ώρες έργο', accounts).daysAgo).toBe(0)
+  })
+
+  it('named as said', () => {
+    expect([0, 1, 2, 3, 4, 6].map((d) => pastDayName(d, '2026-12-15'))).toEqual(['Σήμερα', 'Χθες', 'Προχθές', 'Σάββατο', 'Παρασκευή', 'Τετάρτη'])
+    expect([0, 1, 3].map((d) => forPastDay(d, '2026-12-15'))).toEqual(['για σήμερα', 'για χθες', 'για το Σάββατο'])
   })
 })
