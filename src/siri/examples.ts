@@ -7,23 +7,49 @@ export interface SentenceExample {
   kind: string
   /** Its section (none: always there); a hidden one's examples are left out. */
   module?: ModuleId
+  /** Other ways to say it, listed below it in Settings → Siri. */
+  more?: string[]
 }
 
 export const SENTENCE_EXAMPLES: SentenceExample[] = [
-  { text: 'καφές 3,50', kind: 'έξοδα και έσοδα', module: 'finance' },
-  { text: '2 ποτήρια νερό', kind: 'νερό', module: 'diet' },
-  { text: '1 ώρα έργο', kind: 'έργο', module: 'jw' },
-  { text: 'διάβασα τη Γραφή', kind: 'ανάγνωση Γραφής', module: 'jw' },
-  { text: 'μελέτη React 45 λεπτά', kind: 'μελέτη', module: 'programming' },
-  { text: 'αύριο 10:00 οδοντίατρος', kind: 'συμβάντα', module: 'calendar' },
-  { text: 'θύμισέ μου στις 9 φάρμακο', kind: 'υπενθυμίσεις', module: 'calendar' },
+  {
+    text: 'καφές 3,50',
+    kind: 'έξοδα και έσοδα',
+    module: 'finance',
+    more: ['ενοίκιο τριακόσια πενήντα', 'πίτσα 30 μοιρασμένο σε 3', 'μισθός 1.200', 'ανάληψη 50', 'πούλησα το ποδήλατο 80'],
+  },
+  { text: '2 ποτήρια νερό', kind: 'νερό', module: 'diet', more: ['μισό λίτρο νερό'] },
+  { text: '1 ώρα έργο', kind: 'έργο', module: 'jw', more: ['έργο από τις 10 έως τις 12'] },
+  { text: 'διάβασα τη Γραφή', kind: 'ανάγνωση Γραφής', module: 'jw', more: ['διάβασα 3 κεφάλαια', 'διάβασα Ματθαίο 5-7'] },
+  { text: 'μελέτη React 45 λεπτά', kind: 'μελέτη', module: 'programming', more: ['διάβασα 30 λεπτά για τις εξετάσεις'] },
+  {
+    text: 'αύριο 10:00 οδοντίατρος',
+    kind: 'συμβάντα',
+    module: 'calendar',
+    more: ['το Σαββατοκύριακο εκδρομή', 'κάθε Τρίτη 7-8 αγγλικά', 'γενέθλια Μαρίας 12 Μαρτίου'],
+  },
+  {
+    text: 'θύμισέ μου στις 9 φάρμακο',
+    kind: 'υπενθυμίσεις',
+    module: 'calendar',
+    more: ['θύμισέ μου αύριο το πρωί να πάρω τη μαμά', 'θύμισέ μου κάθε 1 του μήνα ενοίκιο'],
+  },
   { text: 'σε 20 λεπτά φούρνος', kind: 'υπενθυμίσεις', module: 'calendar' },
-  { text: '40 κάμψεις σε 10 λεπτά', kind: 'προπονήσεις', module: 'workout' },
-  { text: 'σημείωση: πάρε γάλα', kind: 'σημειώσεις', module: 'notes' },
-  { text: 'πρόσθεσε ψωμί στα ψώνια', kind: 'λίστες', module: 'notes' },
-  { text: 'διάθεση καλή', kind: 'διάθεση' },
-  { text: 'αύριο το βράδυ μουσακάς', kind: 'πρόγραμμα φαγητού', module: 'diet' },
-  { text: 'προτεραιότητα: γυμναστική 3 φορές', kind: 'προτεραιότητες της εβδομάδας' },
+  { text: '40 κάμψεις σε 10 λεπτά', kind: 'προπονήσεις', module: 'workout', more: ['3x10 έλξεις σε 8 λεπτά'] },
+  { text: 'σημείωση: πάρε γάλα', kind: 'σημειώσεις', module: 'notes', more: ['ιδέα: δώρο για τη Μαρία'] },
+  {
+    text: 'πρόσθεσε ψωμί στα ψώνια',
+    kind: 'λίστες',
+    module: 'notes',
+    more: ['πρόσθεσε γάλα αυγά και ψωμί στα ψώνια', 'λίστα για το σπίτι: λάμπες, μπαταρίες'],
+  },
+  { text: 'διάθεση καλή', kind: 'διάθεση', more: ['είμαι κουρασμένος', 'είμαι χαρούμενη'] },
+  { text: 'αύριο το βράδυ μουσακάς', kind: 'πρόγραμμα φαγητού', module: 'diet', more: ['σήμερα το μεσημέρι φακές'] },
+  {
+    text: 'προτεραιότητα: γυμναστική 3 φορές',
+    kind: 'προτεραιότητες της εβδομάδας',
+    more: ['αυτή την εβδομάδα θέλω να τελειώσω την εργασία'],
+  },
 ]
 
 export const examplesFor = (hidden: ModuleId[]) => SENTENCE_EXAMPLES.filter((e) => !e.module || !hidden.includes(e.module))

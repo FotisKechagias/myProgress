@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.19.0',
+    things: [
+      {
+        art: 'mic',
+        title: 'Όλα όσα καταλαβαίνει, σε μια σελίδα',
+        text: 'Στο + πάτα «Όλα τα παραδείγματα»: για κάθε είδος, κι άλλοι τρόποι να το πεις, όπως «ενοίκιο τριακόσια πενήντα», «διάβασα 3 κεφάλαια», «το Σαββατοκύριακο εκδρομή».',
+        to: '/settings/siri?show=examples',
+      },
+    ],
+  },
+  {
     version: '1.18.0',
     things: [
       {

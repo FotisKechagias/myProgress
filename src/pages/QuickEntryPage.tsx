@@ -374,10 +374,17 @@ export default function QuickEntryPage() {
           {!hidden.includes('calendar') && ' Ένα συμβάν θέλει μέρα ή ώρα: «αύριο», «την Τρίτη», «15/12», «στις 6», ή «κάθε Τρίτη».'}
           {!hidden.includes('finance') && ' Πάτα «Κατηγορία» σε ένα έξοδο για να την αλλάξεις: η λέξη θα τη θυμάται.'}
         </p>
-        {!typing && Object.keys(learned).length > 0 && (
-          <Link to="/quick/words" className="text-link quick-words">
-            Λέξεις που έμαθε · {Object.keys(learned).length}
-          </Link>
+        {!typing && (
+          <div className="quick-links">
+            <Link to="/settings/siri?show=examples" className="text-link">
+              Όλα τα παραδείγματα
+            </Link>
+            {Object.keys(learned).length > 0 && (
+              <Link to="/quick/words" className="text-link quick-words">
+                Λέξεις που έμαθε · {Object.keys(learned).length}
+              </Link>
+            )}
+          </div>
         )}
       </form>
 

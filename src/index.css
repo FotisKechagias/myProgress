@@ -6887,8 +6887,10 @@ body.has-tabbar:has(.home-page)::after {
   font-weight: 600;
 }
 
-.quick-words {
-  display: inline-block;
+.quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
   margin: 4px 16px 0;
 }
 
@@ -7075,6 +7077,12 @@ body.has-tabbar:has(.home-page)::after {
 .siri-says-text {
   font-size: calc(16px * var(--ts, 1));
   color: var(--text);
+}
+
+/* Other ways to say it (v1.19) */
+.siri-says-more {
+  font-size: calc(15px * var(--ts, 1));
+  color: var(--text-2);
 }
 /* Οικονομικά: cash below zero, with a withdrawal or a correction (v1.1) */
 .cash-hint {

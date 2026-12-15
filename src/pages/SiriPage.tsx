@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../components/Icon'
 import type { IconName } from '../components/iconNames'
 import MoreMenu from '../components/MoreMenu'
@@ -69,6 +69,13 @@ export default function SiriPage() {
   const [phrase, setPhrase] = useState('')
   const [answer, setAnswer] = useState<Message | null>(null)
   const checked = useRef(false)
+  // From the + page, "Όλα τα παραδείγματα": straight to them.
+  const [params] = useSearchParams()
+  const toExamples = params.get('show') === 'examples'
+  const ready = session !== undefined && setup !== undefined && !!hidden
+  useEffect(() => {
+    if (toExamples && ready) document.getElementById('siri-says')?.scrollIntoView({ block: 'start' })
+  }, [toExamples, ready])
 
   // Once per visit: the server still knows the key, and "today" is the phone's day where it is now.
   useEffect(() => {
@@ -156,13 +163,20 @@ export default function SiriPage() {
   // What «Γράψε» understands, one example each: last, below what is to be done.
   const says = (
     <>
-      <h2 className="group-title">Με «Γράψε» λες</h2>
+      <h2 className="group-title" id="siri-says">
+        Με «Γράψε» και στο + λες
+      </h2>
       <section className="card list-card">
         <ul className="siri-says">
           {examplesFor(hidden).map((e) => (
             <li key={e.text}>
               <span className="siri-says-kind">{e.kind.charAt(0).toUpperCase() + e.kind.slice(1)}</span>
               <span className="siri-says-text">«{e.text}»</span>
+              {e.more?.map((m) => (
+                <span key={m} className="siri-says-more">
+                  «{m}»
+                </span>
+              ))}
             </li>
           ))}
         </ul>
