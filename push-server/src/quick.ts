@@ -419,7 +419,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       const at = now - agoOf(item) * 86_400_000
       if (item.kind === 'expense') {
         const e = item.expense
-        const row = { id, kind: 'expense', category: e.category, amount: e.amount, account: e.account ?? usual, date: day, time }
+        const row = { id, kind: 'expense', category: e.category, amount: e.amount, account: e.account ?? usual, date: day, time: e.time ?? time }
         const note = expenseNote(e)
         await save('transactions', id, { ...row, ...(note ? { note } : {}), createdAt })
       } else if (item.kind === 'income') {
@@ -552,14 +552,14 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       amount: phrase.amount,
       account,
       date,
-      time,
+      time: phrase.time ?? time,
       ...(expenseNote(phrase) ? { note: expenseNote(phrase) } : {}),
       createdAt: now,
     })
     const what = phrase.note ?? CATEGORY_NAMES[phrase.category]
     const from = labelOf(accounts, account)
     const part = phrase.shared ? ` (μερίδιο από ${formatEuros(phrase.shared.total)})` : ''
-    const said1 = `${what}, ${formatEuros(phrase.amount)}${part}${from ? ` από ${from}` : ''}.`
+    const said1 = `${what}, ${formatEuros(phrase.amount)}${part}${from ? ` από ${from}` : ''}${phrase.time ? ` στις ${phrase.time}` : ''}.`
     if (dry || sealed) return said(said1)
     const spent = await sum(
       db,

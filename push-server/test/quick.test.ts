@@ -229,6 +229,16 @@ describe('what Siri hears', () => {
     expect(await rows('transactions')).toEqual([expect.objectContaining({ amount: 300, date: '2026-12-04' })])
   })
 
+  it('a day by its date or how long ago; an expense at the time said', async () => {
+    const key = await newKey()
+    // Monday 7/12.
+    expect((await say(key, 'sentence', 'πριν 10 μέρες σουβλάκια 12 στις 9 το βράδυ')).text).toBe(
+      'Έγραψα για τις 27 Νοεμβρίου: Σουβλάκια 12 € από Revolut στις 21:00.',
+    )
+    expect(await rows('transactions')).toEqual([expect.objectContaining({ amount: 1200, date: '2026-11-27', time: '21:00' })])
+    expect((await say(key, 'expense', 'καφές 3 στις 8 το πρωί')).text).toMatch(/^Καφές, 3 € από Revolut στις 08:00\./)
+  })
+
   it('events in a sentence go into the calendar, on their own day', async () => {
     // Monday 7 December 2026, 00:30 in Athens.
     const key = await newKey()

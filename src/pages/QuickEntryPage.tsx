@@ -198,6 +198,7 @@ export default function QuickEntryPage() {
             item.expense.note && info.label,
             item.expense.shared && `μερίδιο από ${formatMoney(item.expense.shared.total)}`,
             accountLabel(item.expense.account ?? account, choices),
+            item.expense.time,
           ]
             .filter(Boolean)
             .join(' · '),

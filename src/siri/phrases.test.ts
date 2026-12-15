@@ -1483,3 +1483,71 @@ describe('a day of this past week, for what was done', () => {
     expect([0, 1, 3].map((d) => forPastDay(d, '2026-12-15'))).toEqual(['για σήμερα', 'για χθες', 'για το Σάββατο'])
   })
 })
+describe('a day said by its date, or how long ago', () => {
+  const at = (text: string) => {
+    const s = parseSentence(text, accounts, undefined, {}, '2026-12-15')
+    return [s.daysAgo, ...s.items.map((i) => i.kind)]
+  }
+
+  it('is that day, up to two months back, taken out of what is written', () => {
+    expect(at('πριν 3 μέρες καφές 3')).toEqual([3, 'expense'])
+    expect(at('πριν από 2 μέρες έργο 1 ώρα')).toEqual([2, 'service'])
+    expect(at('πριν μία εβδομάδα καφές 3')).toEqual([7, 'expense'])
+    expect(at('3 μέρες πριν καφές 3')).toEqual([3, 'expense'])
+    expect(at('στις 12/12 καφές 3')).toEqual([3, 'expense'])
+    expect(at('10 Δεκεμβρίου βενζίνη 40')).toEqual([5, 'expense'])
+    expect(at('την Παρασκευή 11 Δεκεμβρίου καφές 3')).toEqual([4, 'expense'])
+    expect(at('στις 5 του μήνα ρεύμα 60')).toEqual([10, 'expense'])
+    // "πριν 4 μέρες ήπια 5 νερά": 5 glasses, not 4.
+    const water = parseSentence('πριν 4 μέρες ήπια 5 νερά', accounts, undefined, {}, '2026-12-15')
+    expect(water).toMatchObject({ daysAgo: 4, items: [{ kind: 'water', glasses: 5 }] })
+    expect(JSON.stringify(parseSentence('στις 12/12 καφές 3', accounts, undefined, {}, '2026-12-15'))).not.toMatch(/12\/12/)
+  })
+
+  it('not further back, nor ahead, nor an event', () => {
+    expect(at('πριν 70 μέρες καφές 3')).toEqual([0, 'expense'])
+    expect(at('20/12 καφές 3')).toEqual([0, 'expense'])
+    expect(at('κάθε 1 του μήνα νοίκι 350')[0]).toBe(0)
+    expect(at('σε 3 μέρες γιατρός 10')).toEqual([0, 'event'])
+  })
+
+  it('an event on a date, at the hour said after it', () => {
+    for (const said of ['20/12 γιατρός 10', 'στις 20 Δεκεμβρίου γιατρός 10', 'Τρίτη 22/12 γιατρός 10']) {
+      expect(parseSentence(said, accounts).items[0]).toMatchObject({ kind: 'event', event: { title: 'Γιατρός', time: '10:00' } })
+    }
+  })
+
+  it('«1/2 λίτρο», «1/2 ώρα»: half', () => {
+    expect(parseSentence('ήπια 1/2 λίτρο νερό', accounts).items).toMatchObject([{ kind: 'water', glasses: 2 }])
+    expect(parseSentence('μελέτη 1/2 ώρα', accounts).items).toMatchObject([{ kind: 'study', minutes: 30 }])
+  })
+
+  it('Siri says a day a week or more back by its date', () => {
+    expect(forPastDay(7, '2026-12-15')).toBe('για τις 8 Δεκεμβρίου')
+    expect(pastDayName(7, '2026-12-15')).toBe('Τρίτη')
+  })
+})
+
+describe('the time an expense was paid', () => {
+  const expense = (text: string) => parseExpense(text, accounts)
+
+  it('«στις 9 το πρωί», «στις 21:30», «στις 6» (in the afternoon): its time, not in the note', () => {
+    expect(expense('καφές 3 στις 9 το πρωί')).toMatchObject({ amount: 300, category: 'coffee', time: '09:00' })
+    expect(expense('καφές 3 στις 9 το πρωί')).not.toHaveProperty('note')
+    expect(expense('σουβλάκια 12 στις 21:30')).toMatchObject({ amount: 1200, note: 'Σουβλάκια', time: '21:30' })
+    expect(expense('βενζίνη 40 στις 6')).toMatchObject({ amount: 4000, time: '18:00' })
+    expect(expense('στις 9 το βράδυ σουβλάκια 12')).toMatchObject({ amount: 1200, note: 'Σουβλάκια', time: '21:00' })
+  })
+
+  it('«το βράδυ» alone is left out of the note; no time without «στις»', () => {
+    const late = parseSentence('προχθές το βράδυ σουβλάκια 12', accounts)
+    expect(late).toMatchObject({ daysAgo: 2, items: [{ kind: 'expense', expense: { amount: 1200, note: 'Σουβλάκια' } }] })
+    expect(late.items[0]).not.toHaveProperty('expense.time')
+    expect(expense('καφές 3')).not.toHaveProperty('time')
+  })
+
+  it('said back with its time', () => {
+    const s = parseSentence('καφές 3 στις 9 το πρωί', accounts)
+    expect(sentenceText(s.items, () => '')).toBe('Καφές 3 € στις 09:00')
+  })
+})

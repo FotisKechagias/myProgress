@@ -282,6 +282,51 @@ export interface SpokenExpense {
   account?: string
   /** A bill shared by `people`: `amount` is your part of `total`. */
   shared?: { total: number; people: number }
+  /** When it was paid, 'HH:MM', if said ("στις 9 το πρωί"); else the time it is written. */
+  time?: string
+}
+
+/** A part of the day said with what was bought ("το βράδυ σουβλάκια 12"): not part of what it was. */
+const DAY_PART = /^(πρωι|πρωινουλη|μεσημερι|μεσημεριατικα|απογευμα|βραδυ|βραδακι|νυχτα)$/
+
+/**
+ * "στις 9 το πρωί", "στις 21:30", "στις 8 και μισή" (already "8:30"): the time, its words taken out; and "το βράδυ"
+ * without a time taken out too. "στις 6" is in the afternoon, as with events.
+ */
+function takeClock(list: Token[]): string | undefined {
+  let time: string | undefined
+  // Not a date: "στις 20 Δεκεμβρίου", "στις 5 του μήνα".
+  const at = list.findIndex(
+    (t, i) =>
+      isAt(t) &&
+      /^\d{1,2}([:.]\d{2})?$/.test(list[i + 1]?.norm ?? '') &&
+      !MONTH_WORDS.includes(list[i + 2]?.norm ?? '') &&
+      list[i + 2]?.norm !== 'του',
+  )
+  if (at >= 0) {
+    const said = list[at + 1].norm
+    const [h, m = 0] = said.split(/[:.]/).map(Number)
+    let end = at + 2
+    const article = /^(το|τη|την)$/.test(list[end]?.norm ?? '') && Object.hasOwn(PART_WORDS, list[end + 1]?.norm ?? '') ? 1 : 0
+    const part = Object.hasOwn(PART_WORDS, list[end + article]?.norm ?? '') ? PART_WORDS[list[end + article].norm] : null
+    if (part) end += article + 1
+    let hour = h
+    if (part === 'pm' && hour < 12) hour += 12
+    else if (part === 'noon' && hour < 6) hour += 12
+    else if (part === 'am' && hour === 12) hour = 0
+    else if (!part && hour >= 1 && hour <= 6 && !said.startsWith('0')) hour += 12
+    if (hour <= 23 && m <= 59) {
+      time = `${String(hour).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+      list.splice(at, end - at)
+    }
+  }
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (!DAY_PART.test(list[i].norm)) continue
+    const article = /^(το|τη|την)$/.test(list[i - 1]?.norm ?? '') ? 1 : 0
+    list.splice(i - article, article + 1)
+    i -= article
+  }
+  return time
 }
 
 /** "μοιρασμένο σε 3", "μοιραστήκαμε στα 4 άτομα", "δια 2", "÷3", "/ 3": a bill shared by that many. */
@@ -349,6 +394,7 @@ export function noteCategory(note: string, learned: LearnedWords = {}): SpokenCa
 export function parseExpense(text: string, accounts: SpokenAccount[], learned: LearnedWords = {}): SpokenExpense | null {
   const { rest, people } = takeShared(text)
   const list = tokens(rest)
+  const time = takeClock(list)
   const total = takeAmount(list)
   if (total === null || total <= 0 || total > 10_000_000) return null
   const amount = people ? Math.round(total / people) : total
@@ -381,6 +427,7 @@ export function parseExpense(text: string, accounts: SpokenAccount[], learned: L
     ...(note ? { note } : {}),
     ...(account ? { account } : {}),
     ...(people ? { shared: { total, people } } : {}),
+    ...(time ? { time } : {}),
   }
 }
 
@@ -1481,15 +1528,101 @@ function pastWeekday(
   const norms = words.map((w) => normalize(w.replace(/[^\p{L}]/gu, '')))
   const at = norms.findIndex((n, k) => WEEKDAY_WORDS.includes(n) && norms[k - 1] !== 'καθε' && !LATER_WEEK.test(norms[k - 1] ?? ''))
   if (at < 0) return null
-  const whole = kindOf(piece, exercises, accounts)
-  if ((whole === 'event' && parseEvent(piece)) || whole === 'meal') return null
   let from = at
   if (/^(περασμεν|προηγουμεν)/.test(norms[from - 1] ?? '')) from--
   if (/^(τη|την|το)$/.test(norms[from - 1] ?? '')) from--
-  const rest = [...words.slice(0, from), ...words.slice(at + 1)].join(' ')
+  return pastPart(piece, words, from, at + 1, (todayWeekday - WEEKDAY_WORDS.indexOf(norms[at]) + 7) % 7, exercises, accounts)
+}
+
+/** The part without the words from `from` to `to` (the day), done on that day; null if it is ahead (an event, a meal). */
+function pastPart(
+  piece: string,
+  words: string[],
+  from: number,
+  to: number,
+  day: number,
+  exercises: SpokenExercise[],
+  accounts: SpokenAccount[],
+): { piece: string; day: number } | null {
+  const whole = kindOf(piece, exercises, accounts)
+  if ((whole === 'event' && parseEvent(piece)) || whole === 'meal') return null
+  const rest = [...words.slice(0, from), ...words.slice(to)].join(' ')
   const kind = rest ? kindOf(rest, exercises, accounts) : 'numbers'
-  if (!PAST_KINDS.has(kind) && kind !== 'numbers' && !(kind === 'other' && /\d/.test(rest))) return null
-  return { piece: rest, day: (todayWeekday - WEEKDAY_WORDS.indexOf(norms[at]) + 7) % 7 }
+  // "βενζίνη 40 στις 8 το βράδυ": an expense with its time, though it looks like an event.
+  const spent = kind === 'other' || (kind === 'event' && !parseEvent(rest))
+  if (!PAST_KINDS.has(kind) && kind !== 'numbers' && !(spent && /\d/.test(rest))) return null
+  return { piece: rest, day }
+}
+
+/** How far back a day said may be: two months. */
+const PAST_DAYS = 62
+const COUNT_WORDS: Record<string, number> = {
+  ενα: 1, μια: 1, μιαν: 1, δυο: 2, τρεισ: 3, τρια: 3, τεσσερισ: 4, τεσσερα: 4, πεντε: 5, εξι: 6, επτα: 7, εφτα: 7,
+  οκτω: 8, οχτω: 8, εννια: 9, εννεα: 9, δεκα: 10,
+}
+
+/** How many days before `today` ('YYYY-MM-DD') the last d/m was; null for a date that does not exist. */
+function daysSince(today: string, d: number, m: number): number | null {
+  const [y, mm, dd] = today.split('-').map(Number)
+  const base = Date.UTC(y, mm - 1, dd)
+  for (const year of [y, y - 1]) {
+    const t = Date.UTC(year, m - 1, d)
+    const on = new Date(t)
+    if (on.getUTCMonth() !== m - 1 || on.getUTCDate() !== d) return null
+    if (t <= base) return Math.round((base - t) / 86_400_000)
+  }
+  return null
+}
+
+/**
+ * "πριν 3 μέρες καφές 3", "πριν από μία εβδομάδα έργο 2 ώρες", "στις 12/12 βενζίνη 40", "10 Δεκεμβρίου ψώνια 45",
+ * "στις 5 του μήνα": done on that day (up to two months back), taken out of the part. Not an event or a meal.
+ */
+function pastDate(
+  piece: string,
+  today: string,
+  exercises: SpokenExercise[],
+  accounts: SpokenAccount[],
+): { piece: string; day: number } | null {
+  const words = piece.split(/\s+/)
+  const norms = words.map((w) => normalize(w.replace(/[^\p{L}\p{N}/]/gu, '')))
+  const count = (n = '') => (/^\d{1,2}$/.test(n) ? Number(n) : (COUNT_WORDS[n] ?? 0))
+  const span = (n: number, unit = '') => (/^η?μερ(α|εσ)$/.test(unit) ? n : /^ε?βδομαδ(α|εσ)$/.test(unit) ? 7 * n : 0)
+  const back = (from: number, to: number, ago: number) =>
+    ago > 0 && ago <= PAST_DAYS ? pastPart(piece, words, from, to, ago, exercises, accounts) : null
+  for (let k = 0; k < norms.length; k++) {
+    if (norms[k] !== 'πριν') continue
+    // "πριν 3 μέρες", "πριν από μία εβδομάδα"; "3 μέρες πριν".
+    const at = norms[k + 1] === 'απο' ? k + 2 : k + 1
+    const ago = span(count(norms[at]), norms[at + 1])
+    if (ago) return back(k, at + 2, ago)
+    const before = k >= 2 ? span(count(norms[k - 2]), norms[k - 1]) : 0
+    if (before) return back(k - 2, k + 1, before)
+  }
+  const month = Number(today.slice(5, 7))
+  for (let k = 0; k < norms.length; k++) {
+    const n = norms[k]
+    if (norms[k - 1] === 'καθε' || !/^\d/.test(n)) continue
+    const date = DATE.exec(n)
+    const named = MONTH_WORDS.indexOf(norms[k + 1] ?? '')
+    const [d, m, size] =
+      date && !UNIT_WORD.test(norms[k + 1] ?? '')
+        ? [Number(date[1]), Number(date[2]), 1]
+        : /^\d{1,2}$/.test(n) && named >= 0
+          ? [Number(n), named + 1, 2]
+          : /^\d{1,2}$/.test(n) && norms[k + 1] === 'του' && norms[k + 2] === 'μηνα'
+            ? [Number(n), month, 3]
+            : [0, 0, 0]
+    if (!d || m < 1 || m > 12) continue
+    // "στις 12/12", "την Παρασκευή 11 Δεκεμβρίου".
+    let from = k
+    if (/^(στισ|στησ|στεισ|στη|στην|τη|την|τισ)$/.test(norms[from - 1] ?? '')) from--
+    if (WEEKDAY_WORDS.includes(norms[from - 1] ?? '')) from--
+    if (/^(τη|την|το)$/.test(norms[from - 1] ?? '')) from--
+    const ago = daysSince(today, d, m)
+    return ago === null ? null : ago === 0 ? pastPart(piece, words, from, k + size, 0, exercises, accounts) : back(from, k + size, ago)
+  }
+  return null
 }
 
 /**
@@ -1500,8 +1633,10 @@ function pieces(
   text: string,
   exercises: SpokenExercise[],
   accounts: SpokenAccount[],
-  todayWeekday?: number,
+  /** 'YYYY-MM-DD', for a day said by its name or date. */
+  today?: string,
 ): { text: string; kind: PieceKind; day?: number }[] {
+  const todayWeekday = today ? weekdayOf(today) : undefined
   // The parts, and whether "και" came before each one (not a comma).
   const parts = text.split(SEPARATOR)
   const raw: string[] = []
@@ -1522,8 +1657,8 @@ function pieces(
       })
       .join(' ')
       .replace(THEN, '')
-    if (day === undefined && todayWeekday !== undefined) {
-      const past = pastWeekday(piece, todayWeekday, exercises, accounts)
+    if (day === undefined && today && todayWeekday !== undefined) {
+      const past = pastDate(piece, today, exercises, accounts) ?? pastWeekday(piece, todayWeekday, exercises, accounts)
       if (past) ({ piece, day } = past)
     }
     if (!piece) {
@@ -1639,6 +1774,9 @@ export function parseSentence(
 ): Sentence {
   // "καφές 3 κ νερό 2": "κ" typed for "και"; "εργω 1 ωρα": the word it sounds like.
   text = fixTypos(text.replace(/(^|\s)κ(?=\s)/giu, '$1και'))
+    // "1/2 λίτρο", "1/2 ώρα": half (not the 1st of February).
+    .replace(/(^|\s)1\/2(?=\s+(?:λ[ίι]τρ|κιλ|μπουκ))/giu, '$1μισό')
+    .replace(/(^|\s)1\/2(?=\s+(?:ώρ|ωρ))/giu, '$1μισή')
   // A note or the week's priorities take the rest of the sentence as said, "και" and commas too.
   const parts = text.split(SEPARATOR)
   let note: Extract<SentenceItem, { kind: 'note' | 'priority' }> | null = null
@@ -1657,7 +1795,7 @@ export function parseSentence(
   const words = halfHours(spanDates(joinEvery(text.replace(/(έτσι|ετσι) (κι|και) (έτσι|ετσι)/giu, 'μέτρια'))))
     .trim()
     .split(/\s+/)
-  const said = pieces(words.join(' '), exercises, accounts, today ? weekdayOf(today) : undefined)
+  const said = pieces(words.join(' '), exercises, accounts, today)
   // "χθες …": the day said for a part is the day of the parts after it, until another is said; the parts before the
   // first day said are on that day too ("καφές 3 και νερό 2 χθες").
   const first = said.find((p) => p.day !== undefined)?.day ?? 0
@@ -1780,7 +1918,7 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
           const e = item.expense
           const from = accountName(e.account)
           const part = e.shared ? ` (μερίδιο από ${formatEuros(e.shared.total)})` : ''
-          return `${e.note ?? CATEGORY_NAMES[e.category]} ${formatEuros(e.amount)}${part}${from ? ` από ${from}` : ''}`
+          return `${e.note ?? CATEGORY_NAMES[e.category]} ${formatEuros(e.amount)}${part}${from ? ` από ${from}` : ''}${e.time ? ` στις ${e.time}` : ''}`
         }
         case 'income': {
           const from = accountName(item.income.account)
@@ -2276,10 +2414,10 @@ export function parseEvent(text: string): SpokenEvent | null {
       (at ||
         partAfter(list, i) ||
         ((day || every) && isTo(list[i + 1]) && /^\d{1,2}([:.]\d{2})?$/.test(list[i + 2]?.norm ?? '')) ||
-        ((day && ('inDays' in day || 'weekday' in day)) || every?.weekdays) && used.has(i - 1) && Number(n) <= 23 && !UNIT_WORD.test(list[i + 1]?.norm ?? '') ||
+        ((day && ('inDays' in day || 'weekday' in day || 'month' in day)) || every?.weekdays) && used.has(i - 1) && Number(n) <= 23 && !UNIT_WORD.test(list[i + 1]?.norm ?? '') ||
         // "αύριο οδοντίατρος 10": the hour at the end, after what it is (not money: "αύριο καφές 3" is spent).
         (day && i === list.length - 1 && i > 0 && Number(n) >= 1 && Number(n) <= 23 && !list.some(isCurrency) &&
-          (('inDays' in day && day.inDays > 0) || 'weekday' in day) &&
+          (('inDays' in day && day.inDays > 0) || 'weekday' in day || 'month' in day) &&
           !findCategory(trimFiller(list.filter((_, k) => k !== i && !used.has(k))), {})))
     ) {
       // "στις 10", "8 το πρωί", "αύριο 10 έως 12", "κάθε Τρίτη 7-8", or "αύριο 10 γιατρός", "Τρίτη 10 γιατρός".
@@ -2419,7 +2557,6 @@ export function resolveLater(sentence: Sentence, clock: string): Sentence {
   }
 }
 
-/** The event's date, 'YYYY-MM-DD', from today's ('YYYY-MM-DD'); null for a date that does not exist (31/2). */
 /** 0 for a Monday … 6 for a Sunday, of 'YYYY-MM-DD'. */
 function weekdayOf(date: string): number {
   const [y, m, d] = date.split('-').map(Number)
@@ -2435,8 +2572,17 @@ export function pastDayName(daysAgo: number, today: string): string {
 export function forPastDay(daysAgo: number, today: string): string {
   if (daysAgo === 0) return 'για σήμερα'
   if (daysAgo <= 2) return daysAgo === 1 ? 'για χθες' : 'για προχθές'
-  return `για ${WEEKDAY_ON[(weekdayOf(today) - (daysAgo % 7) + 7) % 7]}`
+  if (daysAgo < 7) return `για ${WEEKDAY_ON[(weekdayOf(today) - (daysAgo % 7) + 7) % 7]}`
+  // Further back, by its date: "για τις 3 Δεκεμβρίου".
+  const [, m, d] = eventDate(null, today, daysAgo)!.split('-').map(Number)
+  return `για τις ${d} ${MONTH_OF[m - 1]}`
 }
+const MONTH_OF = [
+  'Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου', 'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου',
+  'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου',
+]
+
+/** The event's date, 'YYYY-MM-DD', from today's ('YYYY-MM-DD'); null for a date that does not exist (31/2). */
 
 export function eventDate(day: EventDay | null, today: string, daysAgo = 0): string | null {
   const [y, m, d] = today.split('-').map(Number)

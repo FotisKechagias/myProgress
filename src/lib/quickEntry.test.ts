@@ -356,3 +356,15 @@ describe('a sentence of two days', () => {
     expect(await db.service.get('2026-12-12')).toBeUndefined()
   })
 })
+describe('a day said by its date, and the time an expense was paid', () => {
+  it('«πριν 3 μέρες», «12/12»: that day; «στις 9 το βράδυ»: that time', async () => {
+    const at = new Date(2026, 11, 15, 12, 30)
+    const s = parseSentence('πριν 3 μέρες σουβλάκια 12 στις 9 το βράδυ', DEFAULT_SPOKEN_ACCOUNTS, undefined, {}, '2026-12-15')
+    await writeSentence(s, 'revolut', [], at)
+    expect(await db.transactions.toArray()).toEqual([
+      expect.objectContaining({ amount: 1200, date: '2026-12-12', time: '21:00', note: 'Σουβλάκια' }),
+    ])
+    await writeSentence(parseSentence('στις 1/12 έργο 2 ώρες', DEFAULT_SPOKEN_ACCOUNTS, undefined, {}, '2026-12-15'), 'revolut', [], at)
+    expect(await db.service.get('2026-12-01')).toMatchObject({ minutes: 120 })
+  })
+})

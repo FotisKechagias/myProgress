@@ -133,7 +133,7 @@ export async function writeSentence(
           amount: e.amount,
           account: e.account ?? account,
           date,
-          time,
+          time: e.time ?? time,
           ...(expenseNote(e) ? { note: expenseNote(e) } : {}),
           createdAt: now.getTime(),
         })

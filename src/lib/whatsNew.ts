@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.27.0',
+    things: [
+      {
+        art: 'calendar',
+        title: '«Πριν 3 μέρες», «στις 12/12»',
+        text: 'Ό,τι έγινε γράφεται και με ημερομηνία ή «πριν από μία εβδομάδα», έως δύο μήνες πίσω. Και «σουβλάκια 12 στις 9 το βράδυ»: το έξοδο κρατά την ώρα του.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '1.26.0',
     things: [
       {
