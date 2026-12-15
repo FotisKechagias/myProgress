@@ -49,7 +49,7 @@ const CATEGORY_WORDS: [SpokenCategory, string[]][] = [
   ],
   [
     'food',
-    ['φαγητ', 'φαγακι', 'σουβλακ', 'πιτσ', 'γυρο', 'burger', 'μπεργκερ', 'μπουργκερ', 'εστιατορ', 'ταβερν', 'delivery', 'ντελιβερ', 'efood', 'wolt', 'κρεπ', 'τοστ', 'τυροπιτ', 'σπανακοπιτ', 'κουλουρ', 'σαντουιτσ', 'μεσημεριαν', 'βραδιν', 'πρωιν', 'σνακ', 'γλυκ', 'παγωτ', 'αρτοποι', 'φουρν', 'εφαγ', 'φαγαμ'],
+    ['φαγητ', 'φαγακι', 'σουβλακ', 'πιτσ', 'γυρο', 'burger', 'μπεργκερ', 'μπουργκερ', 'εστιατορ', 'ταβερν', 'delivery', 'ντελιβερ', 'efood', 'wolt', 'κρεπ', 'τοστ', 'τυροπιτ', 'σπανακοπιτ', 'κουλουρ', 'σαντουιτσ', 'μεσημεριαν', 'βραδιν', 'πρωιν', 'σνακ', 'γλυκ', 'παγωτ', 'αρτοποι', 'φουρν', 'εφαγ', 'φαγαμ', 'ζαχαροπλαστ', 'μπουγατσ', 'σουσι', 'sushi', 'ψητοπωλ', 'ουζερι', 'μεζεδ', 'καντιν', 'mcdonald', 'μακντοναλντ', 'goody', 'γκουντι', 'everest', 'εβερεστ'],
   ],
   // Getting about: not entertainment ("εισιτήριο λεωφορείο").
   [
@@ -65,7 +65,8 @@ const CATEGORY_WORDS: [SpokenCategory, string[]][] = [
     [
       'παγι', 'ενοικ', 'συνδρομ', 'λογαριασμ', 'δεη', 'ρευμα', 'ευδαπ', 'φυσικο αεριο', 'ιντερνετ', 'internet', 'κοσμοτ',
       'cosmote', 'vodafone', 'βονταφον', 'nova', 'νοβα', 'netflix', 'νετφλιξ', 'spotify', 'σποτιφαι', 'κινητο',
-      'κοινοχρηστ', 'ασφαλιστρ', 'ασφαλεια αυτοκινητ',
+      'κοινοχρηστ', 'ασφαλιστρ', 'ασφαλεια αυτοκινητ', 'ενφια', 'εφκα', 'εφορι', 'φορο$', 'φοροσ$', 'φοροι$', 'φορου$',
+      'τελη κυκλοφορ', 'δοση', 'δοσεισ', 'icloud', 'disney', 'youtube premium', 'wind$', 'γουιντ',
     ],
   ],
   // What is bought at the supermarket, said alone ("γάλα 1,20", "απορρυπαντικό 6"): after the others, so "τυρόπιτα" is
@@ -1627,7 +1628,10 @@ const isFieldService = (list: Token[]) => list.some((t, i) => /^υπηρεσια
 const isPayWord = (t: Token) => /^(πληρωσ|εξοφλησ)/.test(t.norm)
 const isBillWord = (t: Token) => /^(λογαριασμ|ευδαπ|ευαθ|δευα)/.test(t.norm) || isPayWord(t)
 /** "μελέτη", "προγραμματισμός", "κώδικας", "διάβασμα": the study section's time. */
-const isStudyWord = (t: Token) => /^(μελετ|προγραμματισ|κωδικ|διαβασμα$|coding$)/.test(t.norm)
+const isStudyWord = (t: Token) =>
+  /^(μελετ|προγραμματισ|κωδικ|διαβασμα$|coding$|αγγλικ|γαλλικ|γερμανικ|ισπανικ|ιταλικ|κινεζικ|ιαπωνικ|ρωσικ|τουρκικ|ολλανδικ|πορτογαλικ|αραβικ|κορεατικ|μαθηματικ|χημει|βιολογι|φυσικη$|στατιστικ|λογιστικ|duolingo|english$|french$|german$|spanish$|italian$)/.test(
+    t.norm,
+  )
 /** "μελέτη" always; the others with how long ("κάθε βράδυ στις 10 διάβασμα" is an event). */
 const isStudy = (list: Token[]) =>
   list.some((t) => t.norm.startsWith('μελετ')) || (list.some(isStudyWord) && list.some(isTimeWord) && !hasMoney(list))
@@ -1648,7 +1652,8 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
   if (!hasMoney(list) && hasExercise(list, exercises)) return 'workout'
   if (isFeeling(list) && parseFeeling(piece)) return 'feeling'
   if (list.some(isServiceWord) || isFieldService(list)) return 'service'
-  if (isStudy(list)) return 'study'
+  // "κάθε Τρίτη στις 7 αγγλικά για 1 ώρα": a lesson ahead, with its time.
+  if (isStudy(list)) return !list.some((t) => t.norm.startsWith('μελετ')) && parseEvent(piece)?.time ? 'event' : 'study'
   if (isReading(list) || isBareReading(list)) return 'bible'
   // "διάβασα React 30 λεπτά": studied, not a Bible reading (no book).
   if (list.some((t) => /^διαβασ/.test(t.norm)) && list.some(isTimeWord) && !hasMoney(list)) return 'study'
@@ -2690,6 +2695,12 @@ const WOKE = /^(ξυπνησα|ξυπνησαμε|σηκωθηκα|σηκωθη�
 const isOwed = (list: Token[]) =>
   list.some((t) => t.norm.startsWith('χρωστ')) && !list.some((t) => isPayWord(t) || /^(εδωσα|επεστρεψα|γυρισα|εξοφλ)/.test(t.norm))
 
+/** What is in the evening, so "στις 7" is 19:00 ("γάμος στις 7", "σινεμά στις 9"). */
+const EVENING_TITLE =
+  /^(γαμο(σ|υ)?|γαμουσ|παρτι|party|παρτυ|σινεμα|κινηματογραφ\p{L}*|θεατρ\p{L}*|συναυλι\p{L}*|παραστασ\p{L}*|δειπνο|ποτο|ποτα|μπαρ|κλαμπ|ρεβεγιο(ν)?|bowling|μπολινγκ|ταβερνα|ταβερνουλα|εξοδο(σ)?)$/u
+/** What is in the morning, so "στις 6" is 06:00 ("ξύπνημα στις 6"). */
+const MORNING_TITLE = /^(ξυπνημα|ξυπνητηρι|αφυπνιση)$/
+
 /** "8 το πρωί", "9 το βράδυ", "7 μμ": an hour with its part of the day, at `i`. */
 function partAfter(list: Token[], i: number): boolean {
   if (!/^\d{1,2}$/.test(list[i]?.norm ?? '')) return false
@@ -2836,6 +2847,7 @@ export function parseEvent(text: string): SpokenEvent | null {
     } else if (tonight) hour = PART_HOUR.αποψε
   }
   let part: 'am' | 'pm' | 'noon' | null = tonight ? 'pm' : null
+  let afternoon = false
   if (hour >= 0) {
     for (let i = 0; i < list.length; i++) {
       if (used.has(i) || !Object.hasOwn(PART_WORDS, list[i].norm)) continue
@@ -2846,10 +2858,13 @@ export function parseEvent(text: string): SpokenEvent | null {
     else if (part === 'noon' && hour < 6) hour += 12
     else if (part === 'am' && hour === 12) hour = 0
     // "στις 6" is in the afternoon; "στις 06:00" in the morning.
-    else if (!part && hour >= 1 && hour <= 6 && !written.startsWith('0')) hour += 12
+    else if (!part && hour >= 1 && hour <= 6 && !written.startsWith('0')) {
+      hour += 12
+      afternoon = true
+    }
     if (hour > 23 || minute > 59) return null
   }
-  const loose = !part && !fromPart && hour >= 7 && hour <= 11 && !written.startsWith('0')
+  let loose = !part && !fromPart && hour >= 7 && hour <= 11 && !written.startsWith('0')
   // Till when: "έως 12" (the first such time after the start), or for how long: "για 2 ώρες".
   let duration = 0
   if (timeAt >= 0) {
@@ -2868,6 +2883,15 @@ export function parseEvent(text: string): SpokenEvent | null {
       if (duration > 18 * 60) duration = 0
       for (let w = 1; w <= 3; w++) used.add(timeAt + w)
     }
+    // "στις 7 αγγλικά για 1 ώρα": for how long, said after the title.
+    for (let k = timeAt + 2; !duration && k < list.length; k++) {
+      const n = Number((list[k + 1]?.norm ?? '').replace(',', '.'))
+      const u = list[k + 2]?.norm ?? ''
+      if (list[k].norm !== 'για' || used.has(k) || !(n > 0) || !(HOUR.test(u) || MINUTE.test(u))) continue
+      duration = Math.round(HOUR.test(u) ? n * 60 : n)
+      if (duration > 18 * 60) duration = 0
+      else for (let w = 0; w <= 2; w++) used.add(k + w)
+    }
   }
   if (!day && hour < 0 && !every) return null
   // "αύριο όλη μέρα εκδρομή": all day already, without a time; not in the title.
@@ -2879,6 +2903,13 @@ export function parseEvent(text: string): SpokenEvent | null {
   for (let i = list.length - 2; i >= 0; i--) if (used.has(i + 1) && LEAD_WORDS.has(list[i].norm)) used.add(i)
   const { rest, place } = takePlace(list.filter((_, i) => !used.has(i)))
   if (!rest.length || rest.some((t) => /\d/.test(t.norm))) return null
+  // "αύριο δεν έχω τίποτα": nothing to write.
+  if (rest[0].norm === 'δεν' && rest.some((t) => t.norm === 'τιποτα')) return null
+  // "γάμος στις 7", "σινεμά στις 9": in the evening; "ξύπνημα στις 6": in the morning.
+  if (loose && hour <= 10 && rest.some((t) => EVENING_TITLE.test(t.norm))) {
+    hour += 12
+    loose = false
+  } else if (afternoon && rest.some((t) => MORNING_TITLE.test(t.norm))) hour -= 12
   const time = hour >= 0 ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` : undefined
   const title = capitalize(rest.map((t) => t.text).join(' '))
   const repeat = every?.repeat ?? (day && 'day' in day && YEARLY_TITLE.test(normalize(title)) ? 'yearly' : undefined)

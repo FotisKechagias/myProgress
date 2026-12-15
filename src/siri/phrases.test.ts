@@ -985,7 +985,7 @@ describe('times and days as people say them', () => {
   })
   it('«την Παρασκευή 13»: the next Friday the 13th, else the next 13th', () => {
     const party = event('την Παρασκευή 13 στις 8 πάρτι')
-    expect(party).toMatchObject({ title: 'Πάρτι', day: { monthDay: 13, weekday: 4 }, time: '08:00' })
+    expect(party).toMatchObject({ title: 'Πάρτι', day: { monthDay: 13, weekday: 4 }, time: '20:00' })
     expect(eventDate(party!.day, '2026-10-01')).toBe('2026-11-13')
     expect(eventDate(party!.day, '2026-12-14')).toBe('2027-01-13')
     expect(event('Παρασκευή 13 Ιουνίου γάμος')).toMatchObject({ day: { day: 13, month: 6 } })
@@ -1860,5 +1860,38 @@ describe('paid bills, the Christmas bonus, for two, owed money', () => {
     expect(withNote('μου χρωστάει ο Νίκος 10', 'μου χρωστάει ο Νίκος 10')).toBe('σημείωση μου χρωστάει ο Νίκος 10')
     expect(withNote('νερό 2, καλέσω τον Γιώργο.', 'καλέσω τον Γιώργο.')).toBe('νερό 2, σημείωση καλέσω τον Γιώργο.')
     expect(withNote('καφές 3', 'κάτι άλλο')).toBeNull()
+  })
+})
+describe('evening things, languages, taxes', () => {
+  const first = (said: string) => parseSentence(said, accounts).items[0]
+
+  it('«γάμος στις 7», «σινεμά στις 9» are in the evening; «ξύπνημα στις 6» in the morning', () => {
+    expect(first('το Σάββατο γάμος στις 7')).toMatchObject({ kind: 'event', event: { title: 'Γάμος', time: '19:00' } })
+    expect(first('Παρασκευή σινεμά στις 9')).toMatchObject({ kind: 'event', event: { time: '21:00' } })
+    expect(first('αύριο θέατρο στις 8 και μισή')).toMatchObject({ kind: 'event', event: { time: '20:30' } })
+    expect(first('αύριο ξύπνημα στις 6')).toMatchObject({ kind: 'event', event: { time: '06:00' } })
+    expect(first('την Πέμπτη στις 11 μάθημα')).toMatchObject({ kind: 'event', event: { time: '11:00' } })
+    expect(first('αύριο στις 7 γιατρός')).toMatchObject({ kind: 'event', event: { time: '07:00' } })
+  })
+
+  it('«αύριο δεν έχω τίποτα» is not an event', () => {
+    expect(first('αύριο δεν έχω τίποτα')).toMatchObject({ kind: 'unknown' })
+  })
+
+  it('languages and subjects with how long are study; with a time ahead, a lesson', () => {
+    expect(first('έκανα 1 ώρα αγγλικά')).toMatchObject({ kind: 'study', minutes: 60, note: 'Αγγλικά' })
+    expect(first('duolingo 15 λεπτά')).toMatchObject({ kind: 'study', minutes: 15 })
+    expect(first('κάθε Τρίτη στις 7 αγγλικά για 1 ώρα')).toMatchObject({
+      kind: 'event',
+      event: { title: 'Αγγλικά', time: '07:00', duration: 60, weekdays: [1] },
+    })
+    expect(first('Τρίτη 8 αγγλικά')).toMatchObject({ kind: 'event' })
+  })
+
+  it('taxes and instalments are fixed; a pastry shop is food', () => {
+    expect(first('ΕΝΦΙΑ 120')).toMatchObject({ kind: 'expense', expense: { category: 'fixed' } })
+    expect(first('φόρος 300')).toMatchObject({ kind: 'expense', expense: { category: 'fixed' } })
+    expect(first('δόση αυτοκινήτου 200')).toMatchObject({ kind: 'expense', expense: { category: 'fixed' } })
+    expect(first('ζαχαροπλαστείο 12')).toMatchObject({ kind: 'expense', expense: { category: 'food' } })
   })
 })

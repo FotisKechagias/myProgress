@@ -189,14 +189,19 @@ export default function QuickEntryPage() {
     if (item.kind === 'unknown') {
       // The part still being typed, with something to finish it: not "not understood" yet.
       const finishing = finish.length > 0 && normalize(item.said.trim()) === normalize(part.trim())
-      // Kept as a note instead, with one tap (not after a note, which would take it in).
+      const hint = unknownHint(item.said, learned)
+      // Kept as a note instead, with one tap: not when something is only missing ("Λείπει τι είναι"), nor after a
+      // note, which would take it in.
       const toNote =
-        finishing || isHiddenKind('note', hidden) || sentence.items.some((i) => i.kind === 'note' || i.kind === 'priority')
+        finishing ||
+        (hint && /λείπ|ύπνος/iu.test(hint)) ||
+        isHiddenKind('note', hidden) ||
+        sentence.items.some((i) => i.kind === 'note' || i.kind === 'priority')
           ? null
           : withNote(text, item.said)
       const meta = finishing
         ? 'Γράψε και τα υπόλοιπα, ή διάλεξε από το «Συμπλήρωσε».'
-        : (unknownHint(item.said, learned) ?? (toNote ? 'Δεν το κατάλαβα· μπορεί να γραφτεί ως σημείωση.' : 'Δεν το κατάλαβα, δεν θα γραφτεί.'))
+        : (hint ?? (toNote ? 'Δεν το κατάλαβα· μπορεί να γραφτεί ως σημείωση.' : 'Δεν το κατάλαβα, δεν θα γραφτεί.'))
       return { art: 'idea', title: `«${item.said}»`, meta, left: true, ...(toNote ? { toNote } : {}) }
     }
     if (isHiddenKind(item.kind, hidden)) {
