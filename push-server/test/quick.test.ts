@@ -326,6 +326,16 @@ describe('what Siri hears', () => {
     expect(await rows('transactions')).toEqual([expect.objectContaining({ amount: 300, category: 'coffee' })])
   })
 
+  it('what ran out, said twice in one sentence, goes into one list, with a note after', async () => {
+    const key = await newKey()
+    const reply = await say(key, 'sentence', 'χρειαζόμαστε γάλα. Τελείωσε το απορρυπαντικό και καφές 3, μην ξεχάσω το κλειδί')
+    expect(reply.text).toBe(
+      'Έγραψα: Καφές 3 € από Revolut, λίστα «Ψώνια»: Γάλα, Απορρυπαντικό, σημείωση «Μην ξεχάσω το κλειδί».',
+    )
+    const notes = (await rows('notes')).sort((a, b) => String(a.title).localeCompare(String(b.title)))
+    expect(notes).toMatchObject([{ title: 'Μην ξεχάσω το κλειδί' }, { title: 'Ψώνια', text: 'Γάλα\nΑπορρυπαντικό' }])
+  })
+
   it('says what is missing when it is clear what was meant', async () => {
     const key = await newKey()
     expect((await say(key, 'sentence', 'καφές')).text).toBe('Λείπει το ποσό, π.χ. «καφές 5».')

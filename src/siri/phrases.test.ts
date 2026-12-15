@@ -1938,3 +1938,31 @@ describe('things to remember, what ran out, the week\'s aims', () => {
     expect(first('προετοιμασία για τη συνάθροιση 45 λεπτά')).toMatchObject({ kind: 'study', minutes: 45 })
   })
 })
+describe('chapters said before the book, bills split in halves, a bottle of water', () => {
+  const first = (s: string) => parseSentence(s, accounts).items[0]
+  const read = (s: string) => sentenceText([first(s)], () => '')
+
+  it('«το κεφάλαιο 3 του Ιωάννη», «των Ψαλμών», «της Α΄ Κορινθίους»', () => {
+    expect(read('διάβασα το κεφάλαιο 3 του Ιωάννη')).toBe('ανάγνωση Ιωάννης 3')
+    expect(read('διάβασα τα κεφάλαια 1 έως 3 της Γένεσης')).toBe('ανάγνωση Γένεση 1–3')
+    expect(read('διάβασα το κεφάλαιο 23 των Ψαλμών')).toBe('ανάγνωση Ψαλμοί 23')
+    expect(read('διάβασα το κεφάλαιο 13 της Α΄ Κορινθίους')).toBe('ανάγνωση 1 Κορινθίους 13')
+    expect(read('Κριτών 4')).toBe('ανάγνωση Κριτές 4')
+    expect(first('διάβασα το κεφάλαιο 1 του βιβλίου')).toMatchObject({ kind: 'unknown' })
+  })
+
+  it('«μισά μισά», «50-50», «τα μοιραστήκαμε με τον Γιώργο»: between two', () => {
+    expect(first('πίτσα 24 μισά μισά')).toMatchObject({ kind: 'expense', expense: { amount: 1200, shared: { total: 2400, people: 2 }, note: 'Πίτσα' } })
+    expect(first('ταξί 30 50-50')).toMatchObject({ kind: 'expense', expense: { amount: 1500 } })
+    expect(first('πίτσα 24 τα μοιραστήκαμε με τον Γιώργο')).toMatchObject({
+      kind: 'expense',
+      expense: { amount: 1200, note: 'Πίτσα με τον Γιώργο' },
+    })
+  })
+
+  it('«πλήρωσα … 2 νερό» is a bottle; «πλήρωσα το νερό 22» the bill', () => {
+    const items = parseSentence('πλήρωσα 3,50 καφέ και 2 νερό', accounts).items
+    expect(items[1]).toMatchObject({ kind: 'expense', expense: { amount: 200, category: 'other' } })
+    expect(first('πλήρωσα το νερό 22')).toMatchObject({ kind: 'expense', expense: { category: 'fixed' } })
+  })
+})

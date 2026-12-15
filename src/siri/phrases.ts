@@ -340,6 +340,8 @@ const SHARED =
   /(?:^|\s)(?:μοιρ[αά]σ\p{L}*|μοιραστ\p{L}*|δι[αά]|÷|\/)\s*(?:σε|στα|στους|στις|με)?\s*(\d{1,2})(?:\s+(?:[άα]τομα|φ[ίι]λους|φ[ίι]λοι))?(?=\s|$)/iu
 
 /** "πληρώσαμε 60 οι 3 μας", "οι τέσσερις μας": shared by that many. */
+/** "μισά μισά", "50-50", "τα μοιραστήκαμε με τον Γιώργο": between two. */
+const SHARED_HALF = /(?:^|\s)(?:μισ[άα][\s-]+μισ[άα]|50[-/]50|φιφτι[\s-]+φιφτι|fifty[\s-]+fifty|(?:τα\s+)?μοιραστ[ήη]καμε|τα\s+σπ[άα]σαμε)(?=\s|$|[,.])/iu
 const SHARED_US = /(?:^|\s)οι\s+(\d{1,2}|δύο|δυο|τρεις|τέσσερις|τεσσερις|πέντε|πεντε|έξι|εξι)\s+μας(?=\s|$)/iu
 const US_WORDS: Record<string, string> = { δυο: '2', τρεισ: '3', τεσσερισ: '4', πεντε: '5', εξι: '6' }
 
@@ -352,6 +354,8 @@ function takeShared(text: string): { rest: string; people: number | null } {
   }
   const match = SHARED.exec(spaced)
   const people = match ? Number(match[1]) : NaN
+  const half = !match && SHARED_HALF.exec(spaced)
+  if (half) return { rest: spaced.slice(0, half.index) + spaced.slice(half.index + half[0].length), people: 2 }
   if (!match || people < 2 || people > 20) return { rest: text, people: null }
   return { rest: spaced.slice(0, match.index) + spaced.slice(match.index + match[0].length), people }
 }
@@ -409,7 +413,8 @@ export function noteCategory(note: string, learned: LearnedWords = {}): SpokenCa
 export function parseExpense(text: string, accounts: SpokenAccount[], learned: LearnedWords = {}): SpokenExpense | null {
   const { rest, people } = takeShared(text)
   const list = tokens(rest)
-  if (isCount(list) || isOwed(list)) return null
+  // "διάβασα το κεφάλαιο 1 του βιβλίου": a chapter, not euros.
+  if (isCount(list) || isOwed(list) || (list.some((t) => /^κεφαλαι/.test(t.norm)) && !list.some(isCurrency))) return null
   const time = takeClock(list)
   const total = takeAmount(list)
   if (total === null || total <= 0 || total > 10_000_000) return null
@@ -428,8 +433,8 @@ export function parseExpense(text: string, accounts: SpokenAccount[], learned: L
   const words = trimFiller(list)
   // "έφαγα 10": the verb said what it was, though it is not noted.
   const found = findCategory(words, learned) ?? findCategory(list, learned)
-  // "πλήρωσα το νερό 22": the water bill.
-  const bill = !found && list.some(isPayWord) && list.some((t) => t.norm.startsWith('νερ'))
+  // "πλήρωσα το νερό 22": the water bill (not "πλήρωσα … 2 νερό", a bottle).
+  const bill = !found && total >= 1000 && list.some(isPayWord) && list.some((t) => t.norm.startsWith('νερ'))
   const category = bill ? 'fixed' : (found?.category ?? 'other')
   const named = found?.named ?? 0
 
@@ -928,7 +933,10 @@ function bookAt(list: Token[], i: number): { book: number; words: number } | nul
   BOOK_STEMS.forEach((own, book) => {
     const fits = own.every((s, k) => {
       const t = list[i + k]?.norm
-      return !!t && (k === 0 && /^\d$/.test(s) ? (Object.hasOwn(ORDINALS, t) ? ORDINALS[t] : t) === s : t.startsWith(s))
+      if (!t) return false
+      if (k === 0 && /^\d$/.test(s)) return (Object.hasOwn(ORDINALS, t) ? ORDINALS[t] : t) === s
+      // "των Ψαλμών", "των Κριτών": the plural's genitive is shorter than the stem.
+      return t.startsWith(s) || (t.endsWith('ων') && t.length >= 6 && s.startsWith(t.slice(0, -2)))
     })
     if (fits && (!best || own.length > best.words)) best = { book, words: own.length }
   })
@@ -2031,6 +2039,11 @@ export function parseSentence(
     // "1/2 λίτρο", "1/2 ώρα": half (not the 1st of February).
     .replace(/(^|\s)1\/2(?=\s+(?:λ[ίι]τρ|κιλ|μπουκ))/giu, '$1μισό')
     .replace(/(^|\s)1\/2(?=\s+(?:ώρ|ωρ))/giu, '$1μισή')
+    // "το κεφάλαιο 3 του Ιωάννη", "τα κεφάλαια 1 έως 3 της Γένεσης": the book, then the chapters.
+    .replace(
+      /(^|\s)(?:τ[οα]\s+)?κεφ[άα]λαι[οα]\s+(\d{1,3}(?:\s*(?:-|–|έως|εως|ως|μέχρι|μεχρι|και)\s*\d{1,3})?)\s+(?:του|της|των)\s+((?:(?:[ΑΒΓαβγ]΄?|[123]|Πρώτη|Πρωτη|Δεύτερη|Δευτερη|Τρίτη|Τριτη)\s+)?\p{L}+)/giu,
+      (all, lead: string, chapters: string, book: string) => (bookAt(tokens(book), 0) ? `${lead}${book} ${chapters}` : all),
+    )
     // "τοις μετρητοίς": cash; "σήκωσα 50": a withdrawal (not "σήκωσα 50 κιλά").
     .replace(/(^|\s)(?:τοις\s+)?μετρητο[ίι]ς(?=\s|$|[,.])/giu, '$1μετρητά')
     .replace(
@@ -2069,7 +2082,16 @@ export function parseSentence(
       // "πρόσθεσε γάλα στα ψώνια και καφές 3": the list, and the rest of the sentence after it.
       const { tail, ...said } = found ?? {}
       const own = tail ? rest.trim().slice(0, rest.trim().length - tail.length).replace(/[\s,]*(και|κι)?\s*$/iu, '') : rest.trim()
-      notes.push(found ? { kind: 'note', said: own, note: said as SpokenNote } : { kind: 'priority', said: rest.trim(), priority: priority! })
+      // "χρειαζόμαστε γάλα. Τελείωσε το απορρυπαντικό": one list, both lines.
+      const lines = found?.lines
+      const same = lines && notes.find((n) => n.kind === 'note' && n.note.lines && normalize(n.note.title) === normalize(found.title))
+      if (lines && same && same.kind === 'note') {
+        const had = same.note.lines ?? []
+        const all = [...had, ...lines.filter((l) => !had.some((m) => normalize(m) === normalize(l)))]
+        Object.assign(same, { said: `${same.said}, ${own}`, note: { ...same.note, lines: all } })
+      } else {
+        notes.push(found ? { kind: 'note', said: own, note: said as SpokenNote } : { kind: 'priority', said: rest.trim(), priority: priority! })
+      }
       kept = [kept, parts.slice(0, Math.max(0, i - 1)).join('')].filter(Boolean).join(', ')
       left = tail ?? ''
       at = i
