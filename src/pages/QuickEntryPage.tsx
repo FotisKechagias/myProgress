@@ -146,7 +146,6 @@ export default function QuickEntryPage() {
     }
   }
   const examples = examplesFor(hidden)
-  const kinds = [...new Set(examples.map((e) => e.kind))]
   // The user's own, once there are some (still understood, and not of a hidden section); else the examples.
   const own = frequent.filter((said) => resolveReading(parseSentence(said, choices, exercises, learned), plan, today, read).items.every((i) => isWritable(i, hidden))).slice(0, 6)
   const chips = own.length ? own : examples.map((e) => e.text)
@@ -368,11 +367,9 @@ export default function QuickEntryPage() {
           )}
         </section>
         <p className="group-footer" hidden={typing}>
-          Γράψε ή πάτα το μικρόφωνο του πληκτρολογίου. Χώρισε με «και» ή κόμμα. Καταλαβαίνει {kinds.join(', ')}, και
-          «χθες» ή «προχθές».
-          {!hidden.includes('finance') && ' Τα χρήματα είναι έξοδο, εκτός αν πεις «μισθός», «έσοδο» ή «πληρώθηκα». «Ανάληψη 50» ή «μεταφορά 100 από Πειραιώς στη Revolut» μετακινεί χρήματα.'}
-          {!hidden.includes('calendar') && ' Ένα συμβάν θέλει μέρα ή ώρα: «αύριο», «την Τρίτη», «15/12», «στις 6», ή «κάθε Τρίτη».'}
-          {!hidden.includes('finance') && ' Πάτα «Κατηγορία» σε ένα έξοδο για να την αλλάξεις: η λέξη θα τη θυμάται.'}
+          Γράψε όπως μιλάς, και χωρίς τόνους, ή πάτα το μικρόφωνο του πληκτρολογίου. Πολλά μαζί, με «και» ή κόμμα· για
+          άλλη μέρα, «χθες» ή «προχθές».
+          {!hidden.includes('finance') && ' Πάτα «Κατηγορία» σε ένα έξοδο για να την αλλάξεις: τη λέξη θα τη θυμάται.'}
         </p>
         {!typing && (
           <div className="quick-links">

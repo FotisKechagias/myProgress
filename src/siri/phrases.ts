@@ -3,7 +3,7 @@
 // so nothing here may import the app's modules: the category names and the default accounts repeat
 // finance/model.ts (a test keeps them the same). jw/books.ts is the exception: plain data, no database.
 import { BOOKS, chapterIndex, dayChapters, daysBetween, formatChapters, planChapters, type ReadingPlan } from '../jw/books'
-import { withAccents } from './accents'
+import { fixTypos, withAccents } from './accents'
 import { PRIORITY_MAX, addPriorities, findMeal, normalize } from './words'
 
 export { PRIORITY_MAX, addPriorities, findMeal, normalize }
@@ -1386,7 +1386,7 @@ export interface Sentence {
   items: SentenceItem[]
 }
 
-const DAY_WORDS: Record<string, number> = { σημερα: 0, χθεσ: 1, χτεσ: 1, εχθεσ: 1, προχθεσ: 2, προχτεσ: 2 }
+const DAY_WORDS: Record<string, number> = { σημερα: 0, χθεσ: 1, χτεσ: 1, εχθεσ: 1, εχτεσ: 1, προχθεσ: 2, προχτεσ: 2 }
 type PieceKind =
   | 'water'
   | 'service'
@@ -1536,8 +1536,8 @@ export function parseSentence(
   exercises: SpokenExercise[] = DEFAULT_SPOKEN_EXERCISES,
   learned: LearnedWords = {},
 ): Sentence {
-  // "καφές 3 κ νερό 2": "κ" typed for "και".
-  text = text.replace(/(^|\s)κ(?=\s)/giu, '$1και')
+  // "καφές 3 κ νερό 2": "κ" typed for "και"; "εργω 1 ωρα": the word it sounds like.
+  text = fixTypos(text.replace(/(^|\s)κ(?=\s)/giu, '$1και'))
   // A note or the week's priorities take the rest of the sentence as said, "και" and commas too.
   const parts = text.split(SEPARATOR)
   let note: Extract<SentenceItem, { kind: 'note' | 'priority' }> | null = null
@@ -1896,9 +1896,10 @@ const PART_WORDS: Record<string, 'am' | 'pm' | 'noon'> = {
   πρωι: 'am', πμ: 'am', 'π.μ': 'am', am: 'am', μεσημερι: 'noon', απογευμα: 'pm', βραδυ: 'pm', νυχτα: 'pm', μμ: 'pm', 'μ.μ': 'pm', pm: 'pm',
 }
 /** Said just before a day or a time, and not part of the title: "την Τρίτη", "στις 10". */
-const LEAD_WORDS = new Set(['την', 'τη', 'το', 'τον', 'στισ', 'στη', 'στην', 'στο', 'αυτη', 'αυτην', 'αυτο', 'αυτον', 'μεχρι'])
+const LEAD_WORDS = new Set(['την', 'τη', 'το', 'τον', 'στισ', 'στησ', 'στεισ', 'στη', 'στην', 'στο', 'αυτη', 'αυτην', 'αυτο', 'αυτον', 'μεχρι'])
 const DATE = /^(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?$/
-const isAt = (t: Token | undefined) => t?.norm === 'στισ'
+/** "στις", or typed fast "στης", "στεις". */
+const isAt = (t: Token | undefined) => t?.norm === 'στισ' || t?.norm === 'στησ' || t?.norm === 'στεισ'
 
 const TO = '(?:-|–|έως|εως|μέχρι|μεχρι|ως|ώς)'
 const FROM = '(?:(?:από|απο)\\s+)?'
@@ -2169,7 +2170,7 @@ export function parseEvent(text: string): SpokenEvent | null {
       (at ||
         partAfter(list, i) ||
         ((day || every) && isTo(list[i + 1]) && /^\d{1,2}([:.]\d{2})?$/.test(list[i + 2]?.norm ?? '')) ||
-        (day && ('inDays' in day || 'weekday' in day) && used.has(i - 1) && Number(n) <= 23 && !UNIT_WORD.test(list[i + 1]?.norm ?? '')) ||
+        ((day && ('inDays' in day || 'weekday' in day)) || every?.weekdays) && used.has(i - 1) && Number(n) <= 23 && !UNIT_WORD.test(list[i + 1]?.norm ?? '') ||
         // "αύριο οδοντίατρος 10": the hour at the end, after what it is (not money: "αύριο καφές 3" is spent).
         (day && i === list.length - 1 && i > 0 && Number(n) >= 1 && Number(n) <= 23 && !list.some(isCurrency) &&
           (('inDays' in day && day.inDays > 0) || 'weekday' in day) &&

@@ -1369,3 +1369,22 @@ describe('halves and quarters, a day told in the past, bills paid together', () 
     expect(parseSentence('ήπια 3 νερά', accounts).items[0]).toMatchObject({ kind: 'water', glasses: 3 })
   })
 })
+describe('typed with letters that sound the same; «κάθε Τρίτη 7»', () => {
+  it('reads the word meant', () => {
+    expect(parseSentence('εργω 1 ωρα', accounts).items[0]).toMatchObject({ kind: 'service', minutes: 60 })
+    expect(parseSentence('υπενθυμηση αυριο 9 γιατρος', accounts).items[0]).toMatchObject({ kind: 'event', event: { title: 'Γιατρός', remind: true } })
+    expect(parseSentence('σημιωση: να παρω λαμπες', accounts).items[0]).toMatchObject({ kind: 'note', note: { title: 'Να πάρω λάμπες' } })
+    expect(parseSentence('διαθεσι καλη και ενεργια λιγη', accounts).items[0]).toMatchObject({ kind: 'feeling', feeling: { mood: 4, energy: 2 } })
+    expect(parseSentence('βραδυνο μουσακας', accounts).items[0]).toMatchObject({ kind: 'meal', meal: { slot: 'dinner', name: 'Μουσακάς' } })
+    expect(parseSentence('ανάλιψη 50', accounts).items[0]).toMatchObject({ kind: 'transfer' })
+    expect(parseSentence('εχτες καφές 3', accounts)).toMatchObject({ daysAgo: 1 })
+    expect(parseEvent('αύριο στης 9 γιατρός')).toMatchObject({ title: 'Γιατρός', time: '09:00' })
+  })
+
+  it('«κάθε Τρίτη 7 αγγλικά» is a weekly event, not money', () => {
+    expect(parseSentence('κάθε Τρίτη 7 αγγλικά', accounts).items[0]).toMatchObject({
+      kind: 'event',
+      event: { title: 'Αγγλικά', time: '07:00', weekdays: [1] },
+    })
+  })
+})

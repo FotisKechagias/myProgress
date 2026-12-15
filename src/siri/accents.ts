@@ -105,3 +105,61 @@ export function withAccents(text: string): string {
     return word[0] !== word[0].toLowerCase() ? found[0].toUpperCase() + found.slice(1) : found
   })
 }
+// The words that say what an entry is, as written: a word typed for one of them with letters that sound the
+// same ("εργω", "σημιωση", "διαθεσι", "βραδυνο", "θυμισαι") is read as it.
+const COMMANDS = `
+έργο έργου μελέτη υπενθύμιση υπενθυμίσεις θύμισέ σημείωση σημειώσεις λίστα ψώνια διάθεση ενέργεια νερό νερά
+ποτήρι ποτήρια μισθός μισθό ανάληψη κατάθεση μεταφορά κάμψεις έλξεις βυθίσεις κοιλιακοί κοιλιακούς προτεραιότητα
+προτεραιότητες βραδινό μεσημεριανό πρωινό χθες προχθές αύριο μεθαύριο σήμερα απόψε Δευτέρα Τρίτη Τετάρτη Πέμπτη
+Παρασκευή Σάββατο Κυριακή Σαββατοκύριακο κάθε εβδομάδα ώρα ώρες λεπτά ευρώ καλή καλά λίγη πολλή πολύ μέτρια
+κουρασμένος κουρασμένη διάβασα είμαι νιώθω ένιωσα πλήρωσα ξόδεψα ήπια έφαγα
+`
+/** Words of their own that sound like one of those: left as written. */
+const NOT_TYPOS = `
+καλοί λίγοι τρίτοι τέταρτοι πέμπτοι διαθέσει σημειώσει καταθέσει αναλήψει μελετεί
+`
+
+/** How a word sounds, more or less: "η", "υ", "ει", "οι" are all "ι", "ω" is "ο", "αι" is "ε", double letters one. */
+const sound = (n: string) =>
+  n
+    .replace(/αυ/g, 'αβ')
+    .replace(/ευ/g, 'εβ')
+    .replace(/ει|οι|υι/g, 'ι')
+    .replace(/[ηυ]/g, 'ι')
+    .replace(/ω/g, 'ο')
+    .replace(/αι/g, 'ε')
+    .replace(/(\p{L})\1/gu, '$1')
+
+let sounds: { known: Set<string>; bySound: Map<string, string> } | null = null
+function commandSounds() {
+  if (sounds) return sounds
+  const commands = COMMANDS.split(/\s+/).filter(Boolean)
+  const known = new Set([...commands, ...`${WORDS} ${NOT_TYPOS}`.split(/\s+/).filter(Boolean)].map(normalize))
+  const bySound = new Map<string, string>()
+  const shared = new Set<string>()
+  for (const word of commands) {
+    const key = sound(normalize(word))
+    const was = bySound.get(key)
+    if (was !== undefined && was !== word) shared.add(key)
+    else bySound.set(key, word)
+  }
+  for (const key of shared) bySound.delete(key)
+  sounds = { known, bySound }
+  return sounds
+}
+
+/**
+ * "εργω 1 ωρα" → "έργο 1 ωρα", "υπενθυμηση" → "υπενθύμιση": a word of four letters or more, not a word known as
+ * it is, that sounds like one of the words that say what an entry is, written as that word.
+ */
+export function fixTypos(text: string): string {
+  const { known, bySound } = commandSounds()
+  return text.replace(/\p{L}+/gu, (word) => {
+    const n = normalize(word)
+    if (n.length < 4 || !GREEK.test(word) || known.has(n)) return word
+    const found = bySound.get(sound(n))
+    if (!found) return word
+    if (found[0] !== found[0].toLowerCase()) return found
+    return word[0] !== word[0].toLowerCase() ? found[0].toUpperCase() + found.slice(1) : found
+  })
+}
