@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.12.0',
+    things: [
+      {
+        art: 'cart',
+        title: 'Μία λίστα για τα ψώνια',
+        text: 'Στο πρόγραμμα φαγητού, ⋯ → «Στη λίστα «Ψώνια»» βάζει ό,τι μένει να πάρεις στην ίδια λίστα «Ψώνια» που γεμίζουν και το + και η Siri, χωρίς να βάζει κάτι δύο φορές.',
+        to: '/diet/plan',
+      },
+    ],
+  },
+  {
     version: '1.11.0',
     things: [
       {

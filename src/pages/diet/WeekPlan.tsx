@@ -22,7 +22,7 @@ import { addDays, formatWeekRange, fromKey, relativeDayLabel, startOfWeek, toKey
 import { getHiddenModules } from '../../lib/hiddenModules'
 import { shareText } from '../../lib/share'
 import { showToast } from '../../lib/toast'
-import { checklistDoc } from '../../notes/model'
+import { addToList } from '../../notes/addToList'
 import { accentStyle } from '../../modules'
 import { Art } from '../../components/Art'
 
@@ -75,25 +75,16 @@ export default function WeekPlan() {
   const prep = portions(entries, meals)
   const shopping = shoppingList(entries, meals)
   const listTitle = `Ψώνια · ${formatWeekRange(weekStart)}`
-  // What is still to buy: to someone going to the shop, or kept as a note to tick off there.
+  // What is still to buy: to someone going to the shop, or into the notebook's «Ψώνια» list (the one the + and
+  // Siri add to), to tick off there.
   const shareList = () => {
     const lines = shoppingLines(shopping, checked)
     void shareText(listTitle, `${listTitle}\n\n${lines.map((l) => `• ${l}`).join('\n')}`)
   }
   const listAsNote = async () => {
     const lines = shoppingLines(shopping, checked)
-    const id = crypto.randomUUID()
-    const now = Date.now()
-    await db.notes.add({
-      id,
-      area: 'notebook',
-      folderId: null,
-      title: listTitle,
-      content: checklistDoc(lines),
-      text: lines.join('\n'),
-      createdAt: now,
-      updatedAt: now,
-    })
+    if (!lines.length) return showToast('Δεν μένει κάτι να πάρεις αυτή την εβδομάδα')
+    const { id } = await addToList('Ψώνια', lines)
     navigate(`/notes/${id}`)
   }
   const randomPath = `/diet/plan/random?w=${weekKey}`
@@ -126,7 +117,7 @@ export default function WeekPlan() {
                 },
                 shopping.length > 0 && { label: 'Κοινοποίηση λίστας αγορών', icon: 'share', onClick: shareList },
                 shopping.length > 0 &&
-                  notes && { label: 'Λίστα αγορών ως σημείωση', icon: 'checklist', onClick: () => void listAsNote() },
+                  notes && { label: 'Στη λίστα «Ψώνια»', icon: 'checklist', onClick: () => void listAsNote() },
                 { label: 'Γεύματα', icon: 'bowl', to: '/diet/meals', meta: meals.size ? String(meals.size) : undefined },
               ]}
             />
