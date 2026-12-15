@@ -343,3 +343,16 @@ describe('finishing the part being typed', () => {
     expect(frequentItems(5, NOW.getTime() + 2000)).toEqual([])
   })
 })
+describe('a sentence of two days', () => {
+  it('writes each on its day; «Αναίρεση» takes all back', async () => {
+    const at = new Date(2026, 11, 13, 10, 0)
+    const undo = await writeSentence(sentence('σήμερα νερό 2, χθες καφές 3 και 1 ώρα έργο'), 'revolut', [], at)
+    expect((await db.waterLogs.toArray()).map((w) => w.date)).toEqual(['2026-12-13', '2026-12-13'])
+    expect(await db.transactions.toArray()).toEqual([expect.objectContaining({ amount: 300, date: '2026-12-12' })])
+    expect(await db.service.get('2026-12-12')).toMatchObject({ minutes: 60 })
+    await undo()
+    expect(await db.waterLogs.count()).toBe(0)
+    expect(await db.transactions.count()).toBe(0)
+    expect(await db.service.get('2026-12-12')).toBeUndefined()
+  })
+})

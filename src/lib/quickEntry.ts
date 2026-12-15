@@ -70,6 +70,18 @@ export async function writeSentence(
   hidden: ModuleId[],
   now = new Date(),
 ): Promise<() => Promise<void>> {
+  // "σήμερα νερό 3, χθες έργο 2 ώρες": each day's entries on their day, taken back together.
+  const days = [...new Set(sentence.items.map((i) => i.daysAgo ?? sentence.daysAgo))]
+  if (days.length > 1) {
+    const undo: (() => Promise<void>)[] = []
+    for (const daysAgo of days) {
+      const items = sentence.items.filter((i) => (i.daysAgo ?? sentence.daysAgo) === daysAgo)
+      undo.unshift(await writeSentence({ daysAgo, items }, account, hidden, now))
+    }
+    return async () => {
+      for (const back of undo) await back()
+    }
+  }
   const day = addDays(now, -sentence.daysAgo)
   const date = toKey(day)
   const time = nowTime(now)

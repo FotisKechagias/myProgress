@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Art } from '../components/Art'
 import type { ArtName } from '../components/artNames'
@@ -231,7 +231,7 @@ export default function QuickEntryPage() {
           meta: [formatMinutes(item.minutes), item.note].filter(Boolean).join(' · '),
         }
       case 'event': {
-        const day = eventDate(item.event.day, toKey(new Date()), sentence.daysAgo)
+        const day = eventDate(item.event.day, toKey(new Date()), item.daysAgo ?? sentence.daysAgo)
         if (!day) return { art: 'idea', title: `«${item.said}»`, meta: 'Αυτή η μέρα δεν υπάρχει, δεν θα γραφτεί.', left: true }
         const on = firstDay(item.event, day)
         const every = repeatText(item.event)
@@ -256,7 +256,7 @@ export default function QuickEntryPage() {
       }
       case 'meal': {
         const m = item.meal
-        const on = eventDate(m.day, toKey(new Date()), sentence.daysAgo)
+        const on = eventDate(m.day, toKey(new Date()), item.daysAgo ?? sentence.daysAgo)
         if (!on) return { art: 'idea', title: `«${item.said}»`, meta: 'Αυτή η μέρα δεν υπάρχει, δεν θα γραφτεί.', left: true }
         const known = m.cheat ? null : findMeal(meals, m.name)
         return {
@@ -416,72 +416,79 @@ export default function QuickEntryPage() {
 
       {sentence.items.length > 0 && (
         <>
-          <h2 className="group-title">
-            Θα γραφτούν · {DAYS[sentence.daysAgo]}, {formatDayMonth(day)}
-          </h2>
-          <section className="card list-card">
-            {sentence.items.map((item, i) => {
-              const r = row(item)
-              const body = (
-                <>
-                  <Art name={r.art} size={32} className="row-art" />
-                  <span className="list-text">
-                    <span className="list-title">{r.title}</span>
-                    <span className="list-meta">{r.meta}</span>
-                    {r.budget && <span className={`list-meta budget-${r.budget.level}`}>{r.budget.text}</span>}
-                  </span>
-                </>
-              )
-              if (!r.learn || r.left) {
-                return (
-                  <div key={i} className={r.left ? 'list-row quick-row is-left' : 'list-row quick-row'}>
-                    {body}
-                  </div>
-                )
-              }
-              // An expense: tap to change its category; the word remembers it (here and with Siri).
-              const { word, category } = r.learn
-              const key = `${i}:${word}`
-              const isOpen = open === key
-              return (
-                <div key={i} className="quick-learn">
-                  <button
-                    type="button"
-                    className="list-row quick-row"
-                    aria-expanded={isOpen}
-                    onClick={() => setOpen(isOpen ? null : key)}
-                  >
-                    {body}
-                    <span className="quick-change">{isOpen ? 'Κλείσιμο' : 'Κατηγορία'}</span>
-                  </button>
-                  {isOpen && (
-                    <div className="quick-cats" role="radiogroup" aria-label={`Κατηγορία για «${r.title}»`}>
-                      {CATEGORY_ORDER.map((c) => {
-                        const info = categoryInfo(c)
-                        return (
-                          <button
-                            key={c}
-                            type="button"
-                            role="radio"
-                            aria-checked={c === category}
-                            className={c === category ? 'quick-cat is-on' : 'quick-cat'}
-                            onClick={() => {
-                              haptic()
-                              setOpen(null)
-                              if (c !== category) void setMeta(LEARNED_KEY, { ...learned, [word]: c })
-                            }}
-                          >
-                            <Art name={info.art} size={22} />
-                            {info.label}
-                          </button>
-                        )
-                      })}
+          {/* One group a day: "σήμερα νερό 3, χθες έργο 2 ώρες". */}
+          {[...new Set(sentence.items.map((item) => item.daysAgo ?? sentence.daysAgo))].map((ago, g) => (
+            <Fragment key={ago}>
+              <h2 className="group-title">
+                {g === 0 && 'Θα γραφτούν · '}
+                {DAYS[ago]}, {formatDayMonth(addDays(new Date(), -ago))}
+              </h2>
+              <section className="card list-card">
+                {sentence.items.map((item, i) => {
+                  if ((item.daysAgo ?? sentence.daysAgo) !== ago) return null
+                  const r = row(item)
+                  const body = (
+                    <>
+                      <Art name={r.art} size={32} className="row-art" />
+                      <span className="list-text">
+                        <span className="list-title">{r.title}</span>
+                        <span className="list-meta">{r.meta}</span>
+                        {r.budget && <span className={`list-meta budget-${r.budget.level}`}>{r.budget.text}</span>}
+                      </span>
+                    </>
+                  )
+                  if (!r.learn || r.left) {
+                    return (
+                      <div key={i} className={r.left ? 'list-row quick-row is-left' : 'list-row quick-row'}>
+                        {body}
+                      </div>
+                    )
+                  }
+                  // An expense: tap to change its category; the word remembers it (here and with Siri).
+                  const { word, category } = r.learn
+                  const key = `${i}:${word}`
+                  const isOpen = open === key
+                  return (
+                    <div key={i} className="quick-learn">
+                      <button
+                        type="button"
+                        className="list-row quick-row"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpen(isOpen ? null : key)}
+                      >
+                        {body}
+                        <span className="quick-change">{isOpen ? 'Κλείσιμο' : 'Κατηγορία'}</span>
+                      </button>
+                      {isOpen && (
+                        <div className="quick-cats" role="radiogroup" aria-label={`Κατηγορία για «${r.title}»`}>
+                          {CATEGORY_ORDER.map((c) => {
+                            const info = categoryInfo(c)
+                            return (
+                              <button
+                                key={c}
+                                type="button"
+                                role="radio"
+                                aria-checked={c === category}
+                                className={c === category ? 'quick-cat is-on' : 'quick-cat'}
+                                onClick={() => {
+                                  haptic()
+                                  setOpen(null)
+                                  if (c !== category) void setMeta(LEARNED_KEY, { ...learned, [word]: c })
+                                }}
+                              >
+                                <Art name={info.art} size={22} />
+                                {info.label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              )
-            })}
-          </section>
+                  )
+                })}
+              </section>
+            </Fragment>
+          ))}
           {needsAccount && (
             <>
               <h2 className="group-title">Λογαριασμός</h2>

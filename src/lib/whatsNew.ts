@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.25.0',
+    things: [
+      {
+        art: 'calendar',
+        title: 'Δύο μέρες σε μία πρόταση',
+        text: '«Σήμερα ήπια 2 ποτήρια νερό. Χθες καφές 3 και 1 ώρα έργο.»: το νερό γράφεται σήμερα, ο καφές και το έργο χθες. Στο + τα βλέπεις χωριστά, ανά μέρα· και η Siri τα λέει έτσι.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '1.24.0',
     things: [
       {

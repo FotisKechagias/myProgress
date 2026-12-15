@@ -213,6 +213,15 @@ describe('what Siri hears', () => {
     expect((await say(key, 'sentence', 'νερό')).text).toBe('Έγραψα: ένα ποτήρι νερό.')
   })
 
+  it('a sentence of two days: each entry on its own, said back by day', async () => {
+    const key = await newKey()
+    const reply = await say(key, 'sentence', 'Σήμερα ήπια 2 ποτήρια νερό. Χθες καφές 3 και 1 ώρα έργο.')
+    expect(reply.text).toBe('Έγραψα για σήμερα: 2 ποτήρια νερό· για χθες: Καφές 3 € από Revolut, έργο 1 ώρα.')
+    expect((await rows('waterLogs')).map((w) => w.date)).toEqual(['2026-12-07', '2026-12-07'])
+    expect(await rows('transactions')).toEqual([expect.objectContaining({ amount: 300, date: '2026-12-06' })])
+    expect((await rows('service')).find((d) => d.date === '2026-12-06')).toMatchObject({ minutes: 60 })
+  })
+
   it('events in a sentence go into the calendar, on their own day', async () => {
     // Monday 7 December 2026, 00:30 in Athens.
     const key = await newKey()

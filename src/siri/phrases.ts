@@ -910,14 +910,15 @@ export function resolveReading(
   today: string,
   read: ReadonlySet<number> = new Set(),
 ): Sentence {
-  const day = eventDate(null, today, sentence.daysAgo)!
-  const chaptersOf = (r: SpokenReading, p: ReadingPlan) =>
-    r.count ? planChapters(p).filter((c) => !read.has(c)).slice(0, r.count) : dayChapters(p, daysBetween(p.start, day))
+  const chaptersOf = (r: SpokenReading, p: ReadingPlan, ago: number) =>
+    r.count
+      ? planChapters(p).filter((c) => !read.has(c)).slice(0, r.count)
+      : dayChapters(p, daysBetween(p.start, eventDate(null, today, ago)!))
   return {
     ...sentence,
     items: sentence.items.map((item) =>
       item.kind === 'bible' && item.reading.plan && plan
-        ? { ...item, reading: { ...item.reading, chapters: chaptersOf(item.reading, plan) } }
+        ? { ...item, reading: { ...item.reading, chapters: chaptersOf(item.reading, plan, item.daysAgo ?? sentence.daysAgo) } }
         : item,
     ),
   }
@@ -1381,7 +1382,12 @@ export function mealText(meal: SpokenMeal): string {
   return `${SLOT_NAMES[meal.slot].toLowerCase()}${when ? ` ${when}` : ''}: ${meal.cheat ? 'cheat meal' : meal.name}`
 }
 
-export type SentenceItem =
+/**
+ * One entry of a sentence. `daysAgo` only when the sentence says more than one day ("σήμερα νερό 3, χθες έργο 2
+ * ώρες"): this entry's; else the sentence's is every entry's.
+ */
+export type SentenceItem = SentenceEntry & { daysAgo?: number }
+type SentenceEntry =
   | { kind: 'expense'; said: string; expense: SpokenExpense }
   | { kind: 'income'; said: string; income: SpokenIncome }
   | { kind: 'transfer'; said: string; transfer: SpokenTransfer }
@@ -1461,14 +1467,36 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
  * Splits at "και", commas (not inside "3,50"), "+" and new lines. A part that is only numbers ("30 λεπτά",
  * "50") finishes the part next to it that it fits: a time goes with έργο or μελέτη, money with an expense.
  */
-function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccount[]): { text: string; kind: PieceKind }[] {
+function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccount[]): { text: string; kind: PieceKind; day?: number }[] {
   // The parts, and whether "και" came before each one (not a comma).
   const parts = text.split(SEPARATOR)
   const raw: string[] = []
   const andBefore: boolean[] = []
+  // The day each part says ("χθες", "σήμερα"), taken out of it.
+  const rawDay: (number | undefined)[] = []
+  let pending: number | undefined
   for (let p = 0; p < parts.length; p += 2) {
-    if (!parts[p].trim()) continue
-    raw.push(parts[p].trim().replace(THEN, ''))
+    let day: number | undefined
+    const piece = parts[p]
+      .trim()
+      .split(/\s+/)
+      .filter((w) => {
+        const n = normalize(w.replace(/[^\p{L}]/gu, ''))
+        if (!Object.hasOwn(DAY_WORDS, n)) return true
+        day = DAY_WORDS[n]
+        return false
+      })
+      .join(' ')
+      .replace(THEN, '')
+    if (!piece) {
+      // "καφές 3, χθες": the day alone goes with the part before it, or else the next.
+      if (day !== undefined && raw.length && rawDay[raw.length - 1] === undefined) rawDay[raw.length - 1] = day
+      else if (day !== undefined) pending = day
+      continue
+    }
+    raw.push(piece)
+    rawDay.push(day ?? pending)
+    pending = undefined
     andBefore.push(p > 0 && /^\s*(και|κι)\s*$/iu.test(parts[p - 1]))
   }
   const kinds = raw.map((p) => kindOf(p, exercises, accounts))
@@ -1476,30 +1504,30 @@ function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccou
   kinds.forEach((kind, i) => {
     if (kind === 'other' && kinds[i - 1] === 'bible' && startsWithBook(tokens(raw[i]))) kinds[i] = 'bible'
   })
-  const out: { text: string; kind: PieceKind }[] = []
+  const out: { text: string; kind: PieceKind; day?: number }[] = []
   raw.forEach((piece, i) => {
     // "βραδινό μπριζόλα και σαλάτα": what follows a meal, with no number (an amount), is eaten too.
     const prevOut = out[out.length - 1]
     // "το πρωί έφαγα αυγά και το βράδυ σαλάτα": another part of the day is another meal.
     if (kinds[i] === 'other' && prevOut?.kind === 'meal' && startsWithPart(tokens(piece)) && parseMeal(piece, true)) {
-      return void out.push({ text: piece, kind: 'meal' })
+      return void out.push({ text: piece, kind: 'meal', day: rawDay[i] })
     }
-    if (kinds[i] === 'other' && prevOut?.kind === 'meal' && !/\d/.test(piece)) return void (prevOut.text += ` και ${piece}`)
+    if (kinds[i] === 'other' && prevOut?.kind === 'meal' && !/\d/.test(piece)) return void ((prevOut.text += ` και ${piece}`), (prevOut.day ??= rawDay[i]))
     // "πλήρωσα το ρεύμα 64,30 και το νερό 22": paid too, so the water bill.
     if (kinds[i] === 'water' && prevOut?.kind === 'other' && tokens(prevOut.text).some(isPayWord)) {
-      return void out.push({ text: `πλήρωσα ${piece}`, kind: 'other' })
+      return void out.push({ text: `πλήρωσα ${piece}`, kind: 'other', day: rawDay[i] })
     }
     // "μελέτησα React 1 ώρα και TypeScript 30 λεπτά": another subject, with its own time.
     if (kinds[i] === 'other' && prevOut?.kind === 'study' && tokens(piece).some(isTimeWord) && !hasMoney(tokens(piece))) {
-      return void out.push({ text: piece, kind: 'study' })
+      return void out.push({ text: piece, kind: 'study', day: rawDay[i] })
     }
     // "μελέτη 2 ώρες React και TypeScript": what follows a study, with no number, was studied too.
     if (kinds[i] === 'other' && prevOut?.kind === 'study' && andBefore[i] && !/\d/.test(piece)) {
-      return void (prevOut.text += ` και ${piece}`)
+      return void ((prevOut.text += ` και ${piece}`), (prevOut.day ??= rawDay[i]))
     }
     // "θύμισέ μου αύριο να πάρω γάλα και ψωμί": what follows a reminder, with no number, is in it too.
     if (kinds[i] === 'other' && prevOut?.kind === 'event' && remindLead(tokens(prevOut.text)) && !/\d/.test(piece)) {
-      return void (prevOut.text += ` και ${piece}`)
+      return void ((prevOut.text += ` και ${piece}`), (prevOut.day ??= rawDay[i]))
     }
     // "καφές και τοστ 5,50": one amount for both.
     if (
@@ -1513,9 +1541,10 @@ function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccou
       findCategory(tokens(piece), {})
     ) {
       raw[i + 1] = `${piece} και ${raw[i + 1]}`
+      rawDay[i + 1] ??= rawDay[i]
       return
     }
-    if (kinds[i] !== 'numbers') return void out.push({ text: piece, kind: kinds[i] })
+    if (kinds[i] !== 'numbers') return void out.push({ text: piece, kind: kinds[i], day: rawDay[i] })
     const list = tokens(piece)
     const prev = out[out.length - 1]
     const next = i + 1 < raw.length && kinds[i + 1] !== 'numbers' ? i + 1 : -1
@@ -1526,14 +1555,23 @@ function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccou
       time
         ? kind === 'service' || kind === 'study' || kind === 'workout'
         : kind === 'other' || kind === 'income' || kind === 'transfer'
-    if (prev && (cents || fits(prev.kind))) prev.text += ` και ${piece}`
-    else if (next >= 0 && fits(kinds[next])) raw[next] = `${piece} και ${raw[next]}`
+    if (prev && (cents || fits(prev.kind))) {
+      prev.text += ` και ${piece}`
+      prev.day ??= rawDay[i]
+    } else if (next >= 0 && fits(kinds[next])) {
+      raw[next] = `${piece} και ${raw[next]}`
+      rawDay[next] ??= rawDay[i]
+    }
     else if (prev) {
       prev.text += ` και ${piece}`
+      prev.day ??= rawDay[i]
       // "θύμισέ μου να πάρω γάλα, σε 2 ώρες": a reminder now that it has its time.
       if (prev.kind === 'other') prev.kind = kindOf(prev.text, exercises, accounts)
-    } else if (next >= 0) raw[next] = `${piece} και ${raw[next]}`
-    else out.push({ text: piece, kind: 'other' })
+    } else if (next >= 0) {
+      raw[next] = `${piece} και ${raw[next]}`
+      rawDay[next] ??= rawDay[i]
+    }
+    else out.push({ text: piece, kind: 'other', day: rawDay[i] })
   })
   return out
 }
@@ -1572,17 +1610,22 @@ export function parseSentence(
     text = [parts.slice(0, Math.max(0, i - 1)).join(''), tail].filter(Boolean).join(', ')
     break
   }
-  let daysAgo = 0
   const words = halfHours(spanDates(joinEvery(text.replace(/(έτσι|ετσι) (κι|και) (έτσι|ετσι)/giu, 'μέτρια'))))
     .trim()
     .split(/\s+/)
-    .filter((w) => {
-      const n = normalize(w.replace(/[^\p{L}]/gu, ''))
-      if (!Object.hasOwn(DAY_WORDS, n)) return true
-      daysAgo = DAY_WORDS[n]
-      return false
-    })
-  const items = pieces(words.join(' '), exercises, accounts).map(({ text, kind }): SentenceItem => {
+  const said = pieces(words.join(' '), exercises, accounts)
+  // "χθες …": the day said for a part is the day of the parts after it, until another is said; the parts before the
+  // first day said are on that day too ("καφές 3 και νερό 2 χθες").
+  const first = said.find((p) => p.day !== undefined)?.day ?? 0
+  let current = first
+  const days = said.map((p) => (current = p.day ?? current))
+  const daysAgo = days[0] ?? first
+  const mixed = new Set(days).size > 1
+  const items = said.map(({ text, kind }, at): SentenceItem => {
+    const item = entryOf(text, kind)
+    return mixed ? { ...item, daysAgo: days[at] } : item
+  })
+  function entryOf(text: string, kind: PieceKind): SentenceItem {
     // As said: "κάθε Δευτέρα_Πέμπτη" (joinEvery) back to "κάθε Δευτέρα και Πέμπτη".
     const said = text.replace(/(\p{L})_(?=\p{L})/gu, '$1 και ')
     if (kind === 'workout') {
@@ -1624,7 +1667,7 @@ export function parseSentence(
     }
     const expense = parseExpense(said, accounts, learned)
     return expense ? { kind: 'expense', said, expense } : { kind: 'unknown', said }
-  })
+  }
   // One workout and one reading, however many parts they were said in: where the first part was.
   const joined: SentenceItem[] = []
   let workout: Extract<SentenceItem, { kind: 'workout' }> | null = null
@@ -2308,7 +2351,7 @@ function dayText(d: EventDay | null): string {
 export function resolveLater(sentence: Sentence, clock: string): Sentence {
   const later = (i: SentenceItem) => i.kind === 'event' && !!i.event.inMinutes && !i.event.time
   const next = (i: SentenceItem) =>
-    i.kind === 'event' && !sentence.daysAgo && !!i.event.remind && !i.event.day && !i.event.repeat && !!i.event.time && !i.event.inMinutes
+    i.kind === 'event' && !(i.daysAgo ?? sentence.daysAgo) && !!i.event.remind && !i.event.day && !i.event.repeat && !!i.event.time && !i.event.inMinutes
   if (!sentence.items.some((i) => later(i) || next(i))) return sentence
   const [h, m] = clock.split(':').map(Number)
   return {

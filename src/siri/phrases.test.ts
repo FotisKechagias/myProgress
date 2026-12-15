@@ -1432,3 +1432,21 @@ describe('what is bought at the supermarket, said alone', () => {
     expect(category('Αύγουστος 5')).toBe('other')
   })
 })
+describe('a sentence of more than one day', () => {
+  const days = (text: string) => {
+    const s = parseSentence(text, accounts)
+    return [s.daysAgo, s.items.map((i) => `${i.kind}:${i.daysAgo ?? '-'}`)]
+  }
+
+  it('each part on the day said, the parts after it too', () => {
+    expect(days('Σήμερα ήπια 3 ποτήρια νερό. Χθες έκανα έργο 2 ώρες.')).toEqual([0, ['water:0', 'service:1']])
+    expect(days('χθες καφές 3 και νερό 2, σήμερα έργο 1 ώρα')).toEqual([1, ['expense:1', 'water:1', 'service:0']])
+    expect(days('προχθές έργο 1 ώρα και χθες έργο 2 ώρες')).toEqual([2, ['service:2', 'service:1']])
+  })
+
+  it('one day said anywhere is every part\'s, as before', () => {
+    expect(days('χθες καφές 3 και 1 ώρα έργο')).toEqual([1, ['expense:-', 'service:-']])
+    expect(days('καφές 3 και 1 ώρα έργο χθες')).toEqual([1, ['expense:-', 'service:-']])
+    expect(days('καφές 3, χθες')).toEqual([1, ['expense:-']])
+  })
+})

@@ -402,8 +402,9 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       if (hint) return { status: 200, text: hint }
       return { status: 200, text: 'Δεν κατάλαβα. Πες για παράδειγμα «καφές 3,50 και 1 ώρα έργο».' }
     }
-    const day = shiftDate(date, -sentence.daysAgo)
-    const at = now - sentence.daysAgo * 86_400_000
+    // "σήμερα νερό 3, χθες έργο 2 ώρες": each entry on its own day.
+    const agoOf = (item: SentenceItem) => item.daysAgo ?? sentence.daysAgo
+    const sentenceDay = shiftDate(date, -sentence.daysAgo)
     let n = 0
     const alarms: Rule[] = []
     // What is said back: as written (the priorities that fitted in their week).
@@ -413,6 +414,8 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       written.push(item)
       const id = crypto.randomUUID()
       const createdAt = now + n++
+      const day = shiftDate(date, -agoOf(item))
+      const at = now - agoOf(item) * 86_400_000
       if (item.kind === 'expense') {
         const e = item.expense
         const row = { id, kind: 'expense', category: e.category, amount: e.amount, account: e.account ?? usual, date: day, time }
@@ -440,7 +443,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
         const duration = item.minutes * 60
         await save('studySessions', id, { id, date: day, startedAt: at - duration * 1000, duration, note: item.note, createdAt })
       } else if (item.kind === 'event') {
-        const day = eventDate(item.event.day, date, sentence.daysAgo)
+        const day = eventDate(item.event.day, date, agoOf(item))
         const { time, weekdays, duration } = item.event
         if (day) {
           const on = firstDay(item.event, day)
@@ -472,7 +475,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       } else if (item.kind === 'feeling') {
         await addFeeling(day, item.feeling)
       } else if (item.kind === 'meal') {
-        const on = eventDate(item.meal.day, date, sentence.daysAgo)
+        const on = eventDate(item.meal.day, date, agoOf(item))
         if (on) await addMeal(item.meal, on, createdAt)
       } else if (item.kind === 'priority') {
         const monday = priorityMonday(item.priority, date)
@@ -516,17 +519,24 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const missed = (plain.length ? ` Δεν κατάλαβα: ${plain.join(', ')}.` : '') + hinted.join('')
     const fullText = full ? ` Η εβδομάδα έχει ήδη ${PRIORITY_MAX} προτεραιότητες.` : ''
     if (!written.length) return said(`${fullText.trim()}${missed}${help}`)
-    const glass = !dry && day === date && written.some((i) => i.kind === 'water')
+    const glass = !dry && written.some((i) => i.kind === 'water' && agoOf(i) === 0)
     const phones: PhoneChange = { sub, rules: alarms, ...(glass ? { drank: drank(await waterToday()) } : {}) }
     // Each category written that is now close to its limit, or past it: "Καφές, όριο μήνα: 56 € από 60 €."
     const limits: string[] = []
     if (!dry) {
       for (const category of new Set(written.flatMap((i) => (i.kind === 'expense' ? [i.expense.category] : [])))) {
-        const note = await limitNote(category, day)
+        const note = await limitNote(category, sentenceDay)
         if (note) limits.push(` ${CATEGORY_NAMES[category]}, ${note.charAt(0).toLowerCase()}${note.slice(1)}.`)
       }
     }
-    return { ...said(`Έγραψα${when}: ${sentenceText(written, name)}.${limits.join('')}${fullText}${missed}${help}`), phones }
+    // More than one day: "Έγραψα για σήμερα: 3 ποτήρια νερό· για χθες: έργο 2 ώρες."
+    const days = [...new Set(written.map(agoOf))]
+    const forDay = (d: number) => (d === 1 ? 'για χθες' : d === 2 ? 'για προχθές' : 'για σήμερα')
+    const wrote =
+      days.length > 1
+        ? `Έγραψα ${days.map((d) => `${forDay(d)}: ${sentenceText(written.filter((i) => agoOf(i) === d), name)}`).join('· ')}.`
+        : `Έγραψα${when}: ${sentenceText(written, name)}.`
+    return { ...said(`${wrote}${limits.join('')}${fullText}${missed}${help}`), phones }
   }
 
   if (action === 'expense') {
