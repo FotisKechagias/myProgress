@@ -1687,6 +1687,29 @@ describe('an event today without a day', () => {
     expect(parseSentence('το πρωί 2 ποτήρια νερό', accounts).items.map((i) => i.kind)).toEqual(['water'])
   })
 
+  it('sets said one by one: «κάμψεις 15 15 12», «15, 15 και 12 κάμψεις»', () => {
+    const sets = (said: string) =>
+      parseSentence(said, accounts).items.map((i) => (i.kind === 'workout' ? i.workout.exercises.map((e) => [e.reps, e.sets ?? null]) : i.kind))
+    for (const said of ['κάμψεις 15 15 12 σε 8 λεπτά', 'κάμψεις 15+15+12 σε 8 λεπτά', 'κάμψεις 15, 15, 12 σε 8 λεπτά', '15, 15 και 12 κάμψεις σε 8 λεπτά']) {
+      expect(sets(said)).toEqual([[[42, [15, 15, 12]]]])
+    }
+    expect(sets('έλξεις 8 7 6 και κάμψεις 20 20 σε 15 λεπτά')).toEqual([[[21, [8, 7, 6]], [40, [20, 20]]]])
+    // Not the next exercise's reps, the time, or an amount.
+    expect(sets('κάμψεις 20, 15 έλξεις σε 10 λεπτά')).toEqual([[[20, null], [15, null]]])
+    expect(sets('κάμψεις 40 12 λεπτά')).toEqual([[[40, null]]])
+    expect(sets('κάμψεις 40 και καφές 3')).toEqual([[[40, null]], 'expense'])
+  })
+
+  it('«μου ήρθαν 50» is income (not a bill that came); «σήκωσα 50» a withdrawal; «τοις μετρητοίς» cash', () => {
+    const first = (said: string) => parseSentence(said, accounts).items[0]
+    expect(first('μου ήρθαν 50 από τη γιαγιά')).toMatchObject({ kind: 'income', income: { amount: 5000, note: 'Γιαγιά' } })
+    expect(first('μου μπήκαν 200')).toMatchObject({ kind: 'income', income: { amount: 20000 } })
+    expect(first('μου ήρθε λογαριασμός ΔΕΗ 80')).toMatchObject({ kind: 'expense', expense: { amount: 8000 } })
+    expect(first('σήκωσα 50')).toMatchObject({ kind: 'transfer', transfer: { amount: 5000, to: 'cash' } })
+    expect(first('σήκωσα 50 κιλά').kind).toBe('unknown')
+    expect(first('καφές 3,50 τοις μετρητοίς')).toMatchObject({ kind: 'expense', expense: { amount: 350, account: 'cash' } })
+  })
+
   it('«προτεραιότητα αύριο: …» leaves the day out of the text', () => {
     expect(parseSentence('προτεραιότητα αύριο: να τελειώσω το report', accounts).items[0]).toMatchObject({
       kind: 'priority',

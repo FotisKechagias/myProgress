@@ -481,8 +481,16 @@ const isFound = (list: Token[]) =>
   list.some((t) => isNumber(t)) &&
   list.every((t) => isNumber(t) || isCurrency(t) || FOUND_WORDS.has(t.norm))
 /** "μου έδωσαν 50 δώρο", "μου έστειλε 20 η γιαγιά": money given to me, so income. */
-const GIVEN_VERBS = new Set(['εδωσαν', 'εδωσε', 'εστειλαν', 'εστειλε', 'επεστρεψαν', 'επεστρεψε', 'εβαλαν', 'εβαλε', 'εφερε', 'εφεραν', 'χαρισε', 'χαρισαν'])
-const givenAt = (list: Token[]) => list.findIndex((t, i) => t.norm === 'μου' && GIVEN_VERBS.has(list[i + 1]?.norm ?? ''))
+const GIVEN_VERBS = new Set([
+  'εδωσαν', 'εδωσε', 'εστειλαν', 'εστειλε', 'επεστρεψαν', 'επεστρεψε', 'εβαλαν', 'εβαλε', 'εφερε', 'εφεραν', 'χαρισε', 'χαρισαν',
+  'ηρθαν', 'ηρθε', 'μπηκαν', 'μπηκε', 'εφτασαν',
+])
+/** "μου ήρθε λογαριασμός 80": a bill came, to be paid. */
+const ARRIVED = /^(ηρθαν|ηρθε|μπηκαν|μπηκε|εφτασαν)$/
+const givenAt = (list: Token[]) => {
+  const at = list.findIndex((t, i) => t.norm === 'μου' && GIVEN_VERBS.has(list[i + 1]?.norm ?? ''))
+  return at >= 0 && ARRIVED.test(list[at + 1].norm) && list.some((t) => /^(λογαριασμ|προστιμ|κλησ|χρεωσ|ενοικ)/.test(t.norm)) ? -1 : at
+}
 /**
  * "πήρα 50 από τον μπαμπά", "πήραμε 20 από τη γιαγιά": money from someone, so income (not "πήρα ψωμί 2 από τον
  * φούρνο", "πήρα 3 από τον φούρνο", nor "… από το ATM", a withdrawal). The word after "από", or null.
@@ -1905,6 +1913,53 @@ function waterGlasses(said: string): number {
   return Math.round(n * per)
 }
 
+/**
+ * "κάμψεις 15 15 12", "κάμψεις 15, 15, 12", "κάμψεις 15+15+12", "15, 15 και 12 κάμψεις" → "15-15-12": sets, as the
+ * workout reads them. Not the time after them ("σε 8 λεπτά", "12 λεπτά"), nor the next exercise's reps
+ * ("κάμψεις 20, 15 έλξεις"), nor an amount before ("καφές 3, 2 κάμψεις").
+ */
+function joinSets(text: string, exercises: SpokenExercise[]): string {
+  const words = text.split(/\s+/).filter(Boolean)
+  const clean = (w: string | undefined) => normalize((w ?? '').replace(/[^\p{L}\p{N}]/gu, ''))
+  const isExercise = (w: string | undefined) => !!clean(w) && !/^\d/.test(clean(w)) && !!exerciseAt([{ text: w!, norm: clean(w) }], 0, exercises)
+  const isUnit = (w: string | undefined) => HOUR.test(clean(w)) || MINUTE.test(clean(w)) || SECOND.test(clean(w))
+  const num = (w: string | undefined) => (w && /^\d{1,3}(\+\d{1,3})*[,+]?$/.test(w) ? w.replace(/[,+]$/, '').split('+').map(Number) : null)
+  const glue = (w: string | undefined) => !!w && /^(\+|και|κι)$/iu.test(w)
+  const out: string[] = []
+  for (let i = 0; i < words.length; i++) {
+    out.push(words[i])
+    if (!isExercise(words[i])) continue
+    // After the name: "κάμψεις 15 15 12".
+    const at: number[] = []
+    for (let k = i + 1; k < words.length; k++) {
+      if (num(words[k])) at.push(k)
+      else if (!(glue(words[k]) && at.length && num(words[k + 1]))) break
+    }
+    if (at.length && (isUnit(words[at.at(-1)! + 1]) || isExercise(words[at.at(-1)! + 1]))) at.pop()
+    const reps = at.flatMap((k) => num(words[k])!)
+    if (reps.length < 2) continue
+    const last = words[at.at(-1)!]
+    out.push(`${reps.join('-')}${/,$/.test(last) ? ',' : ''}`)
+    i = at.at(-1)!
+  }
+  // Before the name: "15, 15 και 12 κάμψεις", at the start or after "έκανα", "και", a comma.
+  for (let i = out.length - 1; i > 0; i--) {
+    if (!isExercise(out[i])) continue
+    const at: number[] = []
+    let k = i - 1
+    for (; k >= 0; k--) {
+      if (num(out[k]) && (!at.length || /[,+]$/.test(out[k]) || glue(out[k + 1]))) at.unshift(k)
+      else if (!(glue(out[k]) && at.length && num(out[k - 1]))) break
+    }
+    const before = out[at[0] - 1]
+    const reps = at.flatMap((n) => num(out[n])!)
+    if (reps.length < 2 || !(before === undefined || /[,.;]$/.test(before) || /^(εκανα|εκαναμε|και|κι|προπονηση|γυμναστικη)$/.test(clean(before)))) continue
+    out.splice(at[0], i - at[0], reps.join('-'))
+    i = at[0]
+  }
+  return out.join(' ')
+}
+
 /** "χθες καφές 3,50 και 1 ώρα έργο": the entries it says, in order, and the parts not understood. */
 export function parseSentence(
   text: string,
@@ -1919,6 +1974,15 @@ export function parseSentence(
     // "1/2 λίτρο", "1/2 ώρα": half (not the 1st of February).
     .replace(/(^|\s)1\/2(?=\s+(?:λ[ίι]τρ|κιλ|μπουκ))/giu, '$1μισό')
     .replace(/(^|\s)1\/2(?=\s+(?:ώρ|ωρ))/giu, '$1μισή')
+    // "τοις μετρητοίς": cash; "σήκωσα 50": a withdrawal (not "σήκωσα 50 κιλά").
+    .replace(/(^|\s)(?:τοις\s+)?μετρητο[ίι]ς(?=\s|$|[,.])/giu, '$1μετρητά')
+    .replace(
+      /(^|\s)(?:σήκωσα|σηκωσα|σηκώσαμε|σηκωσαμε)\s+(?=\d+(?:[.,]\d+)?(?:\s*(?:€|ευρώ|ευρω))?(?:\s*$|\s*[,.;]|\s+(?:και|κι|από|απο)\s))/giu,
+      '$1ανάληψη ',
+    )
+    // "κάμψεις 15 15 12", "15, 15 και 12 κάμψεις": the sets, before "," and "και" split the sentence.
+  text = joinSets(text, exercises)
+  text = text
     // "κατά τις 10", "γύρω στις 10", "περίπου στις 10": at that time.
     .replace(/(^|\s)(?:κατά|κατα)\s+τις\s+(?=\d)/giu, '$1στις ')
     .replace(/(^|\s)(?:γύρω|γυρω|περίπου|περιπου|κάπου|καπου)\s+(?:στις|τις)\s+(?=\d)/giu, '$1στις ')
