@@ -85,7 +85,7 @@ const CATEGORY_WORDS: [SpokenCategory, string[]][] = [
 
 /** Said around what was bought, and not part of it. */
 const FILLER = new Set([
-  'και', 'για', 'σε', 'στο', 'στον', 'στη', 'στην', 'στα', 'απο', 'με', 'το', 'τον', 'την', 'τη', 'τα', 'εξοδο', 'εξοδα', 'πληρωσα',
+  'και', 'για', 'σε', 'στο', 'στον', 'στη', 'στην', 'στα', 'απο', 'με', 'το', 'τον', 'την', 'τη', 'τα', 'εξοδο', 'εξοδα', 'πληρωσα', 'πληρωσαμε',
   'εδωσα', 'ξοδεψα', 'πηρα', 'πηραμε', 'αγορασα', 'αγορασαμε', 'μελετη', 'μελετησα', 'διαβασα', 'εβαλα', 'εβαλαμε',
   'ψωνισα', 'ψωνισαμε', 'εκανα', 'εκαναμε', 'τισ', 'τουσ', 'ηπια', 'ηπιαμε', 'εφαγα', 'εφαγαμε', 'πηγα', 'πηγαμε',
   'προγραμματισα', 'προγραμματισαμε', 'κωδικασ', 'κωδικα',
@@ -208,7 +208,7 @@ const isCurrency = (t: Token | undefined) => !!t && CURRENCY.has(t.norm)
 const DECIMAL = /^(\d+)[.,](\d{1,2})$/
 /** Said after a number that is not money: "30 λεπτά", "2 ώρες", "5 χιλιόμετρα", "2 κιλά", "10.000 βήματα", "20 λέξεις". */
 const UNIT_WORD =
-  /^(ωρ(α|εσ|ασ|ων)|λεπτ(α|ο|ου|ων)|δευτερολεπτ\p{L}*|τεταρτ(ο|α)|(η)?μερ(α|εσ)|(ε)?βδομαδ(α|εσ)|λιτρ\p{L}*|μπουκαλ\p{L}*|χιλιομετρ\p{L}*|χλμ|km|μετρα|κιλα|κιλο|kg|γραμμαρια|ποτηρι(α)?|φορεσ|σελιδ(α|εσ|ων)|βημα(τα|των)?|λεξ(η|εισ|εων)|τσιγαρ(ο|α|ων)|ερωτησ(η|εισ|εων)|γραμμ(η|εσ|ων)|στιχ(ο|οι|ουσ|ων)|σετ)$/u
+  /^(ωρ(α|εσ|ασ|ων)|λεπτ(α|ο|ου|ων)|δευτερολεπτ\p{L}*|τεταρτ(ο|α)|(η)?μερ(α|εσ)|(ε)?βδομαδ(α|εσ)|λιτρ\p{L}*|μπουκαλ\p{L}*|χιλιομετρ\p{L}*|χλμ|km|μετρα|κιλα|κιλο|kg|γραμμαρια|ποτηρι(α)?|φορεσ|σελιδ(α|εσ|ων)|βημα(τα|των)?|λεξ(η|εισ|εων)|τσιγαρ(ο|α|ων)|ερωτησ(η|εισ|εων)|γραμμ(η|εσ|ων)|στιχ(ο|οι|ουσ|ων)|σετ|ατομ(ο|α|ων)|ml|μλ)$/u
 
 /** Finds the amount in cents and takes its words out: "3,50", "3 ευρώ και 50 λεπτά", "τρία πενήντα", "12 €". */
 function takeAmount(list: Token[]): number | null {
@@ -334,8 +334,17 @@ function takeClock(list: Token[]): string | undefined {
 const SHARED =
   /(?:^|\s)(?:μοιρ[αά]σ\p{L}*|μοιραστ\p{L}*|δι[αά]|÷|\/)\s*(?:σε|στα|στους|στις|με)?\s*(\d{1,2})(?:\s+(?:[άα]τομα|φ[ίι]λους|φ[ίι]λοι))?(?=\s|$)/iu
 
+/** "πληρώσαμε 60 οι 3 μας", "οι τέσσερις μας": shared by that many. */
+const SHARED_US = /(?:^|\s)οι\s+(\d{1,2}|δύο|δυο|τρεις|τέσσερις|τεσσερις|πέντε|πεντε|έξι|εξι)\s+μας(?=\s|$)/iu
+const US_WORDS: Record<string, string> = { δυο: '2', τρεισ: '3', τεσσερισ: '4', πεντε: '5', εξι: '6' }
+
 function takeShared(text: string): { rest: string; people: number | null } {
   const spaced = text.replace(/÷/g, ' ÷ ')
+  const us = SHARED_US.exec(spaced)
+  if (us) {
+    const people = Number(US_WORDS[normalize(us[1])] ?? us[1])
+    if (people >= 2 && people <= 20) return { rest: spaced.slice(0, us.index) + spaced.slice(us.index + us[0].length), people }
+  }
   const match = SHARED.exec(spaced)
   const people = match ? Number(match[1]) : NaN
   if (!match || people < 2 || people > 20) return { rest: text, people: null }
@@ -1088,12 +1097,26 @@ const listLines = (text: string) => {
     .map(capitalize)
 }
 
+/** "να αγοράσω γάλα και ψωμί", "πρέπει να ψωνίσω αυγά": to buy, on the shopping list (with a day it is a reminder). */
+function buyOf(words: string[], norm: string[]): (SpokenNote & { tail?: string }) | null {
+  const buy = norm.findIndex((w) => /^(αγορασω|αγορασουμε|ψωνισω|ψωνισουμε)$/.test(w))
+  if (buy < 1 || buy > 3 || norm[buy - 1] !== 'να' || !norm.slice(0, buy - 1).every((w) => /^(πρεπει|θελω|θελουμε)$/.test(w))) return null
+  // "να αγοράσω γάλα και ψωμί. Νερό 2.": the list ends with the sentence, the rest goes on.
+  const said = words.slice(buy + 1).join(' ')
+  const end = /(?<=\p{L})[.;!?]+\s/u.exec(said)
+  const items = end ? said.slice(0, end.index) : said
+  const tail = end ? said.slice(end.index + end[0].length).trim() : ''
+  const lines = listLines(items)
+  if (!lines.length || /\d/.test(items) || looksLikeEvent(tokens(items))) return null
+  return { title: 'Ψώνια', lines, ...(tail ? { tail } : {}) }
+}
+
 /**
  * "πρόσθεσε γάλα και αυγά στα ψώνια", "βάλε μπαταρίες στη λίστα", "πρόσθεσε στη λίστα για ψώνια γάλα", "βάλε λάμπες
  * στη λίστα για το σπίτι". "Στη λίστα" alone is the shopping list. Not money: "βάλε 20 στη Revolut".
  */
 function listAddOf(words: string[], norm: string[]): (SpokenNote & { tail?: string }) | null {
-  if (!ADD_VERBS.has(norm[0])) return null
+  if (!ADD_VERBS.has(norm[0])) return buyOf(words, norm)
   for (let i = 1; i < norm.length; i++) {
     if (!INTO_WORDS.has(norm[i]) || (norm[i + 1] !== 'ψωνια' && norm[i + 1] !== 'λιστα')) continue
     const before = words.slice(1, i)
@@ -1312,6 +1335,20 @@ const TIRED: [RegExp, number][] = [
   [/^εξαντλημεν/, 1], [/^ξεκουρασμεν/, 4], [/^κουρασμεν/, 2], [/^κομματια$/, 1], [/^πτωμα$/, 1], [/^ψοφι(οσ|α)$/, 1],
   [/^ξεθεωμεν/, 1], [/^κουραστικ/, 2], [/^αρρωστ/, 2],
 ]
+/** "κοιμήθηκα καλά", "κοιμήθηκα 5 ώρες", "δεν κοιμήθηκα": how rested, so the energy (not a sleep log). */
+const SLEPT = /^(κοιμηθηκα|κοιμηθηκαμε|κοιμηθηκε)$/
+const SLEEP_SAID: [string, number][] = [
+  ['πολυ καλα', 5], ['πολυ ασχημα', 1], ['πολυ λιγο', 1], ['πολυ ωραια', 5], ['τελεια', 5], ['υπεροχα', 5], ['καλα', 4],
+  ['ωραια', 4], ['μετρια', 3], ['ετσι κι ετσι', 3], ['ασχημα', 2], ['κακα', 2], ['λιγο', 2], ['χαλια', 1], ['ελαχιστα', 1],
+  ['καθολου', 1], ['πολυ', 4], ['αρκετα', 4], ['βαθια', 4], ['ανησυχα', 2],
+]
+function sleptEnergy(list: Token[], i: number): number | null {
+  if (list[i - 1]?.norm === 'δεν') return 1
+  const n = Number(list[i + 1]?.norm)
+  if (Number.isFinite(n) && n > 0 && HOUR.test(list[i + 2]?.norm ?? '')) return n >= 7 ? 4 : n >= 6 ? 3 : n >= 4 ? 2 : 1
+  return feelingAt(list, i + 1, SLEEP_SAID)
+}
+
 /** Said alone, how one feels: "στενοχωρημένη", "χαρούμενος", "είχα άγχος" (with "πολύ" one step further). */
 const MOOD_ALONE: [RegExp, number][] = [
   [/^ευτυχισμεν/, 5], [/^ενθουσιασμεν/, 5], [/^χαρουμεν/, 4], [/^ηρεμ(οσ|η|οι)$/, 4], [/^χαλαρ(οσ|η|οι)$/, 4],
@@ -1374,6 +1411,10 @@ export function parseFeeling(text: string): SpokenFeeling | null {
     }
     const tired = TIRED.find(([re]) => re.test(t.norm))
     if (tired && out.energy === undefined) out.energy = tired[1]
+    if (SLEPT.test(t.norm) && out.energy === undefined) {
+      const v = sleptEnergy(list, i)
+      if (v) out.energy = v
+    }
     if (out.mood === undefined) {
       const alone = MOOD_ALONE.find(([re]) => re.test(t.norm))
       const very = list[i - 1]?.norm === 'πολυ'
@@ -1398,6 +1439,7 @@ const isFeeling = (list: Token[]) =>
       t.norm === 'ενεργεια' ||
       FEEL_WORDS.has(t.norm) ||
       TIRED.some(([re]) => re.test(t.norm)) ||
+      SLEPT.test(t.norm) ||
       MOOD_ALONE.some(([re]) => re.test(t.norm)) ||
       STRESS.test(t.norm) ||
       DAY_WORD.test(t.norm),
@@ -1562,6 +1604,10 @@ type PieceKind =
   | 'numbers'
 
 const isNumber = (t: Token) => /^\d+([.,:]\d+)?$/.test(t.norm)
+/** "έργο", "κήρυγμα", "διακονία": the service's time. */
+const isServiceWord = (t: Token) => /^(εργ(ο|ου)|κηρυγμα(τοσ)?|διακονια(σ)?)$/.test(t.norm)
+/** "υπηρεσία αγρού". */
+const isFieldService = (list: Token[]) => list.some((t, i) => /^υπηρεσια$/.test(t.norm) && list[i + 1]?.norm === 'αγρου')
 const isPayWord = (t: Token) => /^(πληρωσ|εξοφλησ)/.test(t.norm)
 const isBillWord = (t: Token) => /^(λογαριασμ|ευδαπ|ευαθ|δευα)/.test(t.norm) || isPayWord(t)
 /** "μελέτη", "προγραμματισμός", "κώδικας", "διάβασμα": the study section's time. */
@@ -1585,7 +1631,7 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
   if (isReminder(list)) return 'event'
   if (!hasMoney(list) && hasExercise(list, exercises)) return 'workout'
   if (isFeeling(list) && parseFeeling(piece)) return 'feeling'
-  if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'service'
+  if (list.some(isServiceWord) || isFieldService(list)) return 'service'
   if (isStudy(list)) return 'study'
   if (isReading(list) || isBareReading(list)) return 'bible'
   // "διάβασα React 30 λεπτά": studied, not a Bible reading (no book).
@@ -1843,13 +1889,16 @@ function pieces(
   return out
 }
 
-/** Glasses of water said: "2 ποτήρια", "μισό λίτρο" (2: a glass is 250 ml), "ένα μπουκάλι" (2), "νερό" (1). */
+/**
+ * Glasses of water said: "2 ποτήρια", "μισό λίτρο" (2: a glass is 250 ml), "ένα μπουκάλι" (2), "500 ml" (2),
+ * "νερό" (1).
+ */
 function waterGlasses(said: string): number {
-  const list = tokens(said)
+  const list = tokens(said.replace(/(\d)(ml|μλ)(?=\s|$)/giu, '$1 ml'))
   const at = list.findIndex((t) => /^\d+([.,]\d+)?$/.test(t.norm))
   const n = at >= 0 ? Number(list[at].norm.replace(',', '.')) : 1
   const unit = (at >= 0 ? list[at + 1]?.norm : list.find((t) => /^(λιτρ|μπουκαλ)/.test(t.norm))?.norm) ?? ''
-  const per = unit.startsWith('λιτρ') ? 4 : unit.startsWith('μπουκαλ') ? 2 : 1
+  const per = unit.startsWith('λιτρ') ? 4 : unit.startsWith('μπουκαλ') ? 2 : unit === 'ml' || unit === 'μλ' ? 1 / 250 : 1
   return Math.round(n * per)
 }
 
@@ -1969,7 +2018,7 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
   const list = tokens(said)
   if (!list.length) return null
   const shown = said.trim().replace(/\s+/g, ' ')
-  if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'Λείπει πόση ώρα, π.χ. «1 ώρα έργο».'
+  if (list.some(isServiceWord) || isFieldService(list)) return 'Λείπει πόση ώρα, π.χ. «1 ώρα έργο».'
   // "θύμισέ μου να ποτίσω": when?
   const lead = remindLead(list)
   if (lead > 0 && list.length > lead && !list.some(isNumber)) {

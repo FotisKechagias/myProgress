@@ -1616,6 +1616,42 @@ describe('an event today without a day', () => {
     expect(text('κάθε 2 μήνες στις 5 ΔΕΗ')).toBe('ΔΕΗ κάθε 2 μήνες, στις 5')
   })
 
+  it('«να αγοράσω γάλα» goes on the shopping list; with a day it is a reminder', () => {
+    expect(parseSentence('πρέπει να αγοράσω γάλα και ψωμί', accounts).items).toMatchObject([
+      { kind: 'note', note: { title: 'Ψώνια', lines: ['Γάλα', 'Ψωμί'] } },
+    ])
+    expect(parseSentence('να ψωνίσω αυγά, ντομάτες', accounts).items).toMatchObject([{ kind: 'note', note: { title: 'Ψώνια', lines: ['Αυγά', 'Ντομάτες'] } }])
+    expect(parseSentence('αύριο να αγοράσω δώρο', accounts).items.map((i) => i.kind)).toEqual(['event'])
+    // The list ends with its sentence (a note is listed last).
+    expect(parseSentence('να αγοράσω γάλα και ψωμί. νερό 500 ml. καφές 3', accounts).items).toMatchObject([
+      { kind: 'water', glasses: 2 },
+      { kind: 'expense', expense: { amount: 300 } },
+      { kind: 'note', note: { title: 'Ψώνια', lines: ['Γάλα', 'Ψωμί'] } },
+    ])
+  })
+
+  it('«500 ml» of water, «κήρυγμα» is the service, «κοιμήθηκα άσχημα» the energy', () => {
+    const first = (said: string) => parseSentence(said, accounts).items[0]
+    expect(first('νερό 500 ml')).toMatchObject({ kind: 'water', glasses: 2 })
+    expect(first('ήπια 750ml νερό')).toMatchObject({ kind: 'water', glasses: 3 })
+    expect(first('κήρυγμα 2 ώρες')).toMatchObject({ kind: 'service', minutes: 120 })
+    expect(first('διακονία 1 ώρα')).toMatchObject({ kind: 'service', minutes: 60 })
+    expect(first('υπηρεσία αγρού 90 λεπτά')).toMatchObject({ kind: 'service', minutes: 90 })
+    expect(unknownHint('κήρυγμα')).toBe('Λείπει πόση ώρα, π.χ. «1 ώρα έργο».')
+    expect(first('κοιμήθηκα άσχημα')).toMatchObject({ kind: 'feeling', feeling: { energy: 2 } })
+    expect(first('κοιμήθηκα πολύ καλά')).toMatchObject({ kind: 'feeling', feeling: { energy: 5 } })
+    expect(first('κοιμήθηκα 5 ώρες')).toMatchObject({ kind: 'feeling', feeling: { energy: 2 } })
+    expect(first('κοιμήθηκα 8 ώρες')).toMatchObject({ kind: 'feeling', feeling: { energy: 4 } })
+    expect(first('δεν κοιμήθηκα καθόλου')).toMatchObject({ kind: 'feeling', feeling: { energy: 1 } })
+  })
+
+  it('«για 4 άτομα» is not the amount; «οι 3 μας» shares it', () => {
+    const first = (said: string) => parseSentence(said, accounts).items[0]
+    expect(first('φαγητό 40 για 4 άτομα')).toMatchObject({ kind: 'expense', expense: { amount: 4000, note: 'Φαγητό για 4 άτομα' } })
+    expect(first('πληρώσαμε 60 οι 3 μας')).toMatchObject({ kind: 'expense', expense: { amount: 2000, shared: { total: 6000, people: 3 } } })
+    expect(first('πίτσα 30 οι τρεις μας')).toMatchObject({ kind: 'expense', expense: { amount: 1000, note: 'Πίτσα' } })
+  })
+
   it('«προτεραιότητα αύριο: …» leaves the day out of the text', () => {
     expect(parseSentence('προτεραιότητα αύριο: να τελειώσω το report', accounts).items[0]).toMatchObject({
       kind: 'priority',
