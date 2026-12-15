@@ -1299,3 +1299,32 @@ describe('reminders in the evening, half past after a day, what is missing', () 
     expect(unknownHint('έκανα γυμναστική')).toBe('Λείπουν επαναλήψεις και χρόνος, π.χ. «40 κάμψεις σε 10 λεπτά».')
   })
 })
+describe('typed without accents, «1ω», the water bill, the hour at the end', () => {
+  it('what is written has its accents', () => {
+    expect(parseExpense('βενζινη 40', accounts)).toMatchObject({ note: 'Βενζίνη' })
+    expect(parseEvent('θυμησε μου αυριο 9 γιατροσ')).toMatchObject({ title: 'Γιατρός', remind: true })
+    expect(parseSentence('λιστα ψωνια γαλα ψωμι αυγα', accounts).items[0]).toMatchObject({ note: { title: 'Ψώνια', lines: ['Γάλα', 'Ψωμί', 'Αυγά'] } })
+    expect(parseSentence('διαβασα 1 ωρα μαθηματικα', accounts).items[0]).toMatchObject({ kind: 'study', note: 'Μαθηματικά' })
+    expect(parseIncome('πηρα 50 απο τον μπαμπα', accounts)).toMatchObject({ note: 'Από τον μπαμπά' })
+  })
+
+  it('«1ω», «1,5h», «45λεπ»', () => {
+    expect(parseSentence('εργο 1ω', accounts).items[0]).toMatchObject({ kind: 'service', minutes: 60 })
+    expect(parseSentence('μελετη 1,5h', accounts).items[0]).toMatchObject({ kind: 'study', minutes: 90 })
+    expect(parseSentence('έργο 45λεπ', accounts).items[0]).toMatchObject({ kind: 'service', minutes: 45 })
+  })
+
+  it('the water bill is money, not glasses', () => {
+    expect(parseSentence('λογαριασμός νερού 25', accounts).items[0]).toMatchObject({ kind: 'expense', expense: { amount: 2500, category: 'fixed' } })
+    expect(parseSentence('νερό 2', accounts).items[0]).toMatchObject({ kind: 'water', glasses: 2 })
+    expect(unknownHint('νερό 25')).toBe('Για τον λογαριασμό πες «λογαριασμός νερού 25»· ποτήρια νερό γράφονται έως 20.')
+  })
+
+  it('«αύριο οδοντίατρος 10»: the hour at the end; not money', () => {
+    expect(parseEvent('αύριο οδοντίατρος 10')).toMatchObject({ title: 'Οδοντίατρος', day: { inDays: 1 }, time: '10:00' })
+    expect(parseEvent('Παρασκευή κομμωτήριο 11')).toMatchObject({ day: { weekday: 4 }, time: '11:00' })
+    expect(parseSentence('αύριο οδοντίατρος 10', accounts).items.map((i) => i.kind)).toEqual(['event'])
+    expect(parseSentence('αύριο σούπερ μάρκετ 20', accounts).items.map((i) => i.kind)).toEqual(['expense'])
+    expect(parseSentence('αύριο γιατρός 10 ευρώ', accounts).items.map((i) => i.kind)).toEqual(['expense'])
+  })
+})

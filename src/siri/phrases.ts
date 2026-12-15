@@ -3,6 +3,7 @@
 // so nothing here may import the app's modules: the category names and the default accounts repeat
 // finance/model.ts (a test keeps them the same). jw/books.ts is the exception: plain data, no database.
 import { BOOKS, chapterIndex, dayChapters, daysBetween, formatChapters, planChapters, type ReadingPlan } from '../jw/books'
+import { withAccents } from './accents'
 import { PRIORITY_MAX, addPriorities, findMeal, normalize } from './words'
 
 export { PRIORITY_MAX, addPriorities, findMeal, normalize }
@@ -150,6 +151,9 @@ function tokens(text: string): Token[] {
     // "45′", "10'": minutes.
     .replace(/(\d)\s*[′']/g, '$1 λεπτά ')
     .replace(/(\d)(μμ|πμ|μ\.μ\.?|π\.μ\.?|pm|am)(?=\s|$|[,;])/giu, '$1 $2')
+    // "1ω", "1,5h": hours; "30λεπ", "30min": minutes.
+    .replace(/(\d)\s*(ω|ωρ|h)(?=\s|$|[,;.])/giu, '$1 ώρες ')
+    .replace(/(\d)\s*(λεπ|min)(?=\s|$|[,;.])/giu, '$1 λεπτά ')
     // Typed fast: "καφές3,50", "3,50ευρώ", "40κάμψεις" (not "3x10", "1η", "A4").
     .replace(/(\p{L}{2,})(\d)/gu, '$1 $2')
     .replace(/(\d)(\p{L}{3,})/gu, '$1 $2')
@@ -248,7 +252,11 @@ function trimFiller(list: Token[]): Token[] {
   return list.slice(from, to)
 }
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+/** A title as stored: its first letter a capital, words typed without accents with them ("βενζινη" → "Βενζίνη"). */
+const capitalize = (s: string) => {
+  const t = withAccents(s)
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
 
 export interface SpokenExpense {
   /** cents */
@@ -409,7 +417,7 @@ export function parseIncome(text: string, accounts: SpokenAccount[]): SpokenInco
   const said = words.map((t) => t.text).join(' ')
   const from = takenFrom(tokens(text))
   // "πήρα μισθό": the salary, as the form names it; "πήρα 50 από τον μπαμπά": "Από τον μπαμπά".
-  const note = /^μισθ(οσ|ο|ου)$/.test(normalize(said)) ? 'Μισθός' : from && said ? `Από ${from.text} ${said}` : capitalize(said)
+  const note = /^μισθ(οσ|ο|ου)$/.test(normalize(said)) ? 'Μισθός' : from && said ? withAccents(`Από ${from.text} ${said}`) : capitalize(said)
   return { amount, ...(note ? { note } : {}), ...(account ? { account } : {}) }
 }
 
@@ -1348,6 +1356,7 @@ type PieceKind =
   | 'numbers'
 
 const isNumber = (t: Token) => /^\d+([.,:]\d+)?$/.test(t.norm)
+const isBillWord = (t: Token) => /^(λογαριασμ|ευδαπ|ευαθ|δευα)/.test(t.norm)
 /** "μελέτη", "προγραμματισμός", "κώδικας", "διάβασμα": the study section's time. */
 const isStudyWord = (t: Token) => /^(μελετ|προγραμματισ|κωδικ|διαβασμα$|coding$)/.test(t.norm)
 /** "μελέτη" always; the others with how long ("κάθε βράδυ στις 10 διάβασμα" is an event). */
@@ -1379,7 +1388,8 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
   if (isMeal(list)) return 'meal'
   if (looksLikeEvent(list)) return 'event'
   if (!hasMoney(list) && list.some(isWorkoutWord) && list.some(isTimeWord)) return 'workout'
-  if (!hasMoney(list) && list.some((t) => t.norm.startsWith('νερ') || t.norm.startsWith('ποτηρ'))) return 'water'
+  // "λογαριασμός νερού 25": the bill, not glasses.
+  if (!hasMoney(list) && list.some((t) => t.norm.startsWith('νερ') || t.norm.startsWith('ποτηρ')) && !list.some(isBillWord)) return 'water'
   return 'other'
 }
 
@@ -1582,6 +1592,11 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
     return 'Λείπει τι φαγητό, π.χ. «βραδινό μουσακάς».'
   }
   if (list.some(isDepositWord) && list.some(isNumber)) return 'Λείπει σε ποιον λογαριασμό, π.χ. «κατάθεση 100 στην Πειραιώς».'
+  // "νερό 25": more glasses than a day has; the bill is said with its name.
+  const many = list.find((t) => /^\d+$/.test(t.norm) && Number(t.norm) > 20)
+  if (many && list.some((t) => t.norm.startsWith('νερ')) && !hasMoney(list)) {
+    return `Για τον λογαριασμό πες «λογαριασμός νερού ${many.text}»· ποτήρια νερό γράφονται έως 20.`
+  }
   // "αύριο στις 9": a day and a time, but not what it is.
   if (!hasMoney(list) && !parseEvent(said) && parseEvent(`${said} τίτλος`)) return `Λείπει τι είναι, π.χ. «${shown} γιατρός».`
   if (list.some((t) => isNumber(t))) return null
@@ -2095,7 +2110,11 @@ export function parseEvent(text: string): SpokenEvent | null {
       (at ||
         partAfter(list, i) ||
         ((day || every) && isTo(list[i + 1]) && /^\d{1,2}([:.]\d{2})?$/.test(list[i + 2]?.norm ?? '')) ||
-        (day && ('inDays' in day || 'weekday' in day) && used.has(i - 1) && Number(n) <= 23 && !UNIT_WORD.test(list[i + 1]?.norm ?? '')))
+        (day && ('inDays' in day || 'weekday' in day) && used.has(i - 1) && Number(n) <= 23 && !UNIT_WORD.test(list[i + 1]?.norm ?? '')) ||
+        // "αύριο οδοντίατρος 10": the hour at the end, after what it is (not money: "αύριο καφές 3" is spent).
+        (day && i === list.length - 1 && i > 0 && Number(n) >= 1 && Number(n) <= 23 && !list.some(isCurrency) &&
+          (('inDays' in day && day.inDays > 0) || 'weekday' in day) &&
+          !findCategory(trimFiller(list.filter((_, k) => k !== i && !used.has(k))), {})))
     ) {
       // "στις 10", "8 το πρωί", "αύριο 10 έως 12", "κάθε Τρίτη 7-8", or "αύριο 10 γιατρός", "Τρίτη 10 γιατρός".
       hour = Number(n)
