@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.29.0',
+    things: [
+      {
+        art: 'notebook',
+        title: 'Σημείωση στον φάκελό της',
+        text: '«Σημείωση React: τα hooks τρέχουν με σειρά» μπαίνει στον φάκελο React του Προγραμματισμού· «σημείωση στα ξεκινήματα: …» ή «για την ομιλία: …» στις σημειώσεις του JW. Από το + και από τη Siri.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '1.28.0',
     things: [
       {

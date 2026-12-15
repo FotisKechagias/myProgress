@@ -60,6 +60,7 @@ import { examplesFor } from '../siri/examples'
 import { normalize } from '../siri/words'
 import { exercisesStore } from '../workout/exercises'
 import { hasList, sameTitle } from '../notes/listLines'
+import { placeOf } from '../notes/place'
 
 const LAST_ACCOUNT_KEY = 'lastAccount'
 
@@ -100,6 +101,7 @@ export default function QuickEntryPage() {
     async () => (await db.notes.where('area').equals('notebook').toArray()).filter((n) => hasList(n.content)).map((n) => n.title),
     [],
   )
+  const folders = useLiveQuery(() => db.folders.toArray(), []) ?? []
   const [open, setOpen] = useState<string | null>(null)
   const accounts = useAccounts()
   const [text, setText] = useState('')
@@ -308,12 +310,16 @@ export default function QuickEntryPage() {
       }
       case 'note': {
         const n = item.note
+        // "σημείωση React: …": in that folder.
+        const place = n.lines ? null : placeOf(n.title, folders, hidden)
         return {
           art: 'notebook',
-          title: n.title,
+          title: place?.title ?? n.title,
           meta: n.lines
             ? `${listTitles?.some((t) => sameTitle(t, n.title)) ? 'Στη λίστα που έχεις' : 'Νέα λίστα'} · ${n.lines.join(', ')}`
-            : 'Σημείωση στο Σημειωματάριο',
+            : place
+              ? `Σημείωση · ${place.where}`
+              : 'Σημείωση στο Σημειωματάριο',
         }
       }
       case 'priority': {

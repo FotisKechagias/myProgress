@@ -985,6 +985,8 @@ export interface SpokenNote {
   body?: string
   /** A list to tick off ("ψώνια …", "λίστα …", "πρόσθεσε γάλα στα ψώνια"): added to the list of that title if there is one. */
   lines?: string[]
+  /** Where it was put, when not the notebook ("Προγραμματισμός · React"): set once placed (notes/place.ts). */
+  where?: string
 }
 
 const NOTE_WORDS = [['σημειωση'], ['σημειωσε'], ['σημειωσου'], ['να', 'θυμηθω'], ['θυμησου']]
@@ -1953,7 +1955,7 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
         case 'note':
           return item.note.lines
             ? `λίστα «${item.note.title}»: ${item.note.lines.join(', ')}`
-            : `σημείωση «${item.note.title}»`
+            : `σημείωση «${item.note.title}»${item.note.where ? ` (${item.note.where})` : ''}`
         default:
           return ''
       }

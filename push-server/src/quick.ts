@@ -46,6 +46,8 @@ import {
 import { budgetStatus, limitText } from '../../src/finance/limit'
 import type { ReadingPlan } from '../../src/jw/books'
 import { docText, hasList, sameTitle, withLines } from '../../src/notes/listLines'
+import type { Folder } from '../../src/notes/model'
+import { placeOf } from '../../src/notes/place'
 import type { Rule } from '../../src/push/protocol'
 import { reminderText } from '../../src/push/reminderText'
 import { CRYPTO_META_KEY, sealForPhones, type CryptoConfig } from '../../src/sync/seal'
@@ -242,6 +244,21 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
   const loadExercises = async () => {
     const meta = (await readRow<{ value?: SpokenExercise[] }>(db, sub, 'meta', 'workoutExercises')).value
     return (Array.isArray(meta?.value) && meta.value.length ? meta.value : DEFAULT_SPOKEN_EXERCISES).filter((e) => !e.hidden)
+  }
+  /** The note folders, as synced (not when sealed). */
+  const loadFolders = async (): Promise<Folder[]> => {
+    const { results } = await db
+      .prepare(`SELECT data FROM items WHERE account = ?1 AND tbl = 'folders' AND data IS NOT NULL`)
+      .bind(sub)
+      .all<{ data: string }>()
+    return results
+      .map((r) => JSON.parse(r.data) as Folder)
+      .filter((f) => typeof f?.id === 'string' && typeof f.name === 'string' && typeof f.area === 'string')
+  }
+  /** The sections hidden in the app (their notes' places are not offered). */
+  const loadHidden = async (): Promise<string[]> => {
+    const value = (await readRow<{ value?: unknown }>(db, sub, 'meta', 'hiddenModules')).value?.value
+    return Array.isArray(value) ? value.filter((m): m is string => typeof m === 'string') : []
   }
   // The words the + page learned a category for (sealed: unknown, so the app's own words).
   const loadLearned = async (): Promise<LearnedWords> => {
@@ -505,8 +522,12 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
           if (added) await save('notes', list.note.id, { ...list.note, content: doc, text: docText(doc), updatedAt: createdAt }, list.updated)
           continue
         }
-        const row = { id, area: 'notebook', folderId: null, title: n.title, content: noteDoc(n), text: noteText(n) }
+        // In the folder or section said ("σημείωση React: …"); sealed, the folders are not known.
+        const place = sealed ? null : placeOf(n.title, await loadFolders(), await loadHidden())
+        const note = place ? { ...n, title: place.title } : n
+        const row = { id, area: place?.area ?? 'notebook', folderId: place?.folderId ?? null, title: note.title, content: noteDoc(note), text: noteText(note) }
         await save('notes', id, { ...row, createdAt, updatedAt: createdAt })
+        if (place) written[written.length - 1] = { ...item, note: { ...note, where: place.where } }
       }
     }
     const name = (id: string | undefined) => labelOf(accounts, id ?? usual)

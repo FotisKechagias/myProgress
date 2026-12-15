@@ -34,6 +34,7 @@ beforeEach(async () => {
     db.workouts.clear(),
     db.bibleReads.clear(),
     db.notes.clear(),
+    db.folders.clear(),
     db.journal.clear(),
     db.meals.clear(),
     db.mealPlan.clear(),
@@ -366,5 +367,22 @@ describe('a day said by its date, and the time an expense was paid', () => {
     ])
     await writeSentence(parseSentence('στις 1/12 έργο 2 ώρες', DEFAULT_SPOKEN_ACCOUNTS, undefined, {}, '2026-12-15'), 'revolut', [], at)
     expect(await db.service.get('2026-12-01')).toMatchObject({ minutes: 120 })
+  })
+})
+describe('a note said with its folder', () => {
+  it('goes into that folder, its title without it; else the notebook', async () => {
+    await db.folders.put({ id: 'react', area: 'programming', name: 'React', parentId: null, createdAt: 1 })
+    await writeSentence(sentence('σημείωση React: τα hooks τρέχουν με σειρά'), 'revolut', [], NOW)
+    await writeSentence(sentence('σημείωση στα ξεκινήματα: Μαρία, Πέμπτη'), 'revolut', [], NOW)
+    await writeSentence(sentence('σημείωση στα ξεκινήματα: Νίκος'), 'revolut', ['jw'], NOW)
+    const notes = await db.notes.toArray()
+    expect(notes.map(({ area, folderId, title }) => ({ area, folderId, title }))).toEqual(
+      expect.arrayContaining([
+        { area: 'programming', folderId: 'react', title: 'Τα hooks τρέχουν με σειρά' },
+        { area: 'jw-starts', folderId: null, title: 'Μαρία, Πέμπτη' },
+        { area: 'notebook', folderId: null, title: 'Στα ξεκινήματα: Νίκος' },
+      ]),
+    )
+    expect(notes).toHaveLength(3)
   })
 })

@@ -300,6 +300,21 @@ describe('what Siri hears', () => {
     ])
   })
 
+  it('a note said with its folder goes there; a hidden section is not offered', async () => {
+    const key = await newKey()
+    await pushRow('folders', 'react', { id: 'react', area: 'programming', name: 'React', parentId: null, createdAt: 1 })
+    expect((await say(key, 'sentence', 'σημείωση React: τα hooks τρέχουν με σειρά')).text).toBe(
+      'Έγραψα: σημείωση «Τα hooks τρέχουν με σειρά» (Προγραμματισμός · React).',
+    )
+    await pushRow('meta', 'hiddenModules', { key: 'hiddenModules', value: ['jw'] })
+    expect((await say(key, 'sentence', 'σημείωση στα ξεκινήματα: Νίκος')).text).toBe('Έγραψα: σημείωση «Στα ξεκινήματα: Νίκος».')
+    const notes = (await rows('notes')).sort((a, b) => Number(a.createdAt) - Number(b.createdAt))
+    expect(notes).toMatchObject([
+      { area: 'programming', folderId: 'react', title: 'Τα hooks τρέχουν με σειρά' },
+      { area: 'notebook', folderId: null, title: 'Στα ξεκινήματα: Νίκος' },
+    ])
+  })
+
   it('a list said again by its name is added to, not made twice; what is there and not ticked is not added twice', async () => {
     const key = await newKey()
     await say(key, 'sentence', 'ψώνια γάλα και αυγά')

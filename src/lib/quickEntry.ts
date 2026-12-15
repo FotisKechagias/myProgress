@@ -24,6 +24,7 @@ import { addDays, nowTime, toKey } from './date'
 import type { JournalDay } from './journal'
 import { addToList } from '../notes/addToList'
 import type { Note } from '../notes/model'
+import { placeOf } from '../notes/place'
 import { readValue, writeValue } from './storage'
 import { normalize } from '../siri/words'
 
@@ -115,6 +116,7 @@ export async function writeSentence(
     db.workouts,
     db.bibleReads,
     db.notes,
+    db.folders,
     db.journal,
     db.meals,
     db.mealPlan,
@@ -234,14 +236,16 @@ export async function writeSentence(
         if (before) listsBefore.push(before)
         else created.notes.push(listId)
       } else if (item.kind === 'note') {
-        // In the notebook, at its top level.
+        // In the folder or section said ("σημείωση React: …"), else at the notebook's top level.
+        const place = placeOf(item.note.title, await db.folders.toArray(), hidden)
+        const note = place ? { ...item.note, title: place.title } : item.note
         await db.notes.add({
           id,
-          area: 'notebook',
-          folderId: null,
-          title: item.note.title,
-          content: noteDoc(item.note),
-          text: noteText(item.note),
+          area: place?.area ?? 'notebook',
+          folderId: place?.folderId ?? null,
+          title: note.title,
+          content: noteDoc(note),
+          text: noteText(note),
           createdAt: now.getTime(),
           updatedAt: now.getTime(),
         })
