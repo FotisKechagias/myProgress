@@ -22,6 +22,8 @@ import {
 } from '../siri/phrases'
 import { addDays, nowTime, toKey } from './date'
 import type { JournalDay } from './journal'
+import { addToList } from '../notes/addToList'
+import type { Note } from '../notes/model'
 import { readValue, writeValue } from './storage'
 
 /** The section each kind of entry belongs to: one that is hidden takes none. The day's mood belongs to none. */
@@ -88,6 +90,8 @@ export async function writeSentence(
   const serviceBefore = new Map<string, number | undefined>()
   let journalBefore: { had: JournalDay | undefined } | null = null
   const prioritiesBefore = new Map<string, unknown>()
+  // Lists added to: as they were.
+  const listsBefore: Note[] = []
 
   const tables = [
     db.transactions,
@@ -211,6 +215,11 @@ export async function writeSentence(
         const fresh = chapters.filter((_, i) => !before[i])
         await db.bibleReads.bulkPut(fresh.map((chapter) => ({ chapter, date })))
         created.bibleReads.push(...fresh)
+      } else if (item.kind === 'note' && item.note.lines) {
+        // A list: added to the notebook's list of that name, or a new one.
+        const { id: listId, before } = await addToList(item.note.title, item.note.lines, now.getTime())
+        if (before) listsBefore.push(before)
+        else created.notes.push(listId)
       } else if (item.kind === 'note') {
         // In the notebook, at its top level.
         await db.notes.add({
@@ -263,6 +272,7 @@ export async function writeSentence(
       await db.workouts.bulkDelete(created.workouts)
       await db.bibleReads.bulkDelete(created.bibleReads)
       await db.notes.bulkDelete(created.notes)
+      await db.notes.bulkPut(listsBefore)
       for (const [key, entry] of planBefore) {
         if (entry) await db.mealPlan.put(entry)
         else await db.mealPlan.delete(key)

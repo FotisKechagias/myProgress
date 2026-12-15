@@ -1,13 +1,28 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
+import { checklistDoc } from '../notes/model'
 import { applyInbox, type InboxItem } from './inbox'
 
 beforeEach(async () => {
-  await Promise.all([db.inbox.clear(), db.service.clear(), db.journal.clear(), db.meals.clear(), db.mealPlan.clear(), db.meta.clear()])
+  await Promise.all([db.inbox.clear(), db.service.clear(), db.journal.clear(), db.meals.clear(), db.mealPlan.clear(), db.meta.clear(), db.notes.clear()])
 })
 
 describe('the inbox', () => {
+  it("adds Siri's list lines to the list of that name, or makes it", async () => {
+    await db.notes.add({ id: 'n1', area: 'notebook', folderId: 'f', title: 'Ψώνια', content: checklistDoc(['Γάλα']), text: 'Γάλα', createdAt: 1, updatedAt: 1 })
+    const items = [
+      { id: 'a', kind: 'list', title: 'ψώνια', lines: ['Αυγά', ' '], createdAt: 1 },
+      { id: 'b', kind: 'list', title: 'Σπίτι', lines: ['Λάμπες'], createdAt: 2 },
+      { id: 'c', kind: 'list', title: 'Τίποτα', lines: [], createdAt: 3 },
+    ]
+    await db.inbox.bulkPut(items as never[])
+    expect(await applyInbox(10)).toBe(3)
+    expect(await db.notes.get('n1')).toMatchObject({ text: 'Γάλα\nΑυγά', updatedAt: 10, folderId: 'f' })
+    const notes = await db.notes.toArray()
+    expect(notes.map((n) => n.title).sort()).toEqual(['Σπίτι', 'Ψώνια'])
+  })
+
   it("adds Siri's mood and energy to the day, in the order said, keeping the rest", async () => {
     await db.journal.put({ date: '2026-12-01', mood: 2, note: 'Καλή προπόνηση', updatedAt: 1 })
     const items: InboxItem[] = [

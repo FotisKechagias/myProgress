@@ -7,6 +7,23 @@ import { entryCount, frequentItems, isWritable, rememberItems, writeSentence } f
 const NOW = new Date(2026, 11, 11, 18, 30)
 const sentence = (text: string) => parseSentence(text, DEFAULT_SPOKEN_ACCOUNTS)
 
+describe('a list said by the name of one there is', () => {
+  it('is added to, not made twice; «Αναίρεση» puts it back as it was', async () => {
+    const at = new Date(2026, 11, 13, 10, 0)
+    await writeSentence(sentence('ψώνια γάλα και αυγά'), 'revolut', [], at)
+    const undo = await writeSentence(sentence('πρόσθεσε ψωμί στα ψώνια και καφές 3'), 'revolut', [], new Date(2026, 11, 13, 11, 0))
+    let notes = await db.notes.toArray()
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toMatchObject({ title: 'Ψώνια', text: 'Γάλα\nΑυγά\nΨωμί' })
+    expect(await db.transactions.count()).toBe(1)
+    await undo()
+    notes = await db.notes.toArray()
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toMatchObject({ text: 'Γάλα\nΑυγά', updatedAt: at.getTime() })
+    expect(await db.transactions.count()).toBe(0)
+  })
+})
+
 beforeEach(async () => {
   await Promise.all([
     db.transactions.clear(),

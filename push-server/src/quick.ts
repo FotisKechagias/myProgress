@@ -44,6 +44,7 @@ import {
 } from '../../src/siri/phrases'
 import { budgetStatus, limitText } from '../../src/finance/limit'
 import type { ReadingPlan } from '../../src/jw/books'
+import { docText, hasList, sameTitle, withLines } from '../../src/notes/listLines'
 import type { Rule } from '../../src/push/protocol'
 import { reminderText } from '../../src/push/reminderText'
 import { CRYPTO_META_KEY, sealForPhones, type CryptoConfig } from '../../src/sync/seal'
@@ -280,6 +281,22 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const status = budgetStatus(spent, limit)
     return status.level === 'ok' ? null : limitText(status, formatEuros)
   }
+  /** The notebook's newest list with that title, as synced (not when sealed). */
+  const findList = async (title: string) => {
+    const { results } = await db
+      .prepare(
+        `SELECT data, updated FROM items WHERE account = ?1 AND tbl = 'notes' AND data IS NOT NULL
+         AND json_extract(data, '$.area') = 'notebook'`,
+      )
+      .bind(sub)
+      .all<{ data: string; updated: number }>()
+    return (
+      results
+        .map((r) => ({ note: JSON.parse(r.data) as { id: string; title?: unknown; content?: unknown; updatedAt?: number }, updated: r.updated }))
+        .filter(({ note }) => typeof note.title === 'string' && sameTitle(note.title, title) && hasList(note.content))
+        .sort((a, b) => (b.note.updatedAt ?? 0) - (a.note.updatedAt ?? 0))[0] ?? null
+    )
+  }
   /** Field service adds to the day's row; sealed, it waits in the inbox. */
   const addService = async (day: string, minutes: number) => {
     if (sealed) {
@@ -461,6 +478,17 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
         if (added) written.push({ ...item, priority: { ...item.priority, texts: list.slice(-added).map((p) => p.text) } })
       } else if (item.kind === 'note') {
         const n = item.note
+        // A list goes into the list of that name if there is one; sealed, a phone does it (the inbox).
+        if (n.lines && sealed) {
+          await save('inbox', id, { id, kind: 'list', title: n.title, lines: n.lines, createdAt })
+          continue
+        }
+        const list = n.lines ? await findList(n.title) : null
+        if (list && n.lines) {
+          const { doc, added } = withLines(list.note.content, n.lines)
+          if (added) await save('notes', list.note.id, { ...list.note, content: doc, text: docText(doc), updatedAt: createdAt }, list.updated)
+          continue
+        }
         const row = { id, area: 'notebook', folderId: null, title: n.title, content: noteDoc(n), text: noteText(n) }
         await save('notes', id, { ...row, createdAt, updatedAt: createdAt })
       }

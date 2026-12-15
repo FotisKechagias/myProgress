@@ -47,6 +47,7 @@ import {
 } from '../siri/phrases'
 import { examplesFor } from '../siri/examples'
 import { exercisesStore } from '../workout/exercises'
+import { hasList, sameTitle } from '../notes/listLines'
 
 const LAST_ACCOUNT_KEY = 'lastAccount'
 const DAYS = ['Σήμερα', 'Χθες', 'Προχθές']
@@ -82,6 +83,11 @@ export default function QuickEntryPage() {
     const [budgets, list] = await Promise.all([getBudgets(), transactionsBetween(toKey(addMonths(now, -1)), toKey(endOfMonth(now)))])
     return { budgets, list }
   }, [])
+  // The notebook's lists: a list said by their name is added to (the + page says which).
+  const listTitles = useLiveQuery(
+    async () => (await db.notes.where('area').equals('notebook').toArray()).filter((n) => hasList(n.content)).map((n) => n.title),
+    [],
+  )
   const [open, setOpen] = useState<string | null>(null)
   const accounts = useAccounts()
   const [text, setText] = useState('')
@@ -276,7 +282,9 @@ export default function QuickEntryPage() {
         return {
           art: 'notebook',
           title: n.title,
-          meta: n.lines ? `Λίστα · ${n.lines.join(', ')}` : 'Σημείωση στο Σημειωματάριο',
+          meta: n.lines
+            ? `${listTitles?.some((t) => sameTitle(t, n.title)) ? 'Στη λίστα που έχεις' : 'Νέα λίστα'} · ${n.lines.join(', ')}`
+            : 'Σημείωση στο Σημειωματάριο',
         }
       }
       case 'priority': {

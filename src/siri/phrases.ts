@@ -360,9 +360,10 @@ const isDepositWord = (t: Token) => /^(καταθεσ|κατεθεσ)/.test(t.no
 const isWithdrawalWord = (t: Token) => t.norm.startsWith('αναληψ') || t.norm === 'atm' || t.norm === 'ατμ'
 const isTransferWord = (t: Token) =>
   isWithdrawalWord(t) || isDepositWord(t) || (t.norm.startsWith('μεταφορ') && !t.norm.startsWith('μεταφορικ'))
-/** "έβαλα 200 στη Revolut": money put in an account (not "έβαλα βενζίνη 40"). */
+const PUT_WORDS = new Set(['εβαλα', 'εβαλαμε', 'βαλε'])
+/** "έβαλα 200 στη Revolut", "βάλε 20 στη Revolut": money put in an account (not "έβαλα βενζίνη 40"). */
 const isPutIn = (list: Token[], accounts: SpokenAccount[]) =>
-  list.some((t) => t.norm === 'εβαλα' || t.norm === 'εβαλαμε') &&
+  list.some((t) => PUT_WORDS.has(t.norm)) &&
   accounts.some((a) => {
     const words = normalize(a.label).split(/\s+/)
     return list.some((_, i) => TO_WORDS.has(list[i - 1]?.norm ?? '') && words.every((w, j) => list[i + j]?.norm === w))
@@ -378,7 +379,7 @@ export function parseTransfer(text: string, accounts: SpokenAccount[]): SpokenTr
   if (amount === null || amount <= 0 || amount > 100_000_000) return null
   const withdrawal = list.some(isWithdrawalWord)
   // Money put in an account: from cash, unless said where from.
-  const deposit = !withdrawal && list.some((t) => isDepositWord(t) || t.norm === 'εβαλα' || t.norm === 'εβαλαμε')
+  const deposit = !withdrawal && list.some((t) => isDepositWord(t) || PUT_WORDS.has(t.norm))
   // Accounts named, in order, with the word before each ("από", "στα").
   const named: { id: string; at: number; before?: string }[] = []
   for (const a of accounts) {
@@ -770,12 +771,61 @@ export interface SpokenNote {
   title: string
   /** The note's text past its title, when the title had to be cut. */
   body?: string
-  /** A list to tick off ("ψώνια …", "λίστα …"). */
+  /** A list to tick off ("ψώνια …", "λίστα …", "πρόσθεσε γάλα στα ψώνια"): added to the list of that title if there is one. */
   lines?: string[]
 }
 
 const NOTE_WORDS = [['σημειωση'], ['σημειωσε'], ['σημειωσου'], ['να', 'θυμηθω'], ['θυμησου']]
 const LIST_WORDS: Record<string, string> = { ψωνια: 'Ψώνια', λιστα: 'Λίστα' }
+const ADD_VERBS = new Set(['προσθεσε', 'βαλε'])
+const INTO_WORDS = new Set(['στα', 'στη', 'στην', 'στο'])
+const listLines = (text: string) =>
+  text
+    .replace(/^\s*:\s*/, '')
+    .split(/\s*(?:[;\n+]|,|\s(?:και|κι)\s)\s*/iu)
+    .map((l) => l.trim().replace(/[.]+$/, ''))
+    .filter(Boolean)
+    .map(capitalize)
+
+/**
+ * "πρόσθεσε γάλα και αυγά στα ψώνια", "βάλε μπαταρίες στη λίστα", "πρόσθεσε στη λίστα για ψώνια γάλα", "βάλε λάμπες
+ * στη λίστα για το σπίτι". "Στη λίστα" alone is the shopping list. Not money: "βάλε 20 στη Revolut".
+ */
+function listAddOf(words: string[], norm: string[]): (SpokenNote & { tail?: string }) | null {
+  if (!ADD_VERBS.has(norm[0])) return null
+  for (let i = 1; i < norm.length; i++) {
+    if (!INTO_WORDS.has(norm[i]) || (norm[i + 1] !== 'ψωνια' && norm[i + 1] !== 'λιστα')) continue
+    const before = words.slice(1, i)
+    // "πρόσθεσε γάλα στα ψώνια και καφές 3": after the list, at "και" or a comma, the sentence goes on.
+    let end = words.length
+    if (before.length) {
+      for (let k = i + 2; k < words.length; k++) {
+        if (/^(και|κι)$/.test(norm[k]) || /,$/.test(words[k - 1])) {
+          end = k
+          break
+        }
+      }
+    }
+    const tail = words.slice(end).join(' ').replace(/^(και|κι)\s+/iu, '').trim()
+    words = words.slice(0, end)
+    norm = norm.slice(0, end)
+    let j = i + 2
+    let title = 'Ψώνια'
+    if (norm[i + 1] === 'λιστα') {
+      if (norm[j] === 'για' || norm[j] === 'των') j++
+      else if (norm[j] === 'με' && /^(τα|τισ|τουσ)$/.test(norm[j + 1] ?? '')) j += 2
+      while (j < norm.length && /^(το|τα|τη|την|τον|τουσ|τισ)$/.test(norm[j]) && before.length) j++
+      // With what to add before it, all after is the list's name; else its first word, and the rest is added.
+      const name = before.length ? words.slice(j) : words.slice(j, j + 1)
+      if (name.length) title = capitalize(name.join(' ').replace(/[.:,]+$/, ''))
+      if (!before.length) j++
+    }
+    const lines = listLines(before.length ? before.join(' ') : words.slice(j).join(' '))
+    if (!lines.length || hasMoney(tokens(lines.join(' ')))) return null
+    return { title: normalize(title.replace(/[,.]+$/, '')) === 'ψωνια' ? 'Ψώνια' : title.replace(/[,.]+$/, ''), lines, ...(tail ? { tail } : {}) }
+  }
+  return null
+}
 /** Where the sentence is split into parts; kept, so a note keeps its words as said. */
 const SEPARATOR = /(\s*(?:[;\n+]|,(?!\d)|\s(?:και|κι|επίσης)\s)\s*)/iu
 
@@ -788,10 +838,14 @@ function noteTitle(text: string): SpokenNote {
 }
 
 /** The note a part begins ("σημείωση …"), with the rest of the sentence; null if it begins none. */
-function noteOf(rest: string): SpokenNote | null {
+function noteOf(rest: string): (SpokenNote & { tail?: string }) | null {
   if (isReminder(tokens(rest))) return null
   const words = rest.trim().split(/\s+/)
   const norm = words.map((w) => normalize(w.replace(/[^\p{L}\p{N}]/gu, '')))
+  const added = listAddOf(words, norm)
+  if (added) return added
+  // "ιδέα: εφαρμογή για συνταγές": a note, as said.
+  if (norm[0] === 'ιδεα' && words.length > 1 && !hasMoney(tokens(rest))) return noteTitle(rest.trim())
   const lead = NOTE_WORDS.find((l) => l.every((w, i) => norm[i] === w))
   if (lead) {
     const text = words
@@ -801,19 +855,26 @@ function noteOf(rest: string): SpokenNote | null {
       .replace(/^(ότι|οτι|πως|πώς)\s+/iu, '')
     return text ? noteTitle(text) : null
   }
-  const list = LIST_WORDS[norm[0]]
+  let list = LIST_WORDS[norm[0]]
   if (!list) return null
-  const after = words.slice(1).join(' ')
+  // "λίστα ψώνια …", "λίστα για ψώνια …": the shopping list.
+  const shopping = norm[0] === 'λιστα' ? (norm[1] === 'ψωνια' ? 2 : norm[1] === 'για' && norm[2] === 'ψωνια' ? 3 : 0) : 0
+  if (shopping) list = 'Ψώνια'
+  let after = words.slice(shopping || 1).join(' ')
+  // "λίστα για το σπίτι: λάμπες, μπαταρίες": its name up to the colon.
+  const colonAt = after.indexOf(':')
+  if (norm[0] === 'λιστα' && !shopping && colonAt > 0) {
+    const name = after.slice(0, colonAt).trim().split(/\s+/)
+    while (name.length && /^(για|των|με|το|τα|τη|την|τις|τους)$/iu.test(name[0])) name.shift()
+    if (name.length) list = capitalize(name.join(' '))
+    after = after.slice(colonAt)
+  }
   const colon = /^\s*:/.test(after) || /:$/.test(words[0])
-  const lines = after
-    .replace(/^\s*:\s*/, '')
-    .split(/\s*(?:[;\n+]|,|\s(?:και|κι)\s)\s*/iu)
-    .map((l) => l.trim().replace(/[.]+$/, ''))
-    .filter(Boolean)
+  const lines = listLines(after)
   // "ψώνια 30" and "ψώνια σκλαβενίτης 45 και καφές 3" are money; "ψώνια γάλα και αυγά" or "ψώνια: γάλα" a list.
   const priced = tokens(lines[0] ?? '').some((t) => isInt(t) || DECIMAL.test(t.norm))
-  if (hasMoney(tokens(after)) || !lines.length || (!colon && (lines.length < 2 || priced))) return null
-  return { title: list, lines: lines.map(capitalize) }
+  if (hasMoney(tokens(after)) || !lines.length || (!colon && !shopping && (lines.length < 2 || priced))) return null
+  return { title: list, lines }
 }
 
 /** The editor's document of a note (TipTap JSON, as notes/model.ts writes it). */
@@ -1205,8 +1266,11 @@ export function parseSentence(
     const found = noteOf(rest)
     const priority = found ? null : priorityOf(rest)
     if (!found && !priority) continue
-    note = found ? { kind: 'note', said: rest.trim(), note: found } : { kind: 'priority', said: rest.trim(), priority: priority! }
-    text = parts.slice(0, Math.max(0, i - 1)).join('')
+    // "πρόσθεσε γάλα στα ψώνια και καφές 3": the list, and the rest of the sentence after it.
+    const { tail, ...said } = found ?? {}
+    const own = tail ? rest.trim().slice(0, rest.trim().length - tail.length).replace(/[\s,]*(και|κι)?\s*$/iu, '') : rest.trim()
+    note = found ? { kind: 'note', said: own, note: said as SpokenNote } : { kind: 'priority', said: rest.trim(), priority: priority! }
+    text = [parts.slice(0, Math.max(0, i - 1)).join(''), tail].filter(Boolean).join(', ')
     break
   }
   let daysAgo = 0
@@ -1349,7 +1413,7 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
         }
         case 'note':
           return item.note.lines
-            ? `λίστα «${item.note.title}» με ${item.note.lines.length === 1 ? '1 πράγμα' : `${item.note.lines.length} πράγματα`}`
+            ? `λίστα «${item.note.title}»: ${item.note.lines.join(', ')}`
             : `σημείωση «${item.note.title}»`
         default:
           return ''

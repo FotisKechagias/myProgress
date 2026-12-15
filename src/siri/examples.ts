@@ -20,6 +20,7 @@ export const SENTENCE_EXAMPLES: SentenceExample[] = [
   { text: 'σε 20 λεπτά φούρνος', kind: 'υπενθυμίσεις', module: 'calendar' },
   { text: '40 κάμψεις σε 10 λεπτά', kind: 'προπονήσεις', module: 'workout' },
   { text: 'σημείωση: πάρε γάλα', kind: 'σημειώσεις', module: 'notes' },
+  { text: 'πρόσθεσε ψωμί στα ψώνια', kind: 'λίστες', module: 'notes' },
   { text: 'διάθεση καλή', kind: 'διάθεση' },
   { text: 'αύριο βραδινό μουσακάς', kind: 'πρόγραμμα φαγητού', module: 'diet' },
   { text: 'προτεραιότητα: γυμναστική 3 φορές', kind: 'προτεραιότητες της εβδομάδας' },

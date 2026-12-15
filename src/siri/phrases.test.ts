@@ -499,7 +499,7 @@ describe('a note', () => {
     expect(said('ψώνια σκλαβενίτης 45 και καφές 3')).toEqual(['expense', 'expense'])
     expect(said('ψώνια 30 ευρώ, γάλα')).toEqual(['expense', 'unknown'])
     const item = parseSentence('ψώνια γάλα, αυγά', accounts).items[0]
-    expect(sentenceText([item], () => '')).toBe('λίστα «Ψώνια» με 2 πράγματα')
+    expect(sentenceText([item], () => '')).toBe('λίστα «Ψώνια»: Γάλα, Αυγά')
     expect(item.kind === 'note' && noteDoc(item.note)).toEqual(checklistDoc(['Γάλα', 'Αυγά']))
   })
 })
@@ -997,5 +997,44 @@ describe('times and days as people say them', () => {
     // Not a reminder, or with its day: as said.
     expect(at('στις 9 σύσκεψη', '22:30')).toEqual([null, '09:00'])
     expect(at('θύμισέ μου αύριο στις 9 γιατρός', '22:30')).toEqual([{ inDays: 1 }, '09:00'])
+  })
+})
+
+describe('lists added to by voice', () => {
+  const said = (text: string) => parseSentence(text, accounts).items
+  const note = (text: string) => {
+    const item = said(text)[0]
+    return item.kind === 'note' ? item.note : null
+  }
+  it('«πρόσθεσε … στα ψώνια», «βάλε … στη λίστα για …», «στη λίστα» alone is the shopping list', () => {
+    expect(note('πρόσθεσε γάλα στα ψώνια')).toEqual({ title: 'Ψώνια', lines: ['Γάλα'] })
+    expect(note('βάλε αυγά και ψωμί στη λίστα για ψώνια')).toEqual({ title: 'Ψώνια', lines: ['Αυγά', 'Ψωμί'] })
+    expect(note('πρόσθεσε στη λίστα ψώνια μπαταρίες')).toEqual({ title: 'Ψώνια', lines: ['Μπαταρίες'] })
+    expect(note('βάλε λάμπες στη λίστα για το σπίτι')).toEqual({ title: 'Σπίτι', lines: ['Λάμπες'] })
+    expect(note('πρόσθεσε γάλα στη λίστα')).toEqual({ title: 'Ψώνια', lines: ['Γάλα'] })
+    expect(note('λίστα ψώνια γάλα και αυγά')).toEqual({ title: 'Ψώνια', lines: ['Γάλα', 'Αυγά'] })
+  })
+  it('the sentence goes on after the list', () => {
+    const items = said('πρόσθεσε γάλα, αυγά και ψωμί στα ψώνια και καφές 3')
+    expect(items.map((i) => i.kind)).toEqual(['expense', 'note'])
+    expect(items[1]).toMatchObject({ said: 'πρόσθεσε γάλα, αυγά και ψωμί στα ψώνια', note: { lines: ['Γάλα', 'Αυγά', 'Ψωμί'] } })
+  })
+  it('not a list: money into an account, the week’s priorities, a reminder', () => {
+    expect(said('βάλε 20 στη Revolut')[0]).toMatchObject({ kind: 'transfer', transfer: { amount: 2000, from: 'cash', to: 'revolut' } })
+    expect(said('πρόσθεσε προτεραιότητα γυμναστική')[0].kind).toBe('priority')
+    expect(said('βάλε ξυπνητήρι αύριο στις 7')[0].kind).toBe('event')
+  })
+  it('«ιδέα: …» is a note as said', () => {
+    expect(note('ιδέα: εφαρμογή για συνταγές')).toEqual({ title: 'Ιδέα: εφαρμογή για συνταγές' })
+  })
+})
+
+describe('a list by its name', () => {
+  it('«λίστα για το σπίτι: λάμπες, μπαταρίες»', () => {
+    expect(parseSentence('λίστα για το σπίτι: λάμπες, μπαταρίες', accounts).items[0]).toMatchObject({
+      kind: 'note',
+      note: { title: 'Σπίτι', lines: ['Λάμπες', 'Μπαταρίες'] },
+    })
+    expect(parseSentence('λίστα: γάλα, αυγά', accounts).items[0]).toMatchObject({ note: { title: 'Λίστα', lines: ['Γάλα', 'Αυγά'] } })
   })
 })
