@@ -16,7 +16,17 @@ import { addDays, addMonths, endOfMonth, formatDayMonth, formatDayMonthNumeric, 
 import { getPriorities, mondayKey } from '../lib/priorities'
 import { haptic } from '../lib/haptics'
 import { getHiddenModules } from '../lib/hiddenModules'
-import { entryCount, frequentItems, isHiddenKind, isWritable, rememberItems, writeSentence } from '../lib/quickEntry'
+import {
+  completions,
+  entryCount,
+  frequentItems,
+  isHiddenKind,
+  isWritable,
+  rememberItems,
+  typingPart,
+  writeSentence,
+  writtenItems,
+} from '../lib/quickEntry'
 import { readValue, writeValue } from '../lib/storage'
 import { showToast } from '../lib/toast'
 import { useGoBack } from '../lib/useGoBack'
@@ -94,6 +104,7 @@ export default function QuickEntryPage() {
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<AccountId>(() => readValue(LAST_ACCOUNT_KEY) ?? 'revolut')
   const [frequent] = useState(() => frequentItems(8))
+  const [written] = useState(() => writtenItems(30))
   const goBack = useGoBack('/')
   const input = useRef<HTMLTextAreaElement>(null)
   // The box grows with what is written, and no more: the rows to be written stay above the keyboard.
@@ -148,7 +159,15 @@ export default function QuickEntryPage() {
   const examples = examplesFor(hidden)
   // The user's own, once there are some (still understood, and not of a hidden section); else the examples.
   const own = frequent.filter((said) => resolveReading(parseSentence(said, choices, exercises, learned), plan, today, read).items.every((i) => isWritable(i, hidden))).slice(0, 6)
-  const chips = own.length ? own : examples.map((e) => e.text)
+  // "καφ" → "καφές 3,50": what was written before, to finish the part being typed (still understood, and not of a
+  // hidden section).
+  const { before, part } = typingPart(text)
+  const finish = typing
+    ? completions(part, written, 10)
+        .filter((said) => resolveReading(parseSentence(said, choices, exercises, learned), plan, today, read).items.every((i) => isWritable(i, hidden)))
+        .slice(0, 3)
+    : []
+  const chips = finish.length ? finish : own.length ? own : examples.map((e) => e.text)
 
   function row(item: SentenceItem): Row {
     if (item.kind === 'unknown')
@@ -350,14 +369,17 @@ export default function QuickEntryPage() {
           />
           {chips.length > 0 && (
             <>
-              <p className="quick-caption">{typing ? 'Πρόσθεσε' : own.length ? 'Συχνά' : 'Για παράδειγμα'}</p>
+              <p className="quick-caption">{finish.length ? 'Συμπλήρωσε' : typing ? 'Πρόσθεσε' : own.length ? 'Συχνά' : 'Για παράδειγμα'}</p>
               <div className="quick-examples">
                 {chips.map((said) => (
                   <button
                     key={said}
                     type="button"
                     className="quick-example"
-                    onClick={() => setText((t) => (t.trim() ? `${t.trim()} και ${said}` : said))}
+                    onClick={() => {
+                      setText((t) => (finish.length ? `${before}${said}` : t.trim() ? `${t.trim()} και ${said}` : said))
+                      input.current?.focus()
+                    }}
                   >
                     {said}
                   </button>

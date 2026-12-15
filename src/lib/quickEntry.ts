@@ -25,6 +25,7 @@ import type { JournalDay } from './journal'
 import { addToList } from '../notes/addToList'
 import type { Note } from '../notes/model'
 import { readValue, writeValue } from './storage'
+import { normalize } from '../siri/words'
 
 /** The section each kind of entry belongs to: one that is hidden takes none. The day's mood belongs to none. */
 export const ITEM_MODULE: Record<Exclude<SentenceItem['kind'], 'unknown'>, ModuleId | null> = {
@@ -352,4 +353,34 @@ export function frequentItems(count = 6, now = Date.now()): string[] {
   )
   for (const u of ranked) if (picked.size < count) picked.add(u)
   return ranked.filter((u) => picked.has(u)).map((u) => u.said)
+}
+/** Each part written before, once, the most used lately first: what typing can finish. */
+export function writtenItems(count = 30, now = Date.now()): string[] {
+  const score = (u: Used) => u.count / (1 + (now - u.last) / WEEK)
+  return readUsed()
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, count)
+    .map((u) => u.said)
+}
+
+/** "καφές 3 και νε": what is typed before the part being typed ("καφές 3 και "), and that part ("νε"). */
+export function typingPart(text: string): { before: string; part: string } {
+  const at = /^([\s\S]*(?:,(?!\d)|;|\+|\n|\s(?:και|κι)\s))([\s\S]*)$/iu.exec(text)
+  return at ? { before: at[1], part: at[2] } : { before: '', part: text }
+}
+
+/**
+ * "καφ" → the parts written before that begin with it ("καφές 3,50"), then those with a word that does ("νε" → "2
+ * ποτήρια νερό"), as typed then; none for one letter, or once a number is typed (an amount of its own).
+ */
+export function completions(part: string, items: string[], count = 3): string[] {
+  const typed = normalize(part.trim().replace(/\s+/g, ' '))
+  if (typed.length < 2 || /\d/.test(typed)) return []
+  const others = items.filter((said) => normalize(said) !== typed)
+  const starts = others.filter((said) => normalize(said).startsWith(typed))
+  // A word of its own, not "με" or "τη".
+  const inside = others.filter(
+    (said) => !starts.includes(said) && normalize(said).split(/[\s,]+/).some((w, i) => i > 0 && w.length >= 3 && w.startsWith(typed)),
+  )
+  return [...starts, ...inside].slice(0, count)
 }

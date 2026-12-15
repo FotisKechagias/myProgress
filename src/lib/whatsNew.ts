@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.23.0',
+    things: [
+      {
+        art: 'sparkles',
+        title: 'Συμπληρώνει ό,τι γράφεις',
+        text: 'Στο + γράψε «καφ» και πάτα «καφές 3,50» από όσα έχεις γράψει· μετά «και νε» για «2 ποτήρια νερό». Συμπληρώνει τη λέξη, δεν την προσθέτει δεύτερη φορά.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '1.22.0',
     things: [
       {

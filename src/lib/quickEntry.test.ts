@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
 import { DEFAULT_SPOKEN_ACCOUNTS, parseSentence } from '../siri/phrases'
-import { entryCount, frequentItems, isWritable, rememberItems, writeSentence } from './quickEntry'
+import { completions, entryCount, frequentItems, isWritable, rememberItems, typingPart, writeSentence, writtenItems } from './quickEntry'
 
 const NOW = new Date(2026, 11, 11, 18, 30)
 const sentence = (text: string) => parseSentence(text, DEFAULT_SPOKEN_ACCOUNTS)
@@ -314,5 +314,32 @@ describe('what is written often', () => {
   it('a broken store offers nothing instead of failing', () => {
     store.set('quickFrequent', '{oops')
     expect(frequentItems()).toEqual([])
+  })
+})
+describe('finishing the part being typed', () => {
+  it('the part after the last «και» or comma', () => {
+    expect(typingPart('καφ')).toEqual({ before: '', part: 'καφ' })
+    expect(typingPart('νερό 2 και καφ')).toEqual({ before: 'νερό 2 και ', part: 'καφ' })
+    expect(typingPart('νερό 2, έρ')).toEqual({ before: 'νερό 2,', part: ' έρ' })
+    expect(typingPart('καφές 3,5')).toEqual({ before: '', part: 'καφές 3,5' })
+  })
+
+  it('what was written before that begins with it, without accents; not once a number is typed', () => {
+    const items = ['καφές 3,50', 'έργο 1 ώρα', 'Καφές με τη Μαρία 4', 'νερό 2']
+    expect(completions('καφ', items)).toEqual(['καφές 3,50', 'Καφές με τη Μαρία 4'])
+    expect(completions(' εργ', items)).toEqual(['έργο 1 ώρα'])
+    expect(completions('κ', items)).toEqual([])
+    expect(completions('καφές 3', items)).toEqual([])
+    expect(completions('νερό 2', items)).toEqual([])
+    expect(completions('νε', ['2 ποτήρια νερό', 'νεκταρίνια 3'])).toEqual(['νεκταρίνια 3', '2 ποτήρια νερό'])
+    expect(completions('με', ['Καφές με τη Μαρία 4'])).toEqual([])
+  })
+
+  it('each part written once is there to finish, the latest first', () => {
+    localStorage.clear()
+    rememberItems(sentence('καφές 3,50').items, NOW.getTime())
+    rememberItems(sentence('1 ώρα έργο').items, NOW.getTime() + 1000)
+    expect(writtenItems(5, NOW.getTime() + 2000)).toEqual(['1 ώρα έργο', 'καφές 3,50'])
+    expect(frequentItems(5, NOW.getTime() + 2000)).toEqual([])
   })
 })
