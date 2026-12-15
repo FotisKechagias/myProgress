@@ -41,6 +41,7 @@ import {
   pastDayName,
   forPastDay,
   unknownHint,
+  withNote,
   firstDay,
   eventTime,
   parseMeal,
@@ -1813,5 +1814,51 @@ describe('a reading by its book alone, the study verb, a cheat meal at night', (
 
   it('«cheat meal το Σάββατο βράδυ»: the plan\'s dinner, not an event', () => {
     expect(first('cheat meal το Σάββατο βράδυ')).toMatchObject({ kind: 'meal', meal: { slot: 'dinner', cheat: true, day: { weekday: 5 } } })
+  })
+})
+describe('paid bills, the Christmas bonus, for two, owed money', () => {
+  const first = (said: string) => parseSentence(said, accounts).items[0]
+
+  it('«ΔΕΗ 78 πληρώθηκε» is the bill paid; «πληρώθηκα 300» is income', () => {
+    expect(first('ΔΕΗ 78 πληρώθηκε')).toMatchObject({ kind: 'expense', expense: { amount: 7800, note: 'ΔΕΗ' } })
+    expect(first('πληρώθηκα 300')).toMatchObject({ kind: 'income', income: { amount: 30000 } })
+    expect(first('πληρώθηκε ο μισθός 1200')).toMatchObject({ kind: 'income', income: { amount: 120000, note: 'Μισθός' } })
+  })
+
+  it('«δώρο Χριστουγέννων 600» is the bonus from work; not one bought for someone', () => {
+    expect(first('πήρα το δώρο Χριστουγέννων 600')).toMatchObject({ kind: 'income', income: { amount: 60000, note: 'Δώρο Χριστουγέννων' } })
+    expect(first('μπήκε το δώρο Πάσχα 400')).toMatchObject({ kind: 'income', income: { note: 'Δώρο Πάσχα' } })
+    expect(first('δώρο Χριστουγέννων για τη Μαρία 30')).toMatchObject({ kind: 'expense', expense: { amount: 3000 } })
+  })
+
+  it('«σινεμά 18 για 2»: 18 for two people; «καφές για 2» is still 2', () => {
+    expect(first('εισιτήρια σινεμά 18 για 2')).toMatchObject({ kind: 'expense', expense: { amount: 1800, note: 'Εισιτήρια σινεμά για 2' } })
+    expect(first('καφές για 2')).toMatchObject({ kind: 'expense', expense: { amount: 200 } })
+  })
+
+  it('owed money is not spent, and says how to keep it', () => {
+    expect(first('μου χρωστάει ο Νίκος 10')).toMatchObject({ kind: 'unknown' })
+    expect(unknownHint('μου χρωστάει ο Νίκος 10')).toContain('ως σημείωση')
+    expect(first('πλήρωσα αυτά που χρωστούσα 20')).toMatchObject({ kind: 'expense', expense: { amount: 2000 } })
+  })
+
+  it('«ξύπνησα στις 7» is not an event; «ξύπνησα κουρασμένος» is energy', () => {
+    expect(first('ξύπνησα στις 7')).toMatchObject({ kind: 'unknown' })
+    expect(unknownHint('ξύπνησα στις 7')).toContain('κοιμήθηκα 7 ώρες')
+    expect(first('ξύπνησα κουρασμένος')).toMatchObject({ kind: 'feeling' })
+  })
+
+  it('«πουσάπς», «κραντς»: the exercises as they sound', () => {
+    expect(first('πουσάπς 20 20 20')).toMatchObject({ kind: 'workout', workout: { exercises: [{ id: 'pushups', reps: 60 }] } })
+    expect(first('κραντς 30')).toMatchObject({ kind: 'workout', workout: { exercises: [{ id: 'abs', reps: 30 }] } })
+  })
+
+  it('a part not understood is kept as a note at the end', () => {
+    expect(withNote('καφές 3 και μου χρωστάει ο Νίκος 10 και νερό 2', 'μου χρωστάει ο Νίκος 10')).toBe(
+      'καφές 3, νερό 2, σημείωση μου χρωστάει ο Νίκος 10',
+    )
+    expect(withNote('μου χρωστάει ο Νίκος 10', 'μου χρωστάει ο Νίκος 10')).toBe('σημείωση μου χρωστάει ο Νίκος 10')
+    expect(withNote('νερό 2, καλέσω τον Γιώργο.', 'καλέσω τον Γιώργο.')).toBe('νερό 2, σημείωση καλέσω τον Γιώργο.')
+    expect(withNote('καφές 3', 'κάτι άλλο')).toBeNull()
   })
 })

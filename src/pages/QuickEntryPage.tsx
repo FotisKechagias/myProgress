@@ -40,6 +40,7 @@ import {
   repeatText,
   SLOT_NAMES,
   unknownHint,
+  withNote,
   formatMinutes,
   parseSentence,
   pastDayName,
@@ -74,6 +75,8 @@ interface Row {
   learn?: { word: string; category: ExpenseCategory }
   /** Its category's monthly limit, once close to it or past it: "Όριο μήνα: 52 € από 60 €". */
   budget?: { text: string; level: BudgetLevel }
+  /** Not understood: the sentence with it as a note instead, for one tap. */
+  toNote?: string
 }
 
 /** The + next to the tab bar: a whole sentence, typed or dictated, becomes its entries. */
@@ -186,10 +189,15 @@ export default function QuickEntryPage() {
     if (item.kind === 'unknown') {
       // The part still being typed, with something to finish it: not "not understood" yet.
       const finishing = finish.length > 0 && normalize(item.said.trim()) === normalize(part.trim())
+      // Kept as a note instead, with one tap (not after a note, which would take it in).
+      const toNote =
+        finishing || isHiddenKind('note', hidden) || sentence.items.some((i) => i.kind === 'note' || i.kind === 'priority')
+          ? null
+          : withNote(text, item.said)
       const meta = finishing
         ? 'Γράψε και τα υπόλοιπα, ή διάλεξε από το «Συμπλήρωσε».'
-        : (unknownHint(item.said, learned) ?? 'Δεν το κατάλαβα, δεν θα γραφτεί.')
-      return { art: 'idea', title: `«${item.said}»`, meta, left: true }
+        : (unknownHint(item.said, learned) ?? (toNote ? 'Δεν το κατάλαβα· μπορεί να γραφτεί ως σημείωση.' : 'Δεν το κατάλαβα, δεν θα γραφτεί.'))
+      return { art: 'idea', title: `«${item.said}»`, meta, left: true, ...(toNote ? { toNote } : {}) }
     }
     if (isHiddenKind(item.kind, hidden)) {
       return { art: 'idea', title: `«${item.said}»`, meta: 'Η ενότητα είναι κρυμμένη, δεν θα γραφτεί.', left: true }
@@ -466,9 +474,24 @@ export default function QuickEntryPage() {
                     </>
                   )
                   if (!r.learn || r.left) {
+                    const toNote = r.toNote
                     return (
                       <div key={i} className={r.left ? 'list-row quick-row is-left' : 'list-row quick-row'}>
                         {body}
+                        {toNote && (
+                          <button
+                            type="button"
+                            className="quick-to-note"
+                            aria-label={`Γράψε το ${r.title} ως σημείωση`}
+                            onClick={() => {
+                              haptic()
+                              setText(toNote)
+                              input.current?.focus()
+                            }}
+                          >
+                            Σημείωση
+                          </button>
+                        )}
                       </div>
                     )
                   }

@@ -88,7 +88,7 @@ const FILLER = new Set([
   'και', 'για', 'σε', 'στο', 'στον', 'στη', 'στην', 'στα', 'απο', 'με', 'το', 'τον', 'την', 'τη', 'τα', 'εξοδο', 'εξοδα', 'πληρωσα', 'πληρωσαμε',
   'εδωσα', 'ξοδεψα', 'πηρα', 'πηραμε', 'αγορασα', 'αγορασαμε', 'μελετη', 'μελετησα', 'διαβασα', 'εβαλα', 'εβαλαμε',
   'ψωνισα', 'ψωνισαμε', 'εκανα', 'εκαναμε', 'τισ', 'τουσ', 'ηπια', 'ηπιαμε', 'εφαγα', 'εφαγαμε', 'πηγα', 'πηγαμε',
-  'προγραμματισα', 'προγραμματισαμε', 'κωδικασ', 'κωδικα',
+  'προγραμματισα', 'προγραμματισαμε', 'κωδικασ', 'κωδικα', 'πληρωθηκε', 'πληρωθηκαν', 'εξοφληθηκε',
 ])
 const CURRENCY = new Set(['ευρω', 'ευρο', '€', 'euro', 'euros', 'eur'])
 const CENT_WORDS = new Set(['λεπτα', 'λεπτο', 'cents', 'cent'])
@@ -224,9 +224,13 @@ function takeAmount(list: Token[]): number | null {
     (t, at) => isInt(t) && (isCurrency(list[at + 1]) || isInt(list[at + 1]) || (list[at + 1]?.norm === 'και' && isInt(list[at + 2]))),
   )
   // Not "30 λεπτά" or "5 χιλιόμετρα", without euros said.
-  // Nor "στις 9": a time.
-  for (let k = list.length - 1; i < 0 && k >= 0; k--) {
-    if (isInt(list[k]) && !UNIT_WORD.test(list[k + 1]?.norm ?? '') && list[k - 1]?.norm !== 'στισ') i = k
+  // Nor "στις 9": a time. Nor "για 2" after another number: for two people ("σινεμά 18 για 2").
+  const forPeople = (k: number) =>
+    list[k - 1]?.norm === 'για' && Number(list[k].norm) <= 20 && list.slice(0, k - 1).some((t) => isInt(t) && t.norm !== '0')
+  for (let pass = 0; pass < 2 && i < 0; pass++) {
+    for (let k = list.length - 1; i < 0 && k >= 0; k--) {
+      if (isInt(list[k]) && !UNIT_WORD.test(list[k + 1]?.norm ?? '') && list[k - 1]?.norm !== 'στισ' && (pass || !forPeople(k))) i = k
+    }
   }
   if (i < 0) return null
 
@@ -404,7 +408,7 @@ export function noteCategory(note: string, learned: LearnedWords = {}): SpokenCa
 export function parseExpense(text: string, accounts: SpokenAccount[], learned: LearnedWords = {}): SpokenExpense | null {
   const { rest, people } = takeShared(text)
   const list = tokens(rest)
-  if (isCount(list)) return null
+  if (isCount(list) || isOwed(list)) return null
   const time = takeClock(list)
   const total = takeAmount(list)
   if (total === null || total <= 0 || total > 10_000_000) return null
@@ -462,11 +466,15 @@ export interface SpokenIncome {
 }
 
 /** Words that make money income instead of an expense: "μισθός 1.450", "έσοδο 50 φροντιστήριο", "πληρώθηκα 300". */
-const INCOME_STEMS = ['εσοδ', 'μισθ', 'πληρωθηκ', 'εισεπραξ', 'εισπραξ', 'επιδομ', 'μπονουσ', 'bonus', 'κερδισ', 'πουλησ', 'μερισμ']
+const INCOME_STEMS = ['εσοδ', 'μισθ', 'πληρωθηκα', 'εισεπραξ', 'εισπραξ', 'επιδομ', 'μπονουσ', 'bonus', 'κερδισ', 'πουλησ', 'μερισμ']
 /** Of those, the ones that only say it is income, not where from ("πούλησα το ποδήλατο 80" → "Ποδήλατο"). */
-const INCOME_ONLY = ['εσοδ', 'πληρωθηκ', 'εισεπραξ', 'εισπραξ', 'κερδισ', 'πουλησ']
+const INCOME_ONLY = ['εσοδ', 'πληρωθηκα', 'εισεπραξ', 'εισπραξ', 'κερδισ', 'πουλησ']
 /** "επιστροφή φόρου 120": money back (not "εισιτήριο επιστροφής"). */
 const isIncomeWord = (t: Token) => INCOME_STEMS.some((s) => t.norm.startsWith(s)) || t.norm === 'επιστροφη'
+/** "δώρο Χριστουγέννων 600", "μπήκε το δώρο Πάσχα": the bonus from work (not "δώρο Χριστουγέννων για τη Μαρία 30"). */
+const isBonus = (list: Token[]) =>
+  list.some((t, i) => /^δωρο(υ)?$/.test(t.norm) && /^(χριστουγεννων|πασχα)$/.test(list[i + 1]?.norm ?? '')) &&
+  !list.some((t) => /^(για|στη|στην|στον|στο|στα|στουσ|στισ)$/.test(t.norm))
 /** "τόκοι 2,30": interest earned (not "τόκοι δανείου", "τόκοι κάρτας", paid). */
 const isInterest = (list: Token[]) =>
   list.some((t) => /^(τοκοι|τοκουσ)$/.test(t.norm)) && !list.some((t) => /^(δανει|καρτ|στεγαστικ|υπερημερ)/.test(t.norm))
@@ -728,10 +736,10 @@ export const DEFAULT_SPOKEN_EXERCISES: SpokenExercise[] = [
 
 /** Other ways to say the app's own exercises: the beginnings of the words. */
 const EXERCISE_WORDS: Record<string, string[]> = {
-  pullups: ['ελξ', 'μονοζυγ', 'pullup', 'pull'],
-  pushups: ['καμψ', 'pushup', 'push'],
+  pullups: ['ελξ', 'μονοζυγ', 'pullup', 'pull', 'πουλαπ'],
+  pushups: ['καμψ', 'pushup', 'push', 'πουσαπ'],
   dips: ['βυθισ', 'dip', 'ντιπ'],
-  abs: ['κοιλιακ', 'abs', 'crunch'],
+  abs: ['κοιλιακ', 'abs', 'crunch', 'κραντσ'],
 }
 
 /** Words for a workout as a whole, for one said with only its time ("γυμναστική 30 λεπτά"). */
@@ -1645,7 +1653,11 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
   // "διάβασα React 30 λεπτά": studied, not a Bible reading (no book).
   if (list.some((t) => /^διαβασ/.test(t.norm)) && list.some(isTimeWord) && !hasMoney(list)) return 'study'
   if (list.some(isTransferWord) || isPutIn(list, accounts)) return 'transfer'
-  if (list.some(isIncomeWord) || isInterest(list) || isFound(list) || givenAt(list) >= 0 || takenFrom(list)) return 'income'
+  if (list.some(isIncomeWord) || isInterest(list) || isBonus(list) || isFound(list) || givenAt(list) >= 0 || takenFrom(list)) return 'income'
+  // "μου χρωστάει ο Νίκος 10": owed, not spent ("πλήρωσα ό,τι χρωστούσα 20" is paid).
+  if (isOwed(list)) return 'other'
+  // "ξύπνησα στις 7": not something ahead.
+  if (list.some((t) => WOKE.test(t.norm)) && !isFeeling(list)) return 'other'
   if (isMeal(list)) return 'meal'
   if (looksLikeEvent(list)) return 'event'
   if (!hasMoney(list) && list.some(isWorkoutWord) && list.some(isTimeWord)) return 'workout'
@@ -2129,6 +2141,8 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
   ) {
     return 'Οι προπονήσεις μετράνε επαναλήψεις, π.χ. «40 κάμψεις σε 10 λεπτά».'
   }
+  if (isOwed(list)) return 'Τα χρέη δεν γράφονται ως έξοδο· κράτα το ως σημείωση.'
+  if (list.some((t) => WOKE.test(t.norm))) return 'Ο ύπνος γράφεται ως ενέργεια, π.χ. «κοιμήθηκα 7 ώρες».'
   // "ήπια 2 καφέδες": how many, not what it cost.
   if (isCount(list) && /^(ηπια|ηπιαμε|εφαγα|εφαγαμε)$/.test(list[0].norm)) {
     return `Για έξοδο λείπει πόσο κόστισε, π.χ. «${shown} 7».`
@@ -2150,6 +2164,28 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
     return `Λείπει το ποσό, π.χ. «${shown} 5».`
   }
   return null
+}
+
+/** "καφές 3 και", ", και": the words that only joined a part to the next one. */
+function trimJoins(s: string, end: boolean): string {
+  let was
+  do {
+    was = s
+    s = end ? s.replace(/[\s,;]+$/u, '').replace(/(^|\s)(και|κι)$/iu, '') : s.replace(/^[\s,.;]+/u, '').replace(/^(και|κι)(?=\s|$)/iu, '')
+  } while (s !== was)
+  return s
+}
+
+/**
+ * "καφές 3 και μου χρωστάει ο Νίκος 10 και νερό 2" → "καφές 3, νερό 2, σημείωση μου χρωστάει ο Νίκος 10": a part
+ * not understood, kept as a note, at the end (a note takes the rest of the sentence). Null if it is not there as written.
+ */
+export function withNote(text: string, part: string): string | null {
+  const said = part.trim()
+  const at = said ? text.indexOf(said) : -1
+  if (at < 0) return null
+  const rest = [trimJoins(text.slice(0, at), true), trimJoins(text.slice(at + said.length), false)].filter(Boolean).join(', ')
+  return rest ? `${rest}, σημείωση ${said}` : `σημείωση ${said}`
 }
 
 /** What a sentence wrote, for Siri to say: "Καφές 3,50 € από Revolut, έργο 1 ώρα". */
@@ -2648,6 +2684,11 @@ function laterAt(list: Token[], i: number): { minutes: number; words: number } |
 const PAST =
   /^(εκανα|εκανε|εκαναμε|τελειωσα|τελειωσαμε|ετρεξα|ετρεξαμε|περπατησα|κολυμπησα|ηρθα|εφτασα|εφυγα|πηγα|πηγαμε|ειδα|ειδαμε|επαιξα|επαιξαμε|γυρισα|γυρισαμε|βγηκα|βγηκαμε)$/
 const isPast = (list: Token[]) => list.some((t) => PAST.test(t.norm))
+/** "ξύπνησα στις 7", "σηκώθηκα νωρίς": the night, written as energy ("κοιμήθηκα 7 ώρες"). */
+const WOKE = /^(ξυπνησα|ξυπνησαμε|σηκωθηκα|σηκωθηκαμε)$/
+/** "μου χρωστάει ο Νίκος 10", "χρωστάω 20 στον Γιώργο": owed, not paid. */
+const isOwed = (list: Token[]) =>
+  list.some((t) => t.norm.startsWith('χρωστ')) && !list.some((t) => isPayWord(t) || /^(εδωσα|επεστρεψα|γυρισα|εξοφλ)/.test(t.norm))
 
 /** "8 το πρωί", "9 το βράδυ", "7 μμ": an hour with its part of the day, at `i`. */
 function partAfter(list: Token[], i: number): boolean {
