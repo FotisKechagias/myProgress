@@ -261,6 +261,7 @@ export default function QuickEntryPage() {
                 : end
                   ? `${formatWeekdayDayMonth(fromKey(on)!)} έως ${formatDayMonth(fromKey(end)!)} · ${days} μέρες`
                   : `${formatWeekdayDayMonth(fromKey(on)!)} · ${eventTime(item.event) ?? 'όλη μέρα'}`,
+            item.event.place,
             item.event.remind && (item.event.time ? 'υπενθύμιση τότε' : 'υπενθύμιση 09:00'),
           ]
             .filter(Boolean)

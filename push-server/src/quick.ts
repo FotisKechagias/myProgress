@@ -462,18 +462,18 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
         await save('studySessions', id, { id, date: day, startedAt: at - duration * 1000, duration, note: item.note, createdAt })
       } else if (item.kind === 'event') {
         const day = eventDate(item.event.day, date, agoOf(item))
-        const { time, weekdays, duration } = item.event
+        const { time, weekdays, duration, place } = item.event
         if (day) {
           const on = firstDay(item.event, day)
           const reminder = spokenReminder(item.event)
           const endDate = eventEnd(item.event, on)
           const repeat = item.event.repeat ?? 'none'
-          const row = { id, title: item.event.title, date: on, allDay: !time, repeat, ...(weekdays ? { weekdays } : {}), reminder, createdAt }
+          const row = { id, title: item.event.title, ...(place ? { place } : {}), date: on, allDay: !time, repeat, ...(weekdays ? { weekdays } : {}), reminder, createdAt }
           await save('events', id, time ? { ...row, time, ...(duration ? { duration } : {}) } : endDate ? { ...row, endDate } : row)
           // It rings on this account's phones before the app is opened again (the phone's own rule, index.ts).
           const rings = zonedToUtc(on, (time ? minutesOf(time) : 0) - reminder, record.tz)
           if (!dry && rings > now && rings - now <= ALARM_DAYS * 86_400_000) {
-            const body = reminderText({ allDay: !time, time }, reminder)
+            const body = [reminderText({ allDay: !time, time }, reminder), place].filter(Boolean).join(' · ')
             const push = { kind: 'event', title: item.event.title, body, url: `#/calendar/${on}`, ttl: 3600 }
             alarms.push({ id: `event-${id}-${on}`, type: 'once', at: rings, push })
           }

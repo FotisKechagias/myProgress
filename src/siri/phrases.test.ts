@@ -345,7 +345,8 @@ describe('an event', () => {
     }
     expect(span('διακοπές 20-27/12')).toBe('Διακοπές | 20/12 έως 27/12')
     expect(span('διακοπές από 20 έως 27 Δεκεμβρίου')).toBe('Διακοπές | 20/12 έως 27/12')
-    expect(span('Από 28/12 μέχρι 3/1 ταξίδι στη Βιέννη')).toBe('Ταξίδι στη Βιέννη | 28/12 έως 3/1')
+    expect(span('Από 28/12 μέχρι 3/1 ταξίδι στη Βιέννη')).toBe('Ταξίδι | 28/12 έως 3/1')
+    expect(parseEvent('Από 28/12 μέχρι 3/1 ταξίδι στη Βιέννη')).toMatchObject({ place: 'Βιέννη' })
     expect(span('συνέδριο 5 – 7 Μαρτίου')).toBe('Συνέδριο | 5/3 έως 7/3')
     expect(span('εκδρομή 20/12 ως 22/12')).toBe('Εκδρομή | 20/12 έως 22/12')
     expect(span('διακοπές 28-3/1')).toBe('Διακοπές | 28/12 έως 3/1')
@@ -1079,9 +1080,10 @@ describe('chapters of the plan, the mood in a word, the weekend, more shops', ()
     const start = eventDate(weekend.day, '2026-12-15')!
     expect([start, eventEnd(weekend, start)]).toEqual(['2026-12-19', '2026-12-20'])
     expect(parseEvent('το άλλο Σαββατοκύριακο εκδρομή στη Θεσσαλονίκη')).toEqual({
-      title: 'Εκδρομή στη Θεσσαλονίκη',
+      title: 'Εκδρομή',
       day: { weekday: 5, next: true },
       until: { weekday: 6 },
+      place: 'Θεσσαλονίκη',
     })
     // With a time it is the Saturday; every weekend repeats.
     expect(parseEvent('το Σαββατοκύριακο στις 10 αγώνας')).toEqual({ title: 'Αγώνας', day: { weekday: 5 }, time: '10:00' })
@@ -1568,6 +1570,32 @@ describe('an event today without a day', () => {
   it('«όλη μέρα» is left out of the title', () => {
     expect(parseEvent('αύριο όλη μέρα εκδρομή')).toEqual({ title: 'Εκδρομή', day: { inDays: 1 } })
     expect(parseEvent('όλη την ημέρα σεμινάριο την Παρασκευή')).toMatchObject({ title: 'Σεμινάριο', day: { weekday: 4 } })
+  })
+
+  it('where, in capitals after «στο»/«στη», is its place; a person or a lower-case word stays in the title', () => {
+    const where = (said: string) => {
+      const e = parseEvent(said)
+      return e && `${e.title} @ ${e.place ?? '-'}`
+    }
+    expect(where('αύριο στις 6 οδοντίατρος στο Μαρούσι')).toBe('Οδοντίατρος @ Μαρούσι')
+    expect(where('αυριο στις 6 οδοντιατρος στο μαρουσι')).toBe('Οδοντίατρος @ Μαρούσι')
+    expect(where('Τρίτη 10 καφές με τη Μαρία στο Starbucks')).toBe('Καφές με τη Μαρία @ Starbucks')
+    expect(where('αύριο στο Μαρούσι στις 6 οδοντίατρος')).toBe('Οδοντίατρος @ Μαρούσι')
+    expect(where('αύριο στις 9 γιατρός στο Νοσοκομείο Αγία Σοφία')).toBe('Γιατρός @ Νοσοκομείο Αγία Σοφία')
+    expect(where('20-27/12 διακοπές στην Κρήτη')).toBe('Διακοπές @ Κρήτη')
+    expect(where('αύριο στις 9 ραντεβού στον Πειραιά')).toBe('Ραντεβού @ Πειραιά')
+    expect(where('σε 2 ώρες ραντεβού στο Χαλάνδρι')).toBe('Ραντεβού @ Χαλάνδρι')
+    // A person, a day, online, or nothing else to call it.
+    expect(where('αύριο στις 8 φαγητό στη Μαρία')).toBe('Φαγητό στη Μαρία @ -')
+    expect(where('αύριο στις 9 ραντεβού στον Παπαδόπουλο')).toBe('Ραντεβού στον Παπαδόπουλο @ -')
+    expect(where('αύριο στις 5 μάθημα στην Παπαδοπούλου')).toBe('Μάθημα στην Παπαδοπούλου @ -')
+    expect(where('δώρα στα Χριστούγεννα')).toBe('Δώρα στα Χριστούγεννα @ -')
+    expect(where('Παρασκευή στις 10 meeting στο Zoom')).toBe('Meeting στο Zoom @ -')
+    expect(where('αύριο στις 8 φαγητό στη δουλειά')).toBe('Φαγητό στη δουλειά @ -')
+    expect(where('αύριο στις 5 καφές στο σπίτι του Γιάννη')).toBe('Καφές στο σπίτι του Γιάννη @ -')
+    expect(where('αύριο στις 6 στο Μαρούσι')).toBe('Μαρούσι @ -')
+    const { items } = parseSentence('αύριο στις 6 οδοντίατρος στο Μαρούσι', accounts)
+    expect(sentenceText(items, () => '')).toBe('Οδοντίατρος (Μαρούσι) αύριο στις 18:00')
   })
 })
 describe('more ways to say income, a transfer, a mood', () => {

@@ -3,7 +3,7 @@
 // so nothing here may import the app's modules: the category names and the default accounts repeat
 // finance/model.ts (a test keeps them the same). jw/books.ts is the exception: plain data, no database.
 import { BOOKS, chapterIndex, dayChapters, daysBetween, formatChapters, planChapters, type ReadingPlan } from '../jw/books'
-import { fixTypos, withAccents } from './accents'
+import { fixTypos, isFirstName, withAccents } from './accents'
 import { PRIORITY_MAX, addPriorities, findMeal, normalize } from './words'
 
 export { PRIORITY_MAX, addPriorities, findMeal, normalize }
@@ -2008,7 +2008,7 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
         case 'study':
           return `μελέτη ${formatMinutes(item.minutes)}${item.note ? `, ${item.note}` : ''}`
         case 'event':
-          return [item.event.title, eventWhen(item.event), item.event.remind && '(θα σου το θυμίσω)'].filter(Boolean).join(' ')
+          return [item.event.title, item.event.place && `(${item.event.place})`, eventWhen(item.event), item.event.remind && '(θα σου το θυμίσω)'].filter(Boolean).join(' ')
         case 'workout':
           return workoutReady(item.workout) ? `προπόνηση ${workoutText(item.workout)}` : ''
         case 'bible':
@@ -2068,6 +2068,57 @@ export interface SpokenEvent {
    * once 9:00 has passed (not "στις 9 το πρωί", "στις 09:00").
    */
   loose?: boolean
+  /** Where: "οδοντίατρος στο Μαρούσι" → "Μαρούσι" (the title is "Οδοντίατρος"). */
+  place?: string
+}
+
+/** Before where something is: "στο Μαρούσι", "στη Γλυφάδα", "στα Starbucks". */
+const PLACE_LEAD = new Set(['στο', 'στη', 'στην', 'στα', 'στον'])
+/** "στον" is mostly a person ("στον Παπαδόπουλο"): a place only when known. */
+const MALE_PLACES = /^(πειραια|βολο|βυρωνα|αλιμο|χολαργο|παπαγο|ασπροπυργο|μαραθωνα|υμηττο|λυκαβηττο|αγιο)$/
+/** Online, not somewhere on a map. */
+const ONLINE = /^(zoom|teams|skype|meet|viber|netflix|youtube|instagram|facebook|discord|whatsapp|messenger|tiktok|twitch|webex)$/
+/** A woman's surname ("στην Παπαδοπούλου", "στη Μαρκάκη"): a person. */
+const SURNAME = /(ου|ακη|ιδη|αδη)$/
+const MONTH_NAME = /^(ιανουαρ|φεβρουαρ|μαρτ|απριλ|μαι(οσ|ο|ου)$|ιουν|ιουλ|αυγουστ|σεπτεμβρ|οκτωβρ|νοεμβρ|δεκεμβρ)/
+const isProperName = (t: Token) => /^[\p{Lu}\d]/u.test(withAccents(t.text)) && /\p{L}/u.test(t.text)
+
+/**
+ * "οδοντίατρος στο Μαρούσι", "καφές με τη Μαρία στο Starbucks", "στη Γλυφάδα φαγητό": where, written with
+ * capitals, at the end or the start; not a person ("στη Μαρία"), a day ("στα Χριστούγεννα") or a lower-case word
+ * ("στη δουλειά", which stays in the title).
+ */
+function takePlace(said: Token[]): { rest: Token[]; place?: string } {
+  const rest = trimFiller(said)
+  if (!rest.length || rest.some((t) => /\d/.test(t.norm))) return { rest }
+  // A leading "στο" is filler for the title, not for where.
+  const from = said.indexOf(rest[0])
+  if (from > 0 && PLACE_LEAD.has(said[from - 1].norm)) rest.unshift(said[from - 1])
+  for (let at = rest.length - 2; at >= 0; at--) {
+    const lead = rest[at].norm
+    if (!PLACE_LEAD.has(lead)) continue
+    let end = at + 1
+    while (end < rest.length && end - at <= 4 && isProperName(rest[end])) end++
+    const words = rest.slice(at + 1, end)
+    // At the end of the title, or at its start with the title after it.
+    if (!words.length || (end < rest.length && trimFiller(rest.slice(0, at)).length)) continue
+    const first = words[0].norm
+    if (
+      isFirstName(first) ||
+      ONLINE.test(first) ||
+      MONTH_NAME.test(first) ||
+      first === 'πασχα' ||
+      holidayAt(rest, at + 1) ||
+      (lead === 'στον' && !MALE_PLACES.test(first)) ||
+      ((lead === 'στη' || lead === 'στην') && words.length === 1 && SURNAME.test(first))
+    ) {
+      continue
+    }
+    const left = trimFiller([...rest.slice(0, at), ...rest.slice(end)])
+    if (!left.length) return { rest: trimFiller(rest) }
+    return { rest: left, place: withAccents(words.map((t) => t.text).join(' ')) }
+  }
+  return { rest: trimFiller(rest) }
 }
 
 const isTo = (t: Token | undefined) => !!t && (t.norm === 'εωσ' || t.norm === 'μεχρι' || t.norm === 'ωσ')
@@ -2430,9 +2481,9 @@ export function parseEvent(text: string): SpokenEvent | null {
     const later = used.has(i) ? null : laterAt(list, i)
     if (!later) continue
     for (let w = 0; w < later.words; w++) used.add(i + w)
-    const rest = trimFiller(list.filter((_, k) => !used.has(k)))
+    const { rest, place } = takePlace(list.filter((_, k) => !used.has(k)))
     if (!rest.length || rest.some((t) => /\d/.test(t.norm))) return null
-    return { title: capitalize(rest.map((t) => t.text).join(' ')), day: null, remind: true, inMinutes: later.minutes }
+    return { title: capitalize(rest.map((t) => t.text).join(' ')), day: null, remind: true, inMinutes: later.minutes, ...(place ? { place } : {}) }
   }
   let day: EventDay | null = monthDay ? { monthDay } : null
   let until: SpokenEvent['until'] | null = null
@@ -2552,7 +2603,7 @@ export function parseEvent(text: string): SpokenEvent | null {
     if (/^η?μερα$/.test(list[k]?.norm ?? '')) for (let w = i; w <= k; w++) used.add(w)
   }
   for (let i = list.length - 2; i >= 0; i--) if (used.has(i + 1) && LEAD_WORDS.has(list[i].norm)) used.add(i)
-  const rest = trimFiller(list.filter((_, i) => !used.has(i)))
+  const { rest, place } = takePlace(list.filter((_, i) => !used.has(i)))
   if (!rest.length || rest.some((t) => /\d/.test(t.norm))) return null
   const time = hour >= 0 ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` : undefined
   const title = capitalize(rest.map((t) => t.text).join(' '))
@@ -2569,6 +2620,7 @@ export function parseEvent(text: string): SpokenEvent | null {
     ...(duration && time ? { duration } : {}),
     ...(repeat ? { repeat } : {}),
     ...(every?.weekdays ? { weekdays: every.weekdays } : {}),
+    ...(place ? { place } : {}),
   }
 }
 

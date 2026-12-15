@@ -24,3 +24,9 @@ describe('the examples of a sentence', () => {
     expect(shown.some((e) => !e.module)).toBe(true)
   })
 })
+describe('the examples in Settings → Siri', () => {
+  it('one group per kind (not «υπενθυμίσεις» twice)', () => {
+    const kinds = SENTENCE_EXAMPLES.map((e) => e.kind)
+    expect(new Set(kinds).size).toBe(kinds.length)
+  })
+})

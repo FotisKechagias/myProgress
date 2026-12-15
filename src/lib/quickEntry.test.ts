@@ -222,6 +222,16 @@ describe('a sentence, written', () => {
     expect(await db.events.toArray()).toMatchObject([{ title: 'Μάθημα', date: '2026-12-12', time: '10:00', duration: 120 }])
   })
 
+  it('where an event is goes into its place', async () => {
+    await writeSentence(sentence('αύριο στις 6 οδοντίατρος στο Μαρούσι και στις 9 φαγητό στη Μαρία'), 'revolut', [], NOW)
+    const events = (await db.events.toArray()).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))
+    expect(events).toMatchObject([
+      { title: 'Οδοντίατρος', place: 'Μαρούσι', time: '18:00' },
+      { title: 'Φαγητό στη Μαρία', time: '21:00' },
+    ])
+    expect(events[1]).not.toHaveProperty('place')
+  })
+
   it('a reminder rings at its time; a plain event 15 minutes before', async () => {
     await writeSentence(sentence('θύμισέ μου αύριο στις 9 να πάρω τη γιαγιά και την Τρίτη στις 10 οδοντίατρος'), 'revolut', [], NOW)
     const events = (await db.events.toArray()).sort((a, b) => a.date.localeCompare(b.date))

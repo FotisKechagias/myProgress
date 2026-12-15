@@ -58,12 +58,17 @@ const WORDS = `
 Δευτέρα Τρίτη Τετάρτη Πέμπτη Παρασκευή Σάββατο Κυριακή Σαββατοκύριακο Ιανουαρίου Φεβρουαρίου Μαρτίου
 Απριλίου Μαΐου Ιουνίου Ιουλίου Αυγούστου Σεπτεμβρίου Οκτωβρίου Νοεμβρίου Δεκεμβρίου Χριστούγεννα Πάσχα
 Πρωτοχρονιά
+`
+// First names, written with their capital: a person, not a place ("στη Μαρία").
+const NAMES = `
 Γιάννη Γιάννης Γιώργο Γιώργος Κώστα Κώστας Νίκο Νίκος Δημήτρη Δημήτρης Χρήστο Χρήστος Παναγιώτη Παναγιώτης
 Βασίλη Βασίλης Θανάση Θανάσης Αντώνη Αντώνης Μιχάλη Μιχάλης Σταύρο Σταύρος Πέτρο Πέτρος Ανδρέα Ανδρέας Αλέξη
 Αλέξης Λευτέρη Λευτέρης Μανώλη Μανώλης Στέλιο Στέλιος Τάσο Τάσος Άρη Άρης Ηλία Ηλίας Σπύρο Σπύρος Θοδωρή
 Θοδωρής Λάμπρο Λάμπρος Στέφανο Στέφανος Μάρκο Μάρκος Μαρία Μαρίας Ελένη Ελένης Κατερίνα Κατερίνας Σοφία
 Σοφίας Άννα Άννας Γεωργία Γεωργίας Δέσποινα Δέσποινας Χριστίνα Χριστίνας Αγγελική Αγγελικής Ειρήνη Ειρήνης
 Δήμητρα Δήμητρας Βάσω Ευαγγελία Ευαγγελίας
+`
+const PLACES = `
 Αθήνα Θεσσαλονίκη Πάτρα Ηράκλειο Λάρισα Βόλο Βόλος Ιωάννινα Χανιά Ρόδο Κέρκυρα Καλαμάτα Κρήτη Πειραιά
 Πειραιάς Γλυφάδα Κηφισιά Μαρούσι Χαλάνδρι Περιστέρι
 `
@@ -74,7 +79,7 @@ function knownWords(): Map<string, string> {
   if (known) return known
   known = new Map()
   const shared = new Set<string>()
-  for (const word of WORDS.split(/\s+/)) {
+  for (const word of `${WORDS} ${NAMES} ${PLACES}`.split(/\s+/)) {
     if (!word) continue
     const key = normalize(word)
     const was = known.get(key)
@@ -83,6 +88,13 @@ function knownWords(): Map<string, string> {
   }
   for (const key of shared) known.delete(key)
   return known
+}
+
+let names: Set<string> | null = null
+/** "Μαρία", "Γιώργο" (with or without accents): a person's first name. */
+export function isFirstName(word: string): boolean {
+  names ??= new Set(NAMES.split(/\s+/).filter(Boolean).map(normalize))
+  return names.has(normalize(word))
 }
 
 const GREEK = /^[\p{Script=Greek}]+$/u
@@ -134,7 +146,7 @@ let sounds: { known: Set<string>; bySound: Map<string, string> } | null = null
 function commandSounds() {
   if (sounds) return sounds
   const commands = COMMANDS.split(/\s+/).filter(Boolean)
-  const known = new Set([...commands, ...`${WORDS} ${NOT_TYPOS}`.split(/\s+/).filter(Boolean)].map(normalize))
+  const known = new Set([...commands, ...`${WORDS} ${NAMES} ${PLACES} ${NOT_TYPOS}`.split(/\s+/).filter(Boolean)].map(normalize))
   const bySound = new Map<string, string>()
   const shared = new Set<string>()
   for (const word of commands) {

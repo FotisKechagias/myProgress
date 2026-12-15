@@ -193,11 +193,12 @@ export async function writeSentence(
         const day = eventDate(item.event.day, toKey(now), sentence.daysAgo)
         if (!day) continue
         const on = firstDay(item.event, day)
-        const { time, weekdays, duration } = item.event
+        const { time, weekdays, duration, place } = item.event
         const endDate = eventEnd(item.event, on)
         await db.events.add({
           id,
           title: item.event.title,
+          ...(place ? { place } : {}),
           date: on,
           allDay: !time,
           ...(time ? { time } : {}),
