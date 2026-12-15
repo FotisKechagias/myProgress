@@ -896,7 +896,7 @@ describe('days said from today, next week, of the month', () => {
     const items = parseSentence('αύριο στις 9 και καφές 3', accounts).items
     expect(items.map((i) => i.kind)).toEqual(['unknown', 'expense'])
     expect(unknownHint('αύριο στις 9')).toBe('Λείπει τι είναι, π.χ. «αύριο στις 9 γιατρός».')
-    expect(unknownHint('τρέξιμο 5 χιλιόμετρα σε 30 λεπτά')).toBeNull()
+    expect(unknownHint('τρέξιμο 5 χιλιόμετρα σε 30 λεπτά')).toBe('Οι προπονήσεις μετράνε επαναλήψεις, π.χ. «40 κάμψεις σε 10 λεπτά».')
   })
 })
 
@@ -1326,5 +1326,46 @@ describe('typed without accents, «1ω», the water bill, the hour at the end', 
     expect(parseSentence('αύριο οδοντίατρος 10', accounts).items.map((i) => i.kind)).toEqual(['event'])
     expect(parseSentence('αύριο σούπερ μάρκετ 20', accounts).items.map((i) => i.kind)).toEqual(['expense'])
     expect(parseSentence('αύριο γιατρός 10 ευρώ', accounts).items.map((i) => i.kind)).toEqual(['expense'])
+  })
+})
+describe('halves and quarters, a day told in the past, bills paid together', () => {
+  const minutes = (text: string) => parseSentence(text, accounts).items.map((i) => ('minutes' in i ? i.minutes : i.kind))
+
+  it('«2 ώρες και μισή», «δύο και μισή ώρες», «ένα τέταρτο», «τρία τέταρτα»', () => {
+    expect(minutes('έργο 2 ώρες και μισή')).toEqual([150])
+    expect(minutes('έργο δύο και μισή ώρες')).toEqual([150])
+    expect(minutes('έργο μία ώρα και ένα τέταρτο')).toEqual([75])
+    expect(minutes('έργο 1 ώρα και τρία τέταρτα')).toEqual([105])
+    expect(minutes('μελέτη τρία τέταρτα')).toEqual([45])
+    expect(minutes('έργο 1 ώρα και 15 λεπτά')).toEqual([75])
+  })
+
+  it('«ένιωσα πολύ καλά», «είχα πολλή ενέργεια», «καλή διάθεση»', () => {
+    expect(parseSentence('σήμερα ένιωσα πολύ καλά και είχα πολλή ενέργεια', accounts).items).toMatchObject([
+      { kind: 'feeling', feeling: { mood: 5, energy: 5 } },
+    ])
+    expect(parseFeeling('πολύ λίγη ενέργεια')).toEqual({ energy: 1 })
+    expect(parseFeeling('καλή διάθεση')).toEqual({ mood: 4 })
+  })
+
+  it('another subject with its own time; the verbs not in the note', () => {
+    expect(parseSentence('μελέτησα React 1 ώρα και TypeScript 30 λεπτά', accounts).items).toMatchObject([
+      { kind: 'study', minutes: 60, note: 'React' },
+      { kind: 'study', minutes: 30, note: 'TypeScript' },
+    ])
+    expect(parseSentence('ήπια 2 καφέδες 7 ευρώ και έφαγα σουβλάκια 9', accounts).items).toMatchObject([
+      { kind: 'expense', expense: { category: 'coffee', note: '2 καφέδες' } },
+      { kind: 'expense', expense: { category: 'food', note: 'Σουβλάκια' } },
+    ])
+    expect(parseExpense('έφαγα 10', accounts)).toMatchObject({ category: 'food' })
+    expect(parseIncome('πήρα τα 10 από τη Μαρία', accounts)).toMatchObject({ amount: 1000, note: 'Από τη Μαρία' })
+  })
+
+  it('«πλήρωσα το ρεύμα 64,30 και το νερό 22»: both bills', () => {
+    expect(parseSentence('πλήρωσα το ρεύμα 64,30 και το νερό 22', accounts).items).toMatchObject([
+      { kind: 'expense', expense: { amount: 6430, category: 'fixed' } },
+      { kind: 'expense', expense: { amount: 2200, category: 'fixed', note: 'Νερό' } },
+    ])
+    expect(parseSentence('ήπια 3 νερά', accounts).items[0]).toMatchObject({ kind: 'water', glasses: 3 })
   })
 })

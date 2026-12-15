@@ -73,15 +73,17 @@ const CATEGORY_WORDS: [SpokenCategory, string[]][] = [
 
 /** Said around what was bought, and not part of it. */
 const FILLER = new Set([
-  'και', 'για', 'σε', 'στο', 'στον', 'στη', 'στην', 'στα', 'απο', 'με', 'το', 'τον', 'την', 'τα', 'εξοδο', 'εξοδα', 'πληρωσα',
+  'και', 'για', 'σε', 'στο', 'στον', 'στη', 'στην', 'στα', 'απο', 'με', 'το', 'τον', 'την', 'τη', 'τα', 'εξοδο', 'εξοδα', 'πληρωσα',
   'εδωσα', 'ξοδεψα', 'πηρα', 'πηραμε', 'αγορασα', 'αγορασαμε', 'μελετη', 'μελετησα', 'διαβασα', 'εβαλα', 'εβαλαμε',
-  'ψωνισα', 'ψωνισαμε', 'εκανα', 'εκαναμε', 'τισ', 'τουσ',
+  'ψωνισα', 'ψωνισαμε', 'εκανα', 'εκαναμε', 'τισ', 'τουσ', 'ηπια', 'ηπιαμε', 'εφαγα', 'εφαγαμε', 'πηγα', 'πηγαμε',
 ])
 const CURRENCY = new Set(['ευρω', 'ευρο', '€', 'euro', 'euros', 'eur'])
 const CENT_WORDS = new Set(['λεπτα', 'λεπτο', 'cents', 'cent'])
 const HOUR = /^ωρ(α|εσ|ασ|ων)$/
 const MINUTE = /^λεπτ(α|ο|ου|ων)$/
 const SECOND = /^δευτερολεπτ(α|ο|ου|ων)$/
+/** "ένα τέταρτο", "τρία τέταρτα" (of an hour). */
+const QUARTER = /^τεταρτ(ο|α)$/
 
 // Numbers as Siri may write them in words.
 const UNITS: Record<string, number> = {
@@ -350,8 +352,11 @@ export function parseExpense(text: string, accounts: SpokenAccount[], learned: L
   dropCard(list)
 
   const words = trimFiller(list)
-  const found = findCategory(words, learned)
-  const category = found?.category ?? 'other'
+  // "έφαγα 10": the verb said what it was, though it is not noted.
+  const found = findCategory(words, learned) ?? findCategory(list, learned)
+  // "πλήρωσα το νερό 22": the water bill.
+  const bill = !found && list.some(isPayWord) && list.some((t) => t.norm.startsWith('νερ'))
+  const category = bill ? 'fixed' : (found?.category ?? 'other')
   const named = found?.named ?? 0
 
   const said = words.map((t) => t.text).join(' ')
@@ -390,7 +395,9 @@ const givenAt = (list: Token[]) => list.findIndex((t, i) => t.norm === 'μου' 
  */
 function takenFrom(list: Token[]): Token | null {
   if (!/^(πηρα|πηραμε)$/.test(list[0]?.norm ?? '')) return null
-  const rest = list.slice(1).filter((t) => !/^\d+([.,]\d+)?$/.test(t.norm) && !isCurrency(t))
+  const isAmount = (t: Token | undefined) => !!t && /^\d+([.,]\d+)?$/.test(t.norm)
+  // "πήρα τα 10 από τη Μαρία".
+  const rest = list.slice(1).filter((t, i, all) => !isAmount(t) && !isCurrency(t) && !(t.norm === 'τα' && isAmount(all[i + 1])))
   if (rest[0]?.norm !== 'απο' || !/^(τον|την|τη|τουσ|τισ)$/.test(rest[1]?.norm ?? '') || rest.length < 3) return null
   return findCategory(rest.slice(2), {}) ? null : rest[1]
 }
@@ -521,6 +528,13 @@ export function parseDuration(text: string): { minutes: number; rest: string } |
     minutes += h * 60 + m
     found = true
   }
+  // "δύο και μισή ώρες", "μία και τέταρτο ώρα": the half or the quarter is part of the hours.
+  for (let k = 0; k + 3 < list.length; k++) {
+    const n = num(list[k])
+    if (n === null || list[k + 1].norm !== 'και' || !HOUR.test(list[k + 3].norm)) continue
+    const part = list[k + 2].norm === '0,5' ? 0.5 : QUARTER.test(list[k + 2].norm) ? 0.25 : 0
+    if (part) list.splice(k, 3, { text: list.slice(k, k + 3).map((t) => t.text).join(' '), norm: String(n + part).replace('.', ',') })
+  }
   // "2 ώρες", "1,5 ώρα", "ώρα" (one)
   i = list.findIndex((t) => HOUR.test(t.norm))
   if (i >= 0) {
@@ -537,11 +551,26 @@ export function parseDuration(text: string): { minutes: number; rest: string } |
     list.splice(i - 1, 2)
     found = true
   } else if (found) {
-    i = list.findIndex((t, at) => t.norm === 'και' && num(list[at + 1]) !== null)
+    i = list.findIndex((t, at) => t.norm === 'και' && (num(list[at + 1]) !== null || QUARTER.test(list[at + 1]?.norm ?? '')))
     if (i >= 0) {
-      minutes += num(list[i + 1])!
-      list.splice(i, 2)
+      const n = num(list[i + 1])
+      // "2 ώρες και μισή", "1 ώρα και (ένα) τέταρτο", "και τρία τέταρτα"; else "… και 30" minutes.
+      if (n !== null && QUARTER.test(list[i + 2]?.norm ?? '')) {
+        minutes += n * 15
+        list.splice(i, 3)
+      } else {
+        minutes += n === null ? 15 : n === 0.5 ? 30 : n
+        list.splice(i, 2)
+      }
     }
+  }
+  // "ένα τέταρτο", "τρία τέταρτα".
+  i = found ? -1 : list.findIndex((t) => QUARTER.test(t.norm))
+  if (i >= 0) {
+    const n = num(list[i - 1])
+    minutes = (n ?? 1) * 15
+    list.splice(n === null ? i : i - 1, n === null ? 1 : 2)
+    found = true
   }
   if (!found) {
     // A number alone: a few are hours ("2", "1,5"), more are minutes ("45").
@@ -1166,7 +1195,10 @@ const TIRED: [RegExp, number][] = [
   [/^εξαντλημεν/, 1], [/^ξεκουρασμεν/, 4], [/^κουρασμεν/, 2], [/^κομματια$/, 1], [/^πτωμα$/, 1], [/^ψοφι(οσ|α)$/, 1],
   [/^ξεθεωμεν/, 1],
 ]
-const FEEL_WORDS = new Set(['νιωθω', 'νοιωθω', 'αισθανομαι', 'ειμαι', 'ημουν', 'ημουνα', 'περασα', 'περασαμε'])
+const FEEL_WORDS = new Set([
+  'νιωθω', 'νοιωθω', 'αισθανομαι', 'ειμαι', 'ημουν', 'ημουνα', 'περασα', 'περασαμε', 'ενιωσα', 'ενοιωσα', 'αισθανθηκα',
+  'νιωσαμε', 'ενιωσαμε', 'ημασταν',
+])
 const FEEL_FILLER = new Set(['μου', 'η', 'ειναι', 'ηταν', 'σημερα', 'στο', 'στα', 'σε', 'απο'])
 
 /** The value said from `i` on: "4", "4/5", "4 στα 5", or a word ("καλή", "πολύ λίγη"). */
@@ -1181,6 +1213,14 @@ function feelingAt(list: Token[], i: number, said: [string, number][]): number |
   return found ? found[1] : null
 }
 
+/** The word or two just before `i` ("πολλή", "πολύ λίγη"), as a value. */
+const valueBefore = (list: Token[], i: number, said: [string, number][]) =>
+  i < 1 || /^\d/.test(list[i - 1].norm)
+    ? null
+    : list[i - 2]?.norm === 'πολυ'
+      ? feelingAt(list, i - 2, said)
+      : said.find(([w]) => w === list[i - 1].norm)?.[1] ?? null
+
 export function parseFeeling(text: string): SpokenFeeling | null {
   // "μια χαρά" is not mood 1 ("μια" is a number word).
   const list = tokens(text.replace(/έτσι (κι|και) έτσι|ετσι (κι|και) ετσι/giu, 'μέτρια').replace(/(μια|μιά) χαρά|μια χαρα/giu, 'καλά'))
@@ -1190,8 +1230,14 @@ export function parseFeeling(text: string): SpokenFeeling | null {
       const v = feelingAt(list, i + 1, MOOD_SAID)
       if (v) out.mood = v
     } else if (t.norm === 'ενεργεια') {
-      const v = feelingAt(list, i + 1, ENERGY_SAID)
+      // "ενέργεια λίγη", or before it: "είχα πολλή ενέργεια", "πολύ λίγη ενέργεια".
+      const v = feelingAt(list, i + 1, ENERGY_SAID) ?? valueBefore(list, i, ENERGY_SAID)
       if (v) out.energy = v
+    }
+    // "καλή διάθεση".
+    if (t.norm === 'διαθεση' && out.mood === undefined) {
+      const v = valueBefore(list, i, MOOD_SAID)
+      if (v) out.mood = v
     }
     const tired = TIRED.find(([re]) => re.test(t.norm))
     if (tired && out.energy === undefined) out.energy = tired[1]
@@ -1356,7 +1402,8 @@ type PieceKind =
   | 'numbers'
 
 const isNumber = (t: Token) => /^\d+([.,:]\d+)?$/.test(t.norm)
-const isBillWord = (t: Token) => /^(λογαριασμ|ευδαπ|ευαθ|δευα)/.test(t.norm)
+const isPayWord = (t: Token) => /^(πληρωσ|εξοφλησ)/.test(t.norm)
+const isBillWord = (t: Token) => /^(λογαριασμ|ευδαπ|ευαθ|δευα)/.test(t.norm) || isPayWord(t)
 /** "μελέτη", "προγραμματισμός", "κώδικας", "διάβασμα": the study section's time. */
 const isStudyWord = (t: Token) => /^(μελετ|προγραμματισ|κωδικ|διαβασμα$|coding$)/.test(t.norm)
 /** "μελέτη" always; the others with how long ("κάθε βράδυ στις 10 διάβασμα" is an event). */
@@ -1364,7 +1411,7 @@ const isStudy = (list: Token[]) =>
   list.some((t) => t.norm.startsWith('μελετ')) || (list.some(isStudyWord) && list.some(isTimeWord) && !hasMoney(list))
 const hasMoney = (list: Token[]) =>
   list.some((t, i) => isCurrency(t) || (DECIMAL.test(t.norm) && !UNIT_WORD.test(list[i + 1]?.norm ?? '')))
-const isTimeWord = (t: Token) => HOUR.test(t.norm) || MINUTE.test(t.norm) || SECOND.test(t.norm)
+const isTimeWord = (t: Token) => HOUR.test(t.norm) || MINUTE.test(t.norm) || SECOND.test(t.norm) || QUARTER.test(t.norm)
 
 function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAccount[]): PieceKind {
   const list = tokens(piece)
@@ -1421,6 +1468,14 @@ function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccou
       return void out.push({ text: piece, kind: 'meal' })
     }
     if (kinds[i] === 'other' && prevOut?.kind === 'meal' && !/\d/.test(piece)) return void (prevOut.text += ` και ${piece}`)
+    // "πλήρωσα το ρεύμα 64,30 και το νερό 22": paid too, so the water bill.
+    if (kinds[i] === 'water' && prevOut?.kind === 'other' && tokens(prevOut.text).some(isPayWord)) {
+      return void out.push({ text: `πλήρωσα ${piece}`, kind: 'other' })
+    }
+    // "μελέτησα React 1 ώρα και TypeScript 30 λεπτά": another subject, with its own time.
+    if (kinds[i] === 'other' && prevOut?.kind === 'study' && tokens(piece).some(isTimeWord) && !hasMoney(tokens(piece))) {
+      return void out.push({ text: piece, kind: 'study' })
+    }
     // "μελέτη 2 ώρες React και TypeScript": what follows a study, with no number, was studied too.
     if (kinds[i] === 'other' && prevOut?.kind === 'study' && andBefore[i] && !/\d/.test(piece)) {
       return void (prevOut.text += ` και ${piece}`)
@@ -1587,6 +1642,10 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
     return `Λείπει πότε, π.χ. «θύμισέ μου στις 6 ${list.slice(lead).map((t) => t.text).join(' ')}».`
   }
   if (list.some(isWorkoutWord) && !list.some(isNumber)) return 'Λείπουν επαναλήψεις και χρόνος, π.χ. «40 κάμψεις σε 10 λεπτά».'
+  // "περπάτησα 40 λεπτά": the workouts count repetitions.
+  if (list.some((t) => /^(περπατ|τρεξ|ετρεξ|τρεχ|ποδηλατ|κολυμπ|κολυμβ|κολυμπησ)/.test(t.norm)) && list.some(isTimeWord) && !hasMoney(list)) {
+    return 'Οι προπονήσεις μετράνε επαναλήψεις, π.χ. «40 κάμψεις σε 10 λεπτά».'
+  }
   if (list.some(isStudyWord)) return `Λείπει πόση ώρα, π.χ. «${shown} 45 λεπτά».`
   if (list.some((t) => Object.hasOwn(SLOT_WORDS, t.norm)) && !hasMoney(list)) {
     return 'Λείπει τι φαγητό, π.χ. «βραδινό μουσακάς».'
