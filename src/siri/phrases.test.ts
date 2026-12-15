@@ -1616,3 +1616,25 @@ describe('more ways to say income, a transfer, a mood', () => {
     expect(kinds('μια μέρα στο βουνό 30')).toEqual(['expense'])
   })
 })
+describe('a reading by its book alone, the study verb, a cheat meal at night', () => {
+  const first = (said: string) => parseSentence(said, accounts).items[0]
+
+  it('«Γένεση 5-7», «Ψαλμοί 23 και 24»: read, without «διάβασα»; not «Μάρκος 20», «Έξοδος 20»', () => {
+    expect(sentenceText(parseSentence('Γένεση 5-7', accounts).items, () => '')).toBe('ανάγνωση Γένεση 5–7')
+    expect(first('Ψαλμοί 23 και 24')).toMatchObject({ kind: 'bible' })
+    expect(first('Αποκάλυψη 21')).toMatchObject({ kind: 'bible' })
+    expect(first('Μάρκος 20')).toMatchObject({ kind: 'expense' })
+    expect(first('Έξοδος 20')).toMatchObject({ kind: 'expense' })
+    expect(first('Γένεση 5 καφές')).toMatchObject({ kind: 'expense' })
+  })
+
+  it('«προγραμμάτισα», «κώδικας» are not the subject', () => {
+    expect(first('προγραμμάτισα 45 λεπτά')).toMatchObject({ kind: 'study', minutes: 45 })
+    expect(sentenceText([first('προγραμμάτισα 45 λεπτά')], () => '')).toBe('μελέτη 45 λεπτά')
+    expect(first('κώδικας 2 ώρες React')).toMatchObject({ kind: 'study', minutes: 120, note: 'React' })
+  })
+
+  it('«cheat meal το Σάββατο βράδυ»: the plan\'s dinner, not an event', () => {
+    expect(first('cheat meal το Σάββατο βράδυ')).toMatchObject({ kind: 'meal', meal: { slot: 'dinner', cheat: true, day: { weekday: 5 } } })
+  })
+})

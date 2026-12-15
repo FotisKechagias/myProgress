@@ -88,6 +88,7 @@ const FILLER = new Set([
   'και', 'για', 'σε', 'στο', 'στον', 'στη', 'στην', 'στα', 'απο', 'με', 'το', 'τον', 'την', 'τη', 'τα', 'εξοδο', 'εξοδα', 'πληρωσα',
   'εδωσα', 'ξοδεψα', 'πηρα', 'πηραμε', 'αγορασα', 'αγορασαμε', 'μελετη', 'μελετησα', 'διαβασα', 'εβαλα', 'εβαλαμε',
   'ψωνισα', 'ψωνισαμε', 'εκανα', 'εκαναμε', 'τισ', 'τουσ', 'ηπια', 'ηπιαμε', 'εφαγα', 'εφαγαμε', 'πηγα', 'πηγαμε',
+  'προγραμματισα', 'προγραμματισαμε', 'κωδικασ', 'κωδικα',
 ])
 const CURRENCY = new Set(['ευρω', 'ευρο', '€', 'euro', 'euros', 'eur'])
 const CENT_WORDS = new Set(['λεπτα', 'λεπτο', 'cents', 'cent'])
@@ -938,6 +939,20 @@ function isReading(list: Token[]): boolean {
   return list.some((t, i) => /^(σημεριν|ημερησι)/.test(t.norm) || t.norm === 'ημερασ' || !!bookAt(list, i))
 }
 
+/** Books said alone with their chapters ("Γένεση 5-7", "Ψαλμοί 23"): not names of people, nor "έξοδος". */
+const BARE_BOOK = /^(γενεσ|λευιτ|αριθμ|δευτερονομ|ψαλμ|παροιμ|εκκλησιαστ|ασμα|πραξ|ρωμαι|κορινθ|γαλατ|εφεσι|φιλιππησι|κολοσσα|θεσσαλονικ|εβραι|αποκαλυψ|κριτ|βασιλει|χρονικ|ησαι|ιερεμι|ιεζεκιηλ|θρην)/
+/** "Γένεση 5-7", "Ψαλμοί 23 και 24": a reading, without "διάβασα" (only the book and its chapters). */
+const isBareReading = (list: Token[]) => {
+  const at = bookAt(list, 0)
+  return (
+    !!at &&
+    BARE_BOOK.test(list[0].norm) &&
+    !hasMoney(list) &&
+    /^\d{1,3}([-–]\d{1,3})?$/.test(list[at.words]?.norm ?? '') &&
+    list.slice(at.words).every((t) => /^\d{1,3}([-–]\d{1,3})?$/.test(t.norm) || /^(και|εωσ|μεχρι|-|–)$/.test(t.norm))
+  )
+}
+
 /** A part that goes on a reading: "… και Έξοδο 2". */
 const startsWithBook = (list: Token[]) => {
   const at = bookAt(list, 0)
@@ -947,7 +962,7 @@ const startsWithBook = (list: Token[]) => {
 /** `more`: a part after a reading ("… και Έξοδο 2"), which needs no "διάβασα". */
 export function parseReading(text: string, more = false): SpokenReading | null {
   const list = tokens(text)
-  if (!isReading(list) && !(more && startsWithBook(list))) return null
+  if (!isReading(list) && !isBareReading(list) && !(more && startsWithBook(list))) return null
   const chapters: number[] = []
   let named = false
   for (let i = 0; i < list.length; i++) {
@@ -1430,7 +1445,8 @@ const AT_PLACE = /^(στη|στην|στο|στον|στα|στουσ|στισ|�
  */
 function slotOf(list: Token[], t: Token, eating = false): SpokenSlot | null {
   if (Object.hasOwn(SLOT_WORDS, t.norm)) return SLOT_WORDS[t.norm]
-  const dish = list.some((w) => DISH.test(w.norm))
+  // "cheat meal το Σάββατο βράδυ": a meal too.
+  const dish = list.some((w) => DISH.test(w.norm) || CHEAT.test(w.norm))
   const eats = eating || list.some((w) => EATING.test(w.norm))
   if (!Object.hasOwn(PART_SLOTS, t.norm) || !(eats || dish)) return null
   // "απόψε τρώμε έξω", "φαγητό στη γιαγιά": an outing (but "έφαγα μακαρόνια στο σπίτι" is a meal).
@@ -1553,7 +1569,7 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
   if (isFeeling(list) && parseFeeling(piece)) return 'feeling'
   if (list.some((t) => /^εργ(ο|ου)$/.test(t.norm))) return 'service'
   if (isStudy(list)) return 'study'
-  if (isReading(list)) return 'bible'
+  if (isReading(list) || isBareReading(list)) return 'bible'
   // "διάβασα React 30 λεπτά": studied, not a Bible reading (no book).
   if (list.some((t) => /^διαβασ/.test(t.norm)) && list.some(isTimeWord) && !hasMoney(list)) return 'study'
   if (list.some(isTransferWord) || isPutIn(list, accounts)) return 'transfer'

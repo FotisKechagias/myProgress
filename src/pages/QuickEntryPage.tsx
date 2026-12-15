@@ -170,7 +170,17 @@ export default function QuickEntryPage() {
         .filter((said) => resolveReading(parseSentence(said, choices, exercises, learned), plan, today, read).items.every((i) => isWritable(i, hidden)))
         .slice(0, 3)
     : []
-  const chips = finish.length ? finish : own.length ? own : examples.map((e) => e.text)
+  // "40 κάμψεις", "έργο": how long, with one tap (the last part, as it says nothing of it yet).
+  const last = said.items.filter((i) => i.kind !== 'note' && i.kind !== 'priority').at(-1)
+  const howLong =
+    !typing || finish.length
+      ? []
+      : last?.kind === 'workout' && last.workout.exercises.some((e) => e.reps > 0) && !last.workout.seconds
+        ? ['σε 10 λεπτά', 'σε 20 λεπτά', 'σε 30 λεπτά']
+        : last?.kind === 'unknown' && /^(εργο|μελετη|μελετη [\p{L}.#+]+)$/u.test(normalize(last.said.trim()))
+          ? ['30 λεπτά', '1 ώρα', '2 ώρες']
+          : []
+  const chips = finish.length ? finish : howLong.length ? howLong : own.length ? own : examples.map((e) => e.text)
 
   function row(item: SentenceItem): Row {
     if (item.kind === 'unknown') {
@@ -275,7 +285,7 @@ export default function QuickEntryPage() {
         const missing = !w.exercises.some((e) => e.reps > 0)
           ? 'Πες και τις επαναλήψεις, π.χ. «40 κάμψεις».'
           : !w.seconds
-            ? 'Πες και πόση ώρα, π.χ. «σε 20 λεπτά».'
+            ? 'Πες και πόση ώρα, π.χ. «σε 20 λεπτά», ή διάλεξε από το «Πόση ώρα;».'
             : ''
         if (missing) return { art: 'workout', title: `«${item.said}»`, meta: missing, left: true }
         return { art: 'workout', title: 'Προπόνηση', meta: workoutText(w) }
@@ -383,7 +393,9 @@ export default function QuickEntryPage() {
           />
           {chips.length > 0 && (
             <>
-              <p className="quick-caption">{finish.length ? 'Συμπλήρωσε' : typing ? 'Πρόσθεσε' : own.length ? 'Συχνά' : 'Για παράδειγμα'}</p>
+              <p className="quick-caption">
+                {finish.length ? 'Συμπλήρωσε' : howLong.length ? 'Πόση ώρα;' : typing ? 'Πρόσθεσε' : own.length ? 'Συχνά' : 'Για παράδειγμα'}
+              </p>
               <div className="quick-examples">
                 {chips.map((said) => (
                   <button
@@ -391,7 +403,15 @@ export default function QuickEntryPage() {
                     type="button"
                     className="quick-example"
                     onClick={() => {
-                      setText((t) => (finish.length ? `${before}${said}` : t.trim() ? `${t.trim()} και ${said}` : said))
+                      setText((t) =>
+                        finish.length
+                          ? `${before}${said}`
+                          : howLong.length
+                            ? `${t.trimEnd()} ${said}`
+                            : t.trim()
+                              ? `${t.trim()} και ${said}`
+                              : said,
+                      )
                       input.current?.focus()
                     }}
                   >
