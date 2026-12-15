@@ -222,6 +222,11 @@ describe('a sentence, written', () => {
     expect(await db.events.toArray()).toMatchObject([{ title: 'Μάθημα', date: '2026-12-12', time: '10:00', duration: 120 }])
   })
 
+  it('every second Tuesday: weekly, every 2 weeks, from the first Tuesday', async () => {
+    await writeSentence(sentence('κάθε δεύτερη Τρίτη στις 10 σύσκεψη'), 'revolut', [], NOW)
+    expect(await db.events.toArray()).toMatchObject([{ title: 'Σύσκεψη', repeat: 'weekly', weekdays: [1], interval: 2, date: '2026-12-15' }])
+  })
+
   it('where an event is goes into its place', async () => {
     await writeSentence(sentence('αύριο στις 6 οδοντίατρος στο Μαρούσι και στις 9 φαγητό στη Μαρία'), 'revolut', [], NOW)
     const events = (await db.events.toArray()).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))

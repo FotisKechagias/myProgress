@@ -68,6 +68,26 @@ describe('occursOn', () => {
     expect(on(birthday, '2027-11-05')).toBe(false)
   })
 
+  it('every second week, every 15 days, every 2 months, every 4 years', () => {
+    // 2026-12-01 is a Tuesday.
+    const fortnight = ev({ repeat: 'weekly', interval: 2 })
+    expect(['2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29'].map((d) => on(fortnight, d))).toEqual([true, false, true, false, true])
+    const monThu = ev({ repeat: 'weekly', weekdays: [0, 3], interval: 2 })
+    // The first week (from Monday 30/11) counts: Thursday 3/12, then Monday 14/12 and Thursday 17/12.
+    expect(['2026-12-03', '2026-12-07', '2026-12-10', '2026-12-14', '2026-12-17'].map((d) => on(monThu, d))).toEqual([true, false, false, true, true])
+    const water = ev({ repeat: 'daily', interval: 15 })
+    expect(['2026-12-01', '2026-12-15', '2026-12-16', '2027-03-31'].map((d) => on(water, d))).toEqual([true, false, true, true])
+    const bill = ev({ repeat: 'monthly', interval: 2 })
+    expect(['2027-01-01', '2027-02-01', '2027-04-01'].map((d) => on(bill, d))).toEqual([false, true, true])
+    const games = ev({ date: '2028-07-01', repeat: 'yearly', interval: 4 })
+    expect(['2032-07-01', '2030-07-01'].map((d) => on(games, d))).toEqual([true, false])
+    expect(repeatLabel(fortnight)).toBe('Κάθε 2 εβδομάδες, Τρίτη')
+    expect(repeatLabel(water)).toBe('Κάθε 15 μέρες')
+    expect(repeatLabel(bill)).toBe('Κάθε 2 μήνες, στις 1')
+    expect(repeatLabel(games)).toBe('Κάθε 4 χρόνια')
+    expect(repeatLabel(ev({ repeat: 'weekly', interval: 1 }))).toBe('Κάθε Τρίτη')
+  })
+
   it('a repeating event can end, and can be left out on single days', () => {
     const e = ev({ repeat: 'weekly', until: '2026-12-22', skip: ['2026-12-08'] })
     expect(on(e, '2026-12-01')).toBe(true)

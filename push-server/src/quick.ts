@@ -468,7 +468,8 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
           const reminder = spokenReminder(item.event)
           const endDate = eventEnd(item.event, on)
           const repeat = item.event.repeat ?? 'none'
-          const row = { id, title: item.event.title, ...(place ? { place } : {}), date: on, allDay: !time, repeat, ...(weekdays ? { weekdays } : {}), reminder, createdAt }
+          const interval = item.event.interval
+          const row = { id, title: item.event.title, ...(place ? { place } : {}), date: on, allDay: !time, repeat, ...(interval ? { interval } : {}), ...(weekdays ? { weekdays } : {}), reminder, createdAt }
           await save('events', id, time ? { ...row, time, ...(duration ? { duration } : {}) } : endDate ? { ...row, endDate } : row)
           // It rings on this account's phones before the app is opened again (the phone's own rule, index.ts).
           const rings = zonedToUtc(on, (time ? minutesOf(time) : 0) - reminder, record.tz)

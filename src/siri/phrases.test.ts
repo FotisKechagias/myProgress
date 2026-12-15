@@ -1587,6 +1587,35 @@ describe('an event today without a day', () => {
     expect(parseSentence('έκανα 30 βενζίνη', accounts).items[0]).toMatchObject({ kind: 'expense', expense: { amount: 3000 } })
   })
 
+  it('«στις 8 παρά 10», «αύριο 7 παρά είκοσι»: minutes before the hour, in its part of the day', () => {
+    const at = (said: string) => parseEvent(said)?.time
+    expect(at('αύριο στις 8 παρά 10 τρένο')).toBe('07:50')
+    expect(at('στις 7 παρά είκοσι ξυπνητήρι')).toBe('06:40')
+    expect(at('στις 7 παρά τέταρτο ξύπνημα')).toBe('06:45')
+    expect(at('στις 4 παρά τέταρτο καφές')).toBe('15:45')
+    expect(at('αύριο 9 παρά είκοσι πέντε λεωφορείο')).toBe('08:35')
+    expect(at('στις 1 παρά 10 φαγητό')).toBe('12:50')
+    expect(at('στις 10 παρά πέντε το βράδυ σινεμά')).toBe('21:55')
+    expect(at('Τρίτη 6 παρά τέταρτο το πρωί πτήση')).toBe('05:45')
+    expect(parseSentence('αύριο στις 8 παρά 10 τρένο', accounts).items.map((i) => i.kind)).toEqual(['event'])
+  })
+
+  it('«κάθε 2 εβδομάδες», «κάθε δεύτερη Τρίτη», «κάθε 15 μέρες», «κάθε 2 μήνες»', () => {
+    expect(parseEvent('κάθε δεύτερη Τρίτη στις 10 σύσκεψη')).toMatchObject({ title: 'Σύσκεψη', repeat: 'weekly', weekdays: [1], interval: 2, time: '10:00' })
+    expect(parseEvent('κάθε 2 εβδομάδες την Τρίτη σύσκεψη')).toMatchObject({ repeat: 'weekly', interval: 2, day: { weekday: 1 } })
+    expect(parseEvent('ανά 15 μέρες πότισμα')).toMatchObject({ title: 'Πότισμα', repeat: 'daily', interval: 15 })
+    expect(parseEvent('κάθε δύο μήνες λογαριασμός ΔΕΗ')).toMatchObject({ title: 'Λογαριασμός ΔΕΗ', repeat: 'monthly', interval: 2 })
+    expect(parseEvent('κάθε 2 μήνες στις 5 ΔΕΗ')).toMatchObject({ repeat: 'monthly', interval: 2, day: { monthDay: 5 } })
+    expect(parseEvent('κάθε δεύτερο Σάββατο βόλτα')).toMatchObject({ repeat: 'weekly', weekdays: [5], interval: 2 })
+    expect(parseEvent('κάθε 3 χρόνια δίπλωμα')).toMatchObject({ repeat: 'yearly', interval: 3 })
+    // Every Monday is not every second one.
+    expect(parseEvent('κάθε δευτέρα γυμναστήριο')).not.toHaveProperty('interval')
+    const text = (said: string) => sentenceText(parseSentence(said, accounts).items, () => '')
+    expect(text('κάθε δεύτερη Τρίτη στις 10 σύσκεψη')).toBe('Σύσκεψη κάθε 2 εβδομάδες την Τρίτη στις 10:00')
+    expect(text('κάθε 15 μέρες πότισμα')).toBe('Πότισμα κάθε 15 μέρες')
+    expect(text('κάθε 2 μήνες στις 5 ΔΕΗ')).toBe('ΔΕΗ κάθε 2 μήνες, στις 5')
+  })
+
   it('«προτεραιότητα αύριο: …» leaves the day out of the text', () => {
     expect(parseSentence('προτεραιότητα αύριο: να τελειώσω το report', accounts).items[0]).toMatchObject({
       kind: 'priority',

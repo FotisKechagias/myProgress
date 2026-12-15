@@ -2085,6 +2085,8 @@ export interface SpokenEvent {
   repeat?: SpokenRepeat
   /** Weekly: 0 = Monday … 6 = Sunday ("κάθε Δευτέρα και Πέμπτη"). */
   weekdays?: number[]
+  /** "κάθε 2 εβδομάδες", "κάθε δεύτερη Τρίτη", "κάθε 15 μέρες": every how many. */
+  interval?: number
   /** Minutes, for one with a time: "10-12", "στις 6 έως 8", "στις 10 για 2 ώρες". */
   duration?: number
   /** "σε 2 ώρες": minutes from now; resolveLater gives it its day and time. */
@@ -2204,11 +2206,34 @@ function joinEvery(text: string): string {
 }
 
 /** "κάθε Τρίτη", "κάθε μέρα", "κάθε βράδυ" (every day; the part of the day stays for the time) at `i`. */
+/** "μέρες", "εβδομάδες", "μήνες", "χρόνια": after "κάθε 2". */
+const REPEAT_MANY: [RegExp, SpokenRepeat, number][] = [
+  [/^(η)?μερ(εσ|ων)$/, 'daily', 30],
+  [/^(ε)?βδομαδ(εσ|ων)$/, 'weekly', 8],
+  [/^μην(εσ|ων)$/, 'monthly', 12],
+  [/^(χρονια|ετη|χρονων)$/, 'yearly', 5],
+]
+/** "δεύτερη Τρίτη", "δεύτερη εβδομάδα", "δεύτερο μήνα": every second one. */
+const SECOND_ONE = /^δευτερ(η|ο)$/
+
 function repeatAt(
   list: Token[],
   i: number,
-): { repeat: SpokenRepeat; weekdays?: number[]; monthDay?: number; words: number } | null {
+): { repeat: SpokenRepeat; weekdays?: number[]; monthDay?: number; interval?: number; words: number } | null {
+  // "κάθε 2 εβδομάδες", "ανά 15 μέρες", "κάθε δύο μήνες".
+  if ((list[i]?.norm === 'καθε' || list[i]?.norm === 'ανα') && /^\d{1,2}$/.test(list[i + 1]?.norm ?? '')) {
+    const n = Number(list[i + 1].norm)
+    const unit = REPEAT_MANY.find(([word]) => word.test(list[i + 2]?.norm ?? ''))
+    if (unit && n >= 2 && n <= unit[2]) return { repeat: unit[1], interval: n, words: 3 }
+  }
   if (list[i]?.norm !== 'καθε' || !list[i + 1]) return null
+  // "κάθε δεύτερη Τρίτη", "κάθε δεύτερη εβδομάδα", "κάθε δεύτερο Σάββατο".
+  if (SECOND_ONE.test(list[i + 1].norm) && list[i + 2]) {
+    const day = WEEKDAY_WORDS.indexOf(list[i + 2].norm)
+    if (day >= 0) return { repeat: 'weekly', weekdays: [day], interval: 2, words: 3 }
+    const once = REPEAT_WORDS[list[i + 2].norm]
+    if (once) return { repeat: once, interval: 2, words: 3 }
+  }
   const n = list[i + 1].norm
   if (n === 'σαββατοκυριακο') return { repeat: 'weekly', weekdays: [5, 6], words: 2 }
   if (n === 'καθημερινη') return { repeat: 'weekly', weekdays: [0, 1, 2, 3, 4], words: 2 }
@@ -2234,17 +2259,23 @@ export function firstDay(event: SpokenEvent, date: string): string {
 
 /** "κάθε Δευτέρα και Πέμπτη", "κάθε μέρα"; '' for a one-off. */
 export function repeatText(event: SpokenEvent): string {
+  const n = event.interval && event.interval > 1 ? event.interval : 0
   switch (event.repeat) {
     case 'daily':
-      return 'κάθε μέρα'
+      return n ? `κάθε ${n} μέρες` : 'κάθε μέρα'
     case 'weekly': {
       const names = (event.weekdays ?? []).map((d) => WEEKDAY_NAMES[d])
-      return names.length ? `κάθε ${names.length > 1 ? `${names.slice(0, -1).join(', ')} και ${names.at(-1)}` : names[0]}` : 'κάθε εβδομάδα'
+      const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} και ${names.at(-1)}` : names[0]
+      // "κάθε 2 εβδομάδες την Τρίτη", "κάθε 2 εβδομάδες, Δευτέρα και Πέμπτη".
+      if (n) return !list ? `κάθε ${n} εβδομάδες` : names.length === 1 ? `κάθε ${n} εβδομάδες ${WEEKDAY_ON[event.weekdays![0]]}` : `κάθε ${n} εβδομάδες, ${list}`
+      return list ? `κάθε ${list}` : 'κάθε εβδομάδα'
     }
-    case 'monthly':
-      return event.day && 'monthDay' in event.day ? `κάθε ${event.day.monthDay} του μήνα` : 'κάθε μήνα'
+    case 'monthly': {
+      const every = n ? `κάθε ${n} μήνες` : 'κάθε μήνα'
+      return event.day && 'monthDay' in event.day ? (n ? `${every}, στις ${event.day.monthDay}` : `κάθε ${event.day.monthDay} του μήνα`) : every
+    }
     case 'yearly':
-      return 'κάθε χρόνο'
+      return n ? `κάθε ${n} χρόνια` : 'κάθε χρόνο'
     default:
       return ''
   }
@@ -2339,11 +2370,26 @@ const DAY_LEAD =
   '(?:αύριο|αυριο|μεθαύριο|μεθαυριο|σήμερα|σημερα|απόψε|αποψε|δευτέρα|δευτερα|τρίτη|τριτη|τετάρτη|τεταρτη|πέμπτη|πεμπτη|παρασκευή|παρασκευη|σάββατο|σαββατο|κυριακή|κυριακη)'
 
 /**
- * "στις 6 και μισή" → "στις 6:30" (else "και" would split it), "στις 7 παρά τέταρτο" → "στις 6:45",
+ * "8 παρά 10" → "7:50": the hour said keeps its part of the day, so "7 παρά τέταρτο" is "06:45" in the morning as
+ * "στις 7" is (not 18:45, as "στις 6" would be), and "1 παρά 10" is "12:50", after noon as "στις 1" is.
+ */
+function minutesBefore(h: number, m: number): string {
+  const hour = h === 1 ? 12 : (h + 23) % 24
+  return `${h === 7 ? '06' : hour}:${String(60 - m).padStart(2, '0')}`
+}
+/** "παρά 10 (λεπτά)", "παρά είκοσι πέντε", "παρά τέταρτο": not "παρά 10 ευρώ". */
+const BEFORE = `\\s+παρ[αά]\\s+(τ[εέ]ταρτο|\\d{1,2}|[^\\s\\d]+(?:\\s+π[εέ]ντε)?)(?:\\s+λεπτ[άα])?(?=\\s|$)(?!\\s+(?:ευρ|€|ποτ))`
+
+/**
+ * "στις 6 και μισή" → "στις 6:30" (else "και" would split it), "στις 7 παρά τέταρτο" → "στις 06:45",
  * "σε 1 ώρα και 20 λεπτά" → "σε 80 λεπτά".
  */
 function halfHours(text: string): string {
   const number = (word: string) => Number((tokens(word)[0]?.norm ?? '').replace(',', '.'))
+  const before = (all: string, at: string, h: string, m: string) => {
+    const minutes = /^τ[εέ]ταρτο$/iu.test(m) ? 15 : number(m)
+    return Number.isInteger(minutes) && minutes >= 1 && minutes <= 30 && Number(h) <= 23 ? `${at}${minutesBefore(Number(h), minutes)}` : all
+  }
   return text
     .replace(/((?:^|\s)σε\s+)(\S+)\s+[ωώ]ρ(?:α|ες)\s+και\s+(\S+)\s+λεπτ[άα]/giu, (all, lead: string, h: string, m: string) => {
       const minutes = number(h) * 60 + number(m)
@@ -2359,7 +2405,8 @@ function halfHours(text: string): string {
       (all, at: string, h: string, m: string) => (Number(m) >= 1 && Number(m) <= 59 ? `${at}${h}:${m.padStart(2, '0')}` : all),
     )
     .replace(/(στις\s+)(\d{1,2})\s+και\s+τ[εέ]ταρτο/giu, '$1$2:15')
-    .replace(/(στις\s+)(\d{1,2})\s+παρ[αά]\s+τ[εέ]ταρτο/giu, (_, at: string, h: string) => `${at}${(Number(h) + 23) % 24}:45`)
+    // "στις 8 παρά 10", "αύριο 7 παρά είκοσι", "στις 12 παρά τέταρτο".
+    .replace(new RegExp(`(στις\\s+|${DAY_LEAD}\\s+)(\\d{1,2})${BEFORE}`, 'giu'), before)
 }
 
 /** "15 του μήνα", "1η του μήνα" at `i`. */
@@ -2646,6 +2693,7 @@ export function parseEvent(text: string): SpokenEvent | null {
     ...(duration && time ? { duration } : {}),
     ...(repeat ? { repeat } : {}),
     ...(every?.weekdays ? { weekdays: every.weekdays } : {}),
+    ...(every?.interval ? { interval: every.interval } : {}),
     ...(place ? { place } : {}),
   }
 }

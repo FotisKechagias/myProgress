@@ -11,6 +11,8 @@ export interface CalendarEvent {
   /** 'HH:MM', only when not all day. */
   time?: string
   repeat: Repeat
+  /** Every how many days, weeks, months or years it repeats ("κάθε 2 εβδομάδες"); none = every one. */
+  interval?: number
   /** For weekly events: 0 = Monday … 6 = Sunday. */
   weekdays?: number[]
   /** Repeating events: the last day they can happen ('YYYY-MM-DD'); none = for ever. */
@@ -93,22 +95,39 @@ export const weekdayIndex = (d: Date) => (d.getDay() + 6) % 7
 
 export const WEEKDAY_NAMES = ['Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο', 'Κυριακή']
 
+/** The most "κάθε N" the form offers for each kind of repeat. */
+export const INTERVAL_MAX: Record<Exclude<Repeat, 'none'>, number> = { daily: 30, weekly: 8, monthly: 12, yearly: 5 }
+
+/** "Κάθε 2 εβδομάδες", "Κάθε μήνα". */
+export function everyLabel(repeat: Exclude<Repeat, 'none'>, n: number): string {
+  const [one, many] = { daily: ['μέρα', 'μέρες'], weekly: ['εβδομάδα', 'εβδομάδες'], monthly: ['μήνα', 'μήνες'], yearly: ['χρόνο', 'χρόνια'] }[repeat]
+  return n > 1 ? `Κάθε ${n} ${many}` : `Κάθε ${one}`
+}
+
+/** Days since 1/1/1970 of a local date, whatever the clock change. */
+const dayNumber = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000)
+
 export function occursOn(e: CalendarEvent, day: Date): boolean {
   const key = toKey(day)
   const first = fromKey(e.date)
   if (!first || key < e.date) return false
   if (e.repeat !== 'none' && ((e.until && key > e.until) || e.skip?.includes(key))) return false
+  const every = e.interval && e.interval > 1 ? Math.round(e.interval) : 1
   switch (e.repeat) {
     case 'none':
       return key === e.date || (isMultiDay(e) && key > e.date && key <= e.endDate!)
     case 'daily':
-      return true
-    case 'weekly':
-      return (e.weekdays?.length ? e.weekdays : [weekdayIndex(first)]).includes(weekdayIndex(day))
+      return (dayNumber(day) - dayNumber(first)) % every === 0
+    case 'weekly': {
+      if (!(e.weekdays?.length ? e.weekdays : [weekdayIndex(first)]).includes(weekdayIndex(day))) return false
+      // Every second week: counted from the week (Monday) of the first day.
+      const weeks = (dayNumber(day) - weekdayIndex(day) - (dayNumber(first) - weekdayIndex(first))) / 7
+      return weeks % every === 0
+    }
     case 'monthly':
-      return day.getDate() === first.getDate()
+      return day.getDate() === first.getDate() && ((day.getFullYear() - first.getFullYear()) * 12 + day.getMonth() - first.getMonth()) % every === 0
     case 'yearly':
-      return day.getDate() === first.getDate() && day.getMonth() === first.getMonth()
+      return day.getDate() === first.getDate() && day.getMonth() === first.getMonth() && (day.getFullYear() - first.getFullYear()) % every === 0
   }
 }
 
@@ -215,20 +234,24 @@ export function repeatLabel(e: CalendarEvent): string | null {
 
 function repeatOnly(e: CalendarEvent): string | null {
   const first = fromKey(e.date)
+  const every = e.interval && e.interval > 1 ? Math.round(e.interval) : 1
   switch (e.repeat) {
     case 'none':
       return null
     case 'daily':
-      return 'Κάθε μέρα'
+      return everyLabel('daily', every)
     case 'weekly': {
       const days = e.weekdays?.length ? [...e.weekdays].sort() : first ? [weekdayIndex(first)] : []
       const names = days.map((i) => WEEKDAY_NAMES[i])
-      return `Κάθε ${names.length > 1 ? `${names.slice(0, -1).join(', ')} και ${names.at(-1)}` : (names[0] ?? 'εβδομάδα')}`
+      const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} και ${names.at(-1)}` : names[0]
+      // "Κάθε 2 εβδομάδες, Τρίτη".
+      if (every > 1) return list ? `${everyLabel('weekly', every)}, ${list}` : everyLabel('weekly', every)
+      return `Κάθε ${list ?? 'εβδομάδα'}`
     }
     case 'monthly':
-      return `Κάθε μήνα, στις ${first?.getDate()}`
+      return `${everyLabel('monthly', every)}, στις ${first?.getDate()}`
     case 'yearly':
-      return 'Κάθε χρόνο'
+      return everyLabel('yearly', every)
   }
 }
 

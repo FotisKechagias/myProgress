@@ -205,6 +205,7 @@ export async function writeSentence(
           ...(time && duration ? { duration } : {}),
           ...(endDate ? { endDate } : {}),
           repeat: item.event.repeat ?? 'none',
+          ...(item.event.interval ? { interval: item.event.interval } : {}),
           ...(weekdays ? { weekdays } : {}),
           reminder: spokenReminder(item.event),
           createdAt: now.getTime(),

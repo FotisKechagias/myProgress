@@ -7,6 +7,8 @@ import {
   DEFAULT_TIMED_REMINDER,
   DURATIONS,
   EVENT_COLORS,
+  INTERVAL_MAX,
+  everyLabel,
   REPEAT_OPTIONS,
   colorVar,
   daysFrom,
@@ -80,6 +82,8 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
   const [allDay, setAllDay] = useState(base?.allDay ?? false)
   const [time, setTime] = useState(base?.time ?? nextFullHour())
   const [repeat, setRepeat] = useState<Repeat>(base?.repeat ?? 'none')
+  // "κάθε 2 εβδομάδες": 1 is every one.
+  const [every, setEvery] = useState(base?.interval ?? 1)
   const [weekdays, setWeekdays] = useState<number[]>(base?.weekdays ?? [])
   const [reminder, setReminder] = useState<number | null>(base ? base.reminder : DEFAULT_TIMED_REMINDER)
   const [note, setNote] = useState(base?.note ?? '')
@@ -153,6 +157,7 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
       id: existing?.id ?? crypto.randomUUID(),
       date,
       repeat,
+      interval: repeat !== 'none' && every > 1 ? Math.min(every, INTERVAL_MAX[repeat]) : undefined,
       weekdays: repeat === 'weekly' ? chosenWeekdays : undefined,
       until: ends,
       endDate: lastDay,
@@ -329,6 +334,23 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
               {REPEAT_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        {!once && repeat !== 'none' && (
+          <label className="field">
+            <span className="field-label">Κάθε πόσο</span>
+            <select
+              className="input"
+              value={Math.min(every, INTERVAL_MAX[repeat])}
+              onChange={(e) => setEvery(Number(e.target.value))}
+            >
+              {Array.from({ length: INTERVAL_MAX[repeat] }, (_, k) => k + 1).map((n) => (
+                <option key={n} value={n}>
+                  {everyLabel(repeat, n)}
                 </option>
               ))}
             </select>

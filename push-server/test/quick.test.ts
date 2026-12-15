@@ -340,6 +340,12 @@ describe('what Siri hears', () => {
     expect(await rows('events')).toEqual([expect.objectContaining({ title: 'Μάθημα', time: '10:00', duration: 120 })])
   })
 
+  it('an event every 2 months', async () => {
+    const key = await newKey()
+    expect((await say(key, 'sentence', 'κάθε 2 μήνες λογαριασμός ΔΕΗ')).text).toBe('Έγραψα: Λογαριασμός ΔΕΗ κάθε 2 μήνες.')
+    expect(await rows('events')).toEqual([expect.objectContaining({ title: 'Λογαριασμός ΔΕΗ', repeat: 'monthly', interval: 2 })])
+  })
+
   it('an event with where it is', async () => {
     const key = await newKey()
     expect((await say(key, 'sentence', 'αύριο στις 6 οδοντίατρος στο Μαρούσι')).text).toBe('Έγραψα: Οδοντίατρος (Μαρούσι) αύριο στις 18:00.')
