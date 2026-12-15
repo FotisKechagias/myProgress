@@ -62,3 +62,29 @@ export function docText(content: unknown): string {
   if (content && typeof content === 'object') walk(content as Node)
   return lines.join('\n')
 }
+
+const isTicked = (node: Node) => node.type === 'taskItem' && node.attrs?.checked === true
+
+/** How many lines of its lists are ticked off. */
+export function tickedCount(content: unknown): number {
+  let n = 0
+  const walk = (node: Node) => {
+    if (isTicked(node)) n++
+    ;(node.content ?? []).forEach(walk)
+  }
+  if (content && typeof content === 'object') walk(content as Node)
+  return n
+}
+
+/** The document without its ticked lines (with what is under them); a list left empty goes too. */
+export function withoutTicked(content: unknown): Node {
+  const clean = (node: Node): Node | null => {
+    if (isTicked(node)) return null
+    if (!node.content) return node
+    const kept = node.content.map(clean).filter((n): n is Node => n !== null)
+    if (node.type === 'taskList' && !kept.length) return null
+    return { ...node, content: kept }
+  }
+  const doc = content && typeof content === 'object' ? (clean(content as Node) ?? { type: 'doc' }) : { type: 'doc' }
+  return { ...doc, type: 'doc', content: doc.content?.length ? doc.content : [{ type: 'paragraph' }] }
+}

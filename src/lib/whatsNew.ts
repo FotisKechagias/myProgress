@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.13.0',
+    things: [
+      {
+        art: 'notebook',
+        title: 'Καθάρισε μια λίστα με ένα πάτημα',
+        text: 'Σε μια λίστα, ⋯ → «Αφαίρεση τσεκαρισμένων» βγάζει ό,τι έχεις τσεκάρει, π.χ. ό,τι πήρες από τα ψώνια, με «Αναίρεση» αν το θες πίσω.',
+        to: '/notebook',
+      },
+    ],
+  },
+  {
     version: '1.12.0',
     things: [
       {

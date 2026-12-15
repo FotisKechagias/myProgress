@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeE
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
+import { tickedCount, withoutTicked } from '../../notes/listLines'
 import type { IconName } from '../../components/iconNames'
 import TopBar from '../../components/TopBar'
 import { db } from '../../db'
@@ -65,6 +66,8 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
   const [title, setTitle] = useState(initial.title)
   const [status, setStatus] = useState<'saved' | 'saving' | null>(stored ? 'saved' : null)
   const [pinned, setPinned] = useState(!!initial.pinned)
+  // Lines ticked off: «Αφαίρεση τσεκαρισμένων» in ⋯ (a shopping list used again and again).
+  const [ticked, setTicked] = useState(() => tickedCount(initial.content))
 
   const flush = useCallback(() => {
     clearTimeout(timer.current)
@@ -113,7 +116,11 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
       }),
     ],
     content: (initial.content as Content) ?? '',
-    onUpdate: ({ editor: e }) => change({ content: e.getJSON(), text: e.getText({ blockSeparator: '\n' }) }),
+    onUpdate: ({ editor: e }) => {
+      const content = e.getJSON()
+      setTicked(tickedCount(content))
+      change({ content, text: e.getText({ blockSeparator: '\n' }) })
+    },
     editorProps: { attributes: { class: 'note-body', 'aria-label': 'Κείμενο σημείωσης' } },
   })
 
@@ -124,6 +131,16 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
     latest.current = { ...latest.current, pinned: next }
     void db.notes.update(initial.id, { pinned: next })
     showToast(next ? 'Καρφιτσώθηκε στην κορυφή' : 'Ξεκαρφιτσώθηκε', { glyph: 'push-pin-fill', color: 'var(--accent)' })
+  }
+
+  // The ticked lines go; «Αναίρεση» is the editor's own undo.
+  function clearTicked() {
+    if (!editor) return
+    const n = tickedCount(editor.getJSON())
+    editor.commands.setContent(withoutTicked(editor.getJSON()), { emitUpdate: true })
+    showToast(n === 1 ? 'Αφαιρέθηκε 1 τσεκαρισμένο' : `Αφαιρέθηκαν ${n} τσεκαρισμένα`, {
+      action: { label: 'Αναίρεση', run: () => void editor.chain().undo().run() },
+    })
   }
 
   // The note as text, lists with ☐/☑.
@@ -162,6 +179,7 @@ function NoteScreen({ initial, stored }: { initial: Note; stored: boolean }) {
                   icon: pinned ? 'unpin' : 'pin',
                   onClick: togglePin,
                 },
+                ticked > 0 && { label: `Αφαίρεση τσεκαρισμένων (${ticked})`, icon: 'checklist', onClick: clearTicked },
                 status === 'saved' && { label: 'Μετακίνηση', icon: 'folder', to: `/notes/${initial.id}/move` },
                 { label: 'Διαγραφή', icon: 'trash', danger: true, onClick: () => void remove() },
               ]}
