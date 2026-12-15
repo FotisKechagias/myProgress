@@ -143,7 +143,8 @@ describe('parseExpense', () => {
   it('the category of a written note, for the form', () => {
     expect(noteCategory('Σινεμά με τον Νίκο')).toBe('entertainment')
     expect(noteCategory('Φρέντο')).toBe('coffee')
-    expect(noteCategory('Ταξί')).toBeNull()
+    expect(noteCategory('Ταξί')).toBe('other')
+    expect(noteCategory('Δώρο')).toBeNull()
     expect(noteCategory('')).toBeNull()
     expect(noteCategory('Δώρο για τη Μαρία', { δωρο: 'entertainment' })).toBe('entertainment')
     expect(noteCategory('constructor', {})).toBeNull()
@@ -1036,5 +1037,71 @@ describe('a list by its name', () => {
       note: { title: 'Σπίτι', lines: ['Λάμπες', 'Μπαταρίες'] },
     })
     expect(parseSentence('λίστα: γάλα, αυγά', accounts).items[0]).toMatchObject({ note: { title: 'Λίστα', lines: ['Γάλα', 'Αυγά'] } })
+  })
+})
+describe('chapters of the plan, the mood in a word, the weekend, more shops', () => {
+  const plan = { start: '2026-12-01', days: 365, fromBook: 0 }
+
+  it('«διάβασα 3 κεφάλαια»: the next three of the plan not read yet', () => {
+    const s = parseSentence('χθες διάβασα τρία κεφάλαια', accounts)
+    expect(s.daysAgo).toBe(1)
+    expect(s.items[0]).toMatchObject({ kind: 'bible', reading: { plan: true, count: 3, chapters: [] } })
+    // Γένεση 1 and 3 are read: Γένεση 2, 4 and 5.
+    const resolved = resolveReading(s, plan, '2026-12-12', new Set([0, 2]))
+    expect(sentenceText(resolved.items, () => '')).toBe('ανάγνωση Γένεση 2, Γένεση 4–5')
+    expect(parseSentence('διάβασα ένα κεφάλαιο', accounts).items[0]).toMatchObject({ kind: 'bible', reading: { count: 1 } })
+    // Without a plan there is nothing to write; a chapter named is that one.
+    const none = resolveReading(s, null, '2026-12-12').items[0]
+    expect(none.kind === 'bible' && none.reading.chapters).toEqual([])
+    expect(parseReading('διάβασα Γένεση 5')).toEqual({ chapters: [4], plan: false })
+    // Not the Bible, nor money.
+    expect(parseSentence('διάβασα 3 κεφάλαια', accounts).items.map((i) => i.kind)).toEqual(['bible'])
+    expect(parseReading('διάβασα 3 κεφάλαια από ένα βιβλίο')).toBeNull()
+  })
+
+  it('the mood in a word: «είμαι χαρούμενος», «μια χαρά», «λυπημένη»', () => {
+    expect(parseFeeling('είμαι χαρούμενος')).toEqual({ mood: 4 })
+    expect(parseFeeling('είμαι πολύ χαρούμενη')).toEqual({ mood: 5 })
+    expect(parseFeeling('νιώθω μια χαρά')).toEqual({ mood: 4 })
+    expect(parseFeeling('νιώθω λυπημένη')).toEqual({ mood: 2 })
+    expect(parseFeeling('είμαι αγχωμένος')).toEqual({ mood: 2 })
+    expect(parseFeeling('είμαι στο σπίτι')).toBeNull()
+  })
+
+  it('«το Σαββατοκύριακο εκδρομή», «από Παρασκευή έως Κυριακή συνέδριο»', () => {
+    const weekend = parseEvent('το Σαββατοκύριακο εκδρομή')!
+    expect(weekend).toEqual({ title: 'Εκδρομή', day: { weekday: 5 }, until: { weekday: 6 } })
+    expect(eventWhen(weekend)).toBe('το Σαββατοκύριακο')
+    // Tuesday 15/12: Saturday 19 to Sunday 20.
+    const start = eventDate(weekend.day, '2026-12-15')!
+    expect([start, eventEnd(weekend, start)]).toEqual(['2026-12-19', '2026-12-20'])
+    expect(parseEvent('το άλλο Σαββατοκύριακο εκδρομή στη Θεσσαλονίκη')).toEqual({
+      title: 'Εκδρομή στη Θεσσαλονίκη',
+      day: { weekday: 5, next: true },
+      until: { weekday: 6 },
+    })
+    // With a time it is the Saturday; every weekend repeats.
+    expect(parseEvent('το Σαββατοκύριακο στις 10 αγώνας')).toEqual({ title: 'Αγώνας', day: { weekday: 5 }, time: '10:00' })
+    expect(parseEvent('κάθε Σαββατοκύριακο βόλτα')).toMatchObject({ repeat: 'weekly', weekdays: [5, 6] })
+    const days = parseEvent('από Παρασκευή έως Κυριακή συνέδριο')!
+    expect(days).toEqual({ title: 'Συνέδριο', day: { weekday: 4 }, until: { weekday: 6 } })
+    expect(eventWhen(days)).toBe('την Παρασκευή έως την Κυριακή')
+    expect(eventEnd(days, eventDate(days.day, '2026-12-15')!)).toBe('2026-12-20')
+    expect(parseEvent('Παρασκευή μέχρι Κυριακή χωριό')).toMatchObject({ until: { weekday: 6 } })
+    // Dates as before.
+    expect(parseEvent('20/12 έως 27/12 διακοπές')).toMatchObject({ day: { day: 20, month: 12 }, until: { day: 27, month: 12 } })
+    expect(sentenceText(parseSentence('το Σαββατοκύριακο εκδρομή', accounts).items, () => '')).toBe('Εκδρομή το Σαββατοκύριακο')
+  })
+
+  it('more shops and getting about; «έβαλα», «ψώνισα» are not what was bought', () => {
+    expect(expense('έβαλα βενζίνη 30 ευρώ')).toEqual({ amount: 3000, category: 'other', note: 'Βενζίνη' })
+    expect(expense('ψώνισα 25 στο ΑΒ')).toEqual({ amount: 2500, category: 'supermarket', note: 'ΑΒ' })
+    expect(expense('Γαλαξίας 18')).toMatchObject({ category: 'supermarket' })
+    // "αβ" is that word only.
+    expect(expense('αβγά 3')).toMatchObject({ category: 'other', note: 'Αβγά' })
+    expect(expense('εισιτήριο λεωφορείο 1,20')).toMatchObject({ category: 'other' })
+    expect(expense('εισιτήριο σινεμά 9')).toMatchObject({ category: 'entertainment' })
+    expect(expense('μετρό 1,40')).toMatchObject({ category: 'other', note: 'Μετρό' })
+    expect(noteCategory('Βενζίνη')).toBe('other')
   })
 })

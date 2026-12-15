@@ -257,6 +257,14 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const plan = (await readRow<{ value?: ReadingPlan }>(db, sub, 'meta', 'biblePlan')).value?.value
     return plan && typeof plan.start === 'string' && typeof plan.days === 'number' && plan.days > 0 ? plan : null
   }
+  // The chapters read (their numbers are the rows' keys).
+  const loadRead = async (): Promise<Set<number>> => {
+    const rows = await db
+      .prepare("SELECT id FROM items WHERE account = ?1 AND tbl = 'bibleReads' AND data IS NOT NULL")
+      .bind(sub)
+      .all<{ id: string }>()
+    return new Set(rows.results.map((r) => Number(JSON.parse(r.id))).filter((n) => Number.isInteger(n)))
+  }
   const usualOf = (accounts: SpokenAccount[]) =>
     sealed || accounts.some((a) => a.id === record.account) ? record.account : (accounts[0]?.id ?? 'revolut')
   const labelOf = (accounts: SpokenAccount[], id: string) => accounts.find((a) => a.id === id)?.label ?? (sealed ? '' : id)
@@ -367,7 +375,9 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const learned = await loadLearned()
     const parsed = parseSentence(await spokenText(request), accounts, await loadExercises(), learned)
     const plan = parsed.items.some((i) => i.kind === 'bible' && i.reading.plan) ? await loadPlan() : null
-    const sentence = resolveLater(resolveReading(parsed, plan, date), time)
+    // "διάβασα 3 κεφάλαια": the plan's next ones not read yet.
+    const read = plan && parsed.items.some((i) => i.kind === 'bible' && i.reading.count) ? await loadRead() : undefined
+    const sentence = resolveLater(resolveReading(parsed, plan, date, read), time)
     const ready = (i: (typeof sentence.items)[number]) =>
       i.kind !== 'unknown' &&
       (i.kind !== 'workout' || workoutReady(i.workout)) &&
@@ -379,7 +389,9 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
         i.kind === 'workout'
           ? ' Για την προπόνηση πες επαναλήψεις και χρόνο, π.χ. «40 κάμψεις σε 10 λεπτά».'
           : i.kind === 'bible' && i.reading.plan && plan
-            ? ' Αυτή τη μέρα δεν έχει ανάγνωση στο πρόγραμμά σου.'
+            ? i.reading.count
+              ? ' Δεν μένουν κεφάλαια στο πρόγραμμά σου.'
+              : ' Αυτή τη μέρα δεν έχει ανάγνωση στο πρόγραμμά σου.'
             : ' Για την ανάγνωση πες τα κεφάλαια, π.χ. «διάβασα Γένεση 1-3».',
       )
       .join('')

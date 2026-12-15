@@ -2,7 +2,7 @@
 // Shared by the app (Settings → Siri, to try a phrase) and the worker (push-server/src/quick.ts),
 // so nothing here may import the app's modules: the category names and the default accounts repeat
 // finance/model.ts (a test keeps them the same). jw/books.ts is the exception: plain data, no database.
-import { BOOKS, chapterIndex, dayChapters, daysBetween, formatChapters, type ReadingPlan } from '../jw/books'
+import { BOOKS, chapterIndex, dayChapters, daysBetween, formatChapters, planChapters, type ReadingPlan } from '../jw/books'
 import { PRIORITY_MAX, addPriorities, findMeal, normalize } from './words'
 
 export { PRIORITY_MAX, addPriorities, findMeal, normalize }
@@ -42,12 +42,18 @@ const CATEGORY_WORDS: [SpokenCategory, string[]][] = [
     'supermarket',
     [
       'σουπερ μαρκετ', 'σουπερμαρκετ', 'super market', 'supermarket', 'μαρκετ', 'σκλαβενιτ', 'μασουτ', 'lidl', 'λιντλ',
-      'βασιλοπουλ', 'my market', 'ψωνια', 'μαναβ', 'λαικ', 'χασαπ', 'κρεοπωλ', 'ψαραδ', 'μπακαλ', 'σουπερ',
+      'βασιλοπουλ', 'my market', 'ψωνια', 'μαναβ', 'λαικ', 'χασαπ', 'κρεοπωλ', 'ψαραδ', 'μπακαλ', 'σουπερ', 'αβ$', 'ab$',
+      'γαλαξια', 'κρητικοσ$', 'bazaar', 'μπαζααρ', 'market in', 'μαρκετ ιν',
     ],
   ],
   [
     'food',
     ['φαγητ', 'φαγακι', 'σουβλακ', 'πιτσ', 'γυρο', 'burger', 'μπεργκερ', 'μπουργκερ', 'εστιατορ', 'ταβερν', 'delivery', 'ντελιβερ', 'efood', 'wolt', 'κρεπ', 'τοστ', 'τυροπιτ', 'σπανακοπιτ', 'κουλουρ', 'σαντουιτσ', 'μεσημεριαν', 'βραδιν', 'πρωιν', 'σνακ', 'γλυκ', 'παγωτ', 'αρτοποι', 'φουρν', 'εφαγ', 'φαγαμ'],
+  ],
+  // Getting about: not entertainment ("εισιτήριο λεωφορείο").
+  [
+    'other',
+    ['λεωφορει', 'μετρο$', 'τρενο', 'τραμ$', 'κτελ', 'πλοιο', 'ακτοπλοι', 'αεροπλαν', 'πτηση', 'ταξι$', 'βενζιν', 'καυσιμ', 'diesel', 'ντιζελ', 'διοδι', 'παρκινγκ', 'parking'],
   ],
   [
     'entertainment',
@@ -67,7 +73,8 @@ const CATEGORY_WORDS: [SpokenCategory, string[]][] = [
 /** Said around what was bought, and not part of it. */
 const FILLER = new Set([
   'και', 'για', 'σε', 'στο', 'στον', 'στη', 'στην', 'στα', 'απο', 'με', 'το', 'τον', 'την', 'τα', 'εξοδο', 'εξοδα', 'πληρωσα',
-  'εδωσα', 'ξοδεψα', 'πηρα', 'πηραμε', 'αγορασα', 'αγορασαμε', 'μελετη', 'μελετησα', 'διαβασα',
+  'εδωσα', 'ξοδεψα', 'πηρα', 'πηραμε', 'αγορασα', 'αγορασαμε', 'μελετη', 'μελετησα', 'διαβασα', 'εβαλα', 'εβαλαμε',
+  'ψωνισα', 'ψωνισαμε',
 ])
 const CURRENCY = new Set(['ευρω', 'ευρο', '€', 'euro', 'euros', 'eur'])
 const CENT_WORDS = new Set(['λεπτα', 'λεπτο', 'cents', 'cent'])
@@ -253,8 +260,9 @@ function findCategory(words: Token[], learned: LearnedWords): { category: Spoken
   if (taught) return { category: taught, named: 0 }
   for (const [id, stems] of CATEGORY_WORDS) {
     for (const stem of stems) {
-      // Looked for in a copy: the words stay, as the note may need them ("φρέντο").
-      const found = takeWords([...words], stem.split(' '), true)
+      // Looked for in a copy: the words stay, as the note may need them ("φρέντο"). "αβ$": that word only.
+      const whole = stem.endsWith('$')
+      const found = takeWords([...words], (whole ? stem.slice(0, -1) : stem).split(' '), !whole)
       if (found) return { category: id, named: found.length }
     }
   }
@@ -660,6 +668,8 @@ export interface SpokenReading {
   chapters: number[]
   /** The day's reading of the plan: its chapters come from the plan (resolveReading). */
   plan: boolean
+  /** "διάβασα 3 κεφάλαια": the plan's next chapters not read yet, so many. */
+  count?: number
 }
 
 const READ_WORDS = /^(διαβασ|αναγνωσ|κεφαλαι|κεφ$)/
@@ -715,11 +725,21 @@ function chaptersAfter(list: Token[], book: number, from: number): { chapters: n
   return { chapters, end: k }
 }
 
-/** Read is said with a book ("διάβασα Γένεση 1") or with "Γραφή"/"Βίβλο" (the day's reading). */
+/** "3 κεφάλαια", "ένα κεφάλαιο": how many chapters, without a book. */
+function chapterCount(list: Token[]): number {
+  const at = list.findIndex((t, i) => /^\d{1,2}$/.test(t.norm) && /^κεφ(αλαι(ο|α|ου|ων))?$/.test(list[i + 1]?.norm ?? ''))
+  const n = at < 0 ? 0 : Number(list[at].norm)
+  return n >= 1 && n <= 50 ? n : 0
+}
+
+/** Read is said with a book ("διάβασα Γένεση 1"), with "Γραφή"/"Βίβλο" (the day's reading) or "3 κεφάλαια". */
 function isReading(list: Token[]): boolean {
   if (hasMoney(list)) return false
   if (list.some((t) => BIBLE_WORDS.test(t.norm))) return true
   if (!list.some((t) => READ_WORDS.test(t.norm))) return false
+  // "διάβασα 3 κεφάλαια" (of the Bible: not "… από ένα βιβλίο").
+  const count = chapterCount(list) && !list.some((t) => /^βιβλι(ο|ου|α)$/.test(t.norm))
+  if (count && (list.length === 2 || list.some((t) => /^(διαβασ|αναγνωσ)/.test(t.norm)))) return true
   // "τη σημερινή ανάγνωση", "το κεφάλαιο της ημέρας": the plan's.
   return list.some((t, i) => /^(σημεριν|ημερησι)/.test(t.norm) || t.norm === 'ημερασ' || !!bookAt(list, i))
 }
@@ -744,17 +764,28 @@ export function parseReading(text: string, more = false): SpokenReading | null {
     chapters.push(...found.chapters)
     i = found.end - 1
   }
-  return { chapters: [...new Set(chapters)].sort((a, b) => a - b), plan: !named }
+  const count = named ? 0 : chapterCount(list)
+  return { chapters: [...new Set(chapters)].sort((a, b) => a - b), plan: !named, ...(count ? { count } : {}) }
 }
 
 /** The day's reading, from the plan: the chapters of the sentence's day. No plan, no chapters. */
-export function resolveReading(sentence: Sentence, plan: ReadingPlan | null | undefined, today: string): Sentence {
+/**
+ * The day's reading from the plan; "3 κεφάλαια" are the plan's next three not in `read` (the chapters read).
+ */
+export function resolveReading(
+  sentence: Sentence,
+  plan: ReadingPlan | null | undefined,
+  today: string,
+  read: ReadonlySet<number> = new Set(),
+): Sentence {
   const day = eventDate(null, today, sentence.daysAgo)!
+  const chaptersOf = (r: SpokenReading, p: ReadingPlan) =>
+    r.count ? planChapters(p).filter((c) => !read.has(c)).slice(0, r.count) : dayChapters(p, daysBetween(p.start, day))
   return {
     ...sentence,
     items: sentence.items.map((item) =>
       item.kind === 'bible' && item.reading.plan && plan
-        ? { ...item, reading: { plan: true, chapters: dayChapters(plan, daysBetween(plan.start, day)) } }
+        ? { ...item, reading: { ...item.reading, chapters: chaptersOf(item.reading, plan) } }
         : item,
     ),
   }
@@ -763,6 +794,7 @@ export function resolveReading(sentence: Sentence, plan: ReadingPlan | null | un
 const joinReadings = (a: SpokenReading, b: SpokenReading): SpokenReading => ({
   chapters: [...new Set([...a.chapters, ...b.chapters])].sort((x, y) => x - y),
   plan: a.plan && b.plan,
+  ...(a.plan && b.plan && (a.count || b.count) ? { count: (a.count ?? 0) + (b.count ?? 0) } : {}),
 })
 
 // ---------- a note: "σημείωση: πάρε τηλέφωνο τον Νίκο", "ψώνια γάλα, αυγά και ψωμί" ----------
@@ -964,7 +996,11 @@ const MOOD_SAID: [string, number][] = [
   ['οχι και τοσο', 2], ['τελεια', 5], ['υπεροχα', 5], ['αριστα', 5], ['φανταστικα', 5], ['καλα', 4], ['καλη', 4],
   ['ωραια', 4], ['μετρια', 3], ['ουδετερα', 3], ['κανονικα', 3], ['οκ', 3], ['πεσμενη', 2], ['πεσμενοσ', 2],
   ['κακη', 2], ['κακα', 2], ['ασχημα', 1], ['ασχημη', 1], ['χαλια', 1], ['απαισια', 1], ['υπεροχη', 5], ['φανταστικη', 5],
-  ['αριστη', 5],
+  ['αριστη', 5], ['πολυ χαρουμενοσ', 5], ['πολυ χαρουμενη', 5], ['χαρουμενοσ', 4], ['χαρουμενη', 4], ['ευτυχισμενοσ', 5],
+  ['ευτυχισμενη', 5], ['ενθουσιασμενοσ', 5], ['ενθουσιασμενη', 5], ['ηρεμοσ', 4], ['ηρεμη', 4], ['χαλαροσ', 4], ['χαλαρη', 4],
+  ['ικανοποιημενοσ', 4], ['ικανοποιημενη', 4], ['λυπημενοσ', 2], ['λυπημενη', 2], ['στενοχωρημενοσ', 2], ['στενοχωρημενη', 2],
+  ['θλιμμενοσ', 2], ['θλιμμενη', 2], ['αγχωμενοσ', 2], ['αγχωμενη', 2], ['νευριασμενοσ', 2], ['νευριασμενη', 2],
+  ['θυμωμενοσ', 2], ['θυμωμενη', 2], ['χαλια μαυρα', 1], ['ετσι και ετσι', 3],
 ]
 const ENERGY_SAID: [string, number][] = [
   ['πολυ λιγη', 1], ['πολυ χαμηλη', 1], ['καθολου', 1], ['μηδενικη', 1], ['λιγη', 2], ['χαμηλη', 2], ['μετρια', 3],
@@ -991,7 +1027,8 @@ function feelingAt(list: Token[], i: number, said: [string, number][]): number |
 }
 
 export function parseFeeling(text: string): SpokenFeeling | null {
-  const list = tokens(text.replace(/έτσι (κι|και) έτσι|ετσι (κι|και) ετσι/giu, 'μέτρια'))
+  // "μια χαρά" is not mood 1 ("μια" is a number word).
+  const list = tokens(text.replace(/έτσι (κι|και) έτσι|ετσι (κι|και) ετσι/giu, 'μέτρια').replace(/(μια|μιά) χαρά|μια χαρα/giu, 'καλά'))
   const out: SpokenFeeling = {}
   list.forEach((t, i) => {
     if (t.norm === 'διαθεση' || FEEL_WORDS.has(t.norm)) {
@@ -1440,8 +1477,8 @@ export interface SpokenEvent {
   day: EventDay | null
   /** 'HH:MM'; without one the event lasts all day. */
   time?: string
-  /** All day over several days: the last one ("20-27/12", "από 20 έως 27 Δεκεμβρίου"). */
-  until?: { day: number; month: number }
+  /** All day over several days: the last one ("20-27/12", "από 20 έως 27 Δεκεμβρίου", "Παρασκευή έως Κυριακή"). */
+  until?: { day: number; month: number } | { weekday: number }
   /** Said as a reminder ("θύμισέ μου αύριο στις 9 …"): it rings at the time itself. */
   remind?: boolean
   /** "κάθε Τρίτη", "κάθε μέρα"; a birthday or a name day with its date is every year. */
@@ -1681,7 +1718,9 @@ function dayOf(list: Token[], i: number): { day: EventDay; words: number } | nul
     return { day: { inDays: count * per }, words: lead + 2 }
   }
   // "την επόμενη Τρίτη" is the coming one; "την άλλη Τρίτη" the one after.
-  const weekday = WEEKDAY_WORDS.indexOf(list[i + 1]?.norm ?? '')
+  // "το Σαββατοκύριακο": from the Saturday (parseEvent adds the Sunday); "το άλλο Σαββατοκύριακο".
+  if (n === 'σαββατοκυριακο') return { day: { weekday: 5 }, words: 1 }
+  const weekday = list[i + 1]?.norm === 'σαββατοκυριακο' ? 5 : WEEKDAY_WORDS.indexOf(list[i + 1]?.norm ?? '')
   if (weekday >= 0 && (NEXT_WORDS.has(n) || COMING_WORDS.has(n))) {
     return { day: NEXT_WORDS.has(n) ? { weekday, next: true } : { weekday }, words: 2 }
   }
@@ -1781,15 +1820,21 @@ export function parseEvent(text: string): SpokenEvent | null {
     return { title: capitalize(rest.map((t) => t.text).join(' ')), day: null, remind: true, inMinutes: later.minutes }
   }
   let day: EventDay | null = monthDay ? { monthDay } : null
-  let until: EventDay | null = null
-  // "20/12 έως 27/12": the first day and the last.
+  let until: SpokenEvent['until'] | null = null
+  // "20/12 έως 27/12", "Παρασκευή έως Κυριακή": the first day and the last.
   for (let i = 0; i + 2 < list.length; i++) {
-    if (list[i + 1].norm !== 'εωσ') continue
+    if (!isTo(list[i + 1])) continue
     const first = dayOf(list, i)
     const last = dayOf(list, i + 2)
-    if (first?.words !== 1 || last?.words !== 1 || !('day' in first.day) || !('day' in last.day)) continue
-    day = first.day
-    until = last.day
+    if (first?.words !== 1 || last?.words !== 1) continue
+    const a = first.day
+    const b = last.day
+    if ('day' in a && 'day' in b) until = { day: b.day, month: b.month }
+    else if (!('monthDay' in a) && 'weekday' in a && !a.next && !('monthDay' in b) && 'weekday' in b && !b.next && list[i].norm !== 'σαββατοκυριακο') {
+      until = { weekday: b.weekday }
+    }
+    else continue
+    day = a
     for (let w = 0; w < 3; w++) used.add(i + w)
     break
   }
@@ -1799,6 +1844,7 @@ export function parseEvent(text: string): SpokenEvent | null {
     const found = dayOf(list, i)
     if (!found) continue
     day = found.day
+    if (list[i + found.words - 1].norm === 'σαββατοκυριακο') until = { weekday: 6 }
     tonight = list[i].norm === 'αποψε'
     for (let w = 0; w < found.words; w++) used.add(i + w)
     i += found.words - 1
@@ -1884,7 +1930,7 @@ export function parseEvent(text: string): SpokenEvent | null {
     day: every?.weekdays ? null : day,
     ...(time ? { time } : {}),
     // With a time it is that one day; a repeating one does not last days.
-    ...(until && 'day' in until && !time && !repeat ? { until } : {}),
+    ...(until && !time && !repeat ? { until } : {}),
     ...(remind ? { remind: true } : {}),
     ...(duration && time ? { duration } : {}),
     ...(repeat ? { repeat } : {}),
@@ -1897,7 +1943,13 @@ export function eventWhen(event: SpokenEvent): string {
   if (event.inMinutes) return [`σε ${formatMinutes(event.inMinutes)}`, event.time && `στις ${event.time}`].filter(Boolean).join(', ')
   const monthly = event.repeat === 'monthly' && !!event.day && 'monthDay' in event.day
   const day = [repeatText(event), monthly ? '' : dayText(event.day)].filter(Boolean).join(' ')
-  const span = event.until && !event.time ? ` έως ${event.until.day}/${event.until.month}` : ''
+  const until = event.time ? undefined : event.until
+  const d = event.day
+  // Saturday to Sunday: "το Σαββατοκύριακο".
+  if (until && 'weekday' in until && until.weekday === 6 && d && !('monthDay' in d) && 'weekday' in d && d.weekday === 5) {
+    return [repeatText(event), d.next ? 'το άλλο Σαββατοκύριακο' : 'το Σαββατοκύριακο'].filter(Boolean).join(' ')
+  }
+  const span = !until ? '' : 'weekday' in until ? ` έως ${WEEKDAY_ON[until.weekday]}` : ` έως ${until.day}/${until.month}`
   return [day + span, event.time && `στις ${eventTime(event)}`].filter(Boolean).join(' ')
 }
 

@@ -20,7 +20,7 @@ import { entryCount, frequentItems, isHiddenKind, isWritable, rememberItems, wri
 import { readValue, writeValue } from '../lib/storage'
 import { showToast } from '../lib/toast'
 import { useGoBack } from '../lib/useGoBack'
-import { formatChapters, getPlan } from '../jw/bible'
+import { formatChapters, getPlan, readChapters } from '../jw/bible'
 import {
   eventDate,
   eventEnd,
@@ -68,7 +68,8 @@ interface Row {
 export default function QuickEntryPage() {
   const hiddenList = useLiveQuery(getHiddenModules, [])
   const exerciseList = useLiveQuery(exercisesStore.get, [])
-  const planRow = useLiveQuery(async () => ({ plan: (await getPlan()) ?? null }), [])
+  // The plan, and the chapters read: "διάβασα 3 κεφάλαια" are the plan's next ones.
+  const planRow = useLiveQuery(async () => ({ plan: (await getPlan()) ?? null, read: await readChapters() }), [])
   const meals = useLiveQuery(() => db.meals.toArray(), []) ?? []
   const learnedRow = useLiveQuery(async () => ({ words: (await getMeta<LearnedWords>(LEARNED_KEY)) ?? {} }), [])
   // This week's and next week's priorities: how many more fit.
@@ -105,14 +106,14 @@ export default function QuickEntryPage() {
   if (!hiddenList || !exerciseList || !planRow || !learnedRow) return null
   const learned = learnedRow.words
   const typing = text.trim() !== ''
-  const { plan } = planRow
+  const { plan, read } = planRow
   const today = toKey(new Date())
   const hidden = hiddenList
   const exercises = exerciseList.filter((e) => !e.hidden)
 
   const choices = accountChoices(accounts)
   const account = pickAccount(choices, picked)
-  const said = resolveReading(parseSentence(text, choices, exercises, learned), plan, today)
+  const said = resolveReading(parseSentence(text, choices, exercises, learned), plan, today, read)
   // "σε 2 ώρες": shown from now, written from when it is written.
   const sentence = resolveLater(said, nowTime(new Date()))
   /** The priorities said that still fit in their week (three at most). */
@@ -147,7 +148,7 @@ export default function QuickEntryPage() {
   const examples = examplesFor(hidden)
   const kinds = [...new Set(examples.map((e) => e.kind))]
   // The user's own, once there are some (still understood, and not of a hidden section); else the examples.
-  const own = frequent.filter((said) => resolveReading(parseSentence(said, choices, exercises, learned), plan, today).items.every((i) => isWritable(i, hidden))).slice(0, 6)
+  const own = frequent.filter((said) => resolveReading(parseSentence(said, choices, exercises, learned), plan, today, read).items.every((i) => isWritable(i, hidden))).slice(0, 6)
   const chips = own.length ? own : examples.map((e) => e.text)
 
   function row(item: SentenceItem): Row {
@@ -256,14 +257,16 @@ export default function QuickEntryPage() {
         if (!r.chapters.length) {
           const meta = !r.plan
             ? 'Πες και το κεφάλαιο, π.χ. «Γένεση 1».'
-            : plan
-              ? 'Αυτή τη μέρα δεν έχει ανάγνωση στο πρόγραμμά σου.'
-              : 'Δεν έχεις πρόγραμμα ανάγνωσης. Πες τα κεφάλαια, π.χ. «διάβασα Γένεση 1-3».'
+            : !plan
+              ? 'Δεν έχεις πρόγραμμα ανάγνωσης. Πες τα κεφάλαια, π.χ. «διάβασα Γένεση 1-3».'
+              : r.count
+                ? 'Δεν μένουν κεφάλαια στο πρόγραμμά σου.'
+                : 'Αυτή τη μέρα δεν έχει ανάγνωση στο πρόγραμμά σου.'
           return { art: 'book', title: `«${item.said}»`, meta, left: true }
         }
         return {
           art: 'book',
-          title: r.plan ? 'Η ανάγνωση της ημέρας' : 'Ανάγνωση Γραφής',
+          title: r.count ? `${r.chapters.length} ${r.chapters.length === 1 ? 'κεφάλαιο' : 'κεφάλαια'} του προγράμματος` : r.plan ? 'Η ανάγνωση της ημέρας' : 'Ανάγνωση Γραφής',
           meta: formatChapters(r.chapters),
         }
       }

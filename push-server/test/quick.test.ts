@@ -252,6 +252,16 @@ describe('what Siri hears', () => {
     expect(read).toEqual([933, 934, 935])
   })
 
+  it('«διάβασα 2 κεφάλαια»: the next two of the plan not read yet', async () => {
+    const key = await newKey()
+    await pushRow('meta', 'biblePlan', { key: 'biblePlan', value: { start: '2026-12-01', days: 365, fromBook: 0 } })
+    await pushRow('bibleReads', 0, { chapter: 0, date: '2026-12-01' })
+    expect((await say(key, 'sentence', 'διάβασα 2 κεφάλαια')).text).toBe('Έγραψα: ανάγνωση Γένεση 2–3.')
+    expect((await say(key, 'sentence', 'διάβασα ένα κεφάλαιο')).text).toBe('Έγραψα: ανάγνωση Γένεση 4.')
+    const read = (await rows('bibleReads')).map((r) => r.chapter).sort((a, b) => Number(a) - Number(b))
+    expect(read).toEqual([0, 1, 2, 3])
+  })
+
   it('a note, said to Siri, goes to the notebook as said', async () => {
     const key = await newKey()
     const reply = await say(key, 'sentence', 'σημείωση να πάρω τον Νίκο και τη Μαρία')
