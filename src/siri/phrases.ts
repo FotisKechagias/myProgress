@@ -1643,6 +1643,9 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
   if (!hasMoney(list) && list.some(isWorkoutWord) && list.some(isTimeWord)) return 'workout'
   // "λογαριασμός νερού 25": the bill, not glasses.
   if (!hasMoney(list) && list.some((t) => t.norm.startsWith('νερ') || t.norm.startsWith('ποτηρ')) && !list.some(isBillWord)) return 'water'
+  // "το βράδυ σινεμά", "το μεσημέρι φαγητό με τους γονείς": at that part of the day (not "το πρωί πήγα …", done).
+  const part = list.findIndex((t) => Object.hasOwn(PART_HOUR, t.norm))
+  if (part >= 0 && part <= 1 && list.length > part + 1 && !isPast(list) && !list.some(isNumber) && parseEvent(piece)) return 'event'
   return 'other'
 }
 
@@ -1916,6 +1919,19 @@ export function parseSentence(
     // "1/2 λίτρο", "1/2 ώρα": half (not the 1st of February).
     .replace(/(^|\s)1\/2(?=\s+(?:λ[ίι]τρ|κιλ|μπουκ))/giu, '$1μισό')
     .replace(/(^|\s)1\/2(?=\s+(?:ώρ|ωρ))/giu, '$1μισή')
+    // "κατά τις 10", "γύρω στις 10", "περίπου στις 10": at that time.
+    .replace(/(^|\s)(?:κατά|κατα)\s+τις\s+(?=\d)/giu, '$1στις ')
+    .replace(/(^|\s)(?:γύρω|γυρω|περίπου|περιπου|κάπου|καπου)\s+(?:στις|τις)\s+(?=\d)/giu, '$1στις ')
+    // "μεταξύ 10 και 12": from one to the other (not split at "και").
+    .replace(
+      /(^|\s)(?:μεταξύ|μεταξυ)\s+(?:(?:τις|των)\s+)?(\d{1,2}(?:[:.]\d{2})?)\s+(?:και|κι)\s+(?:(?:τις|των)\s+)?(\d{1,2}(?:[:.]\d{2})?)(?=\s|$)/giu,
+      '$1στις $2 έως $3',
+    )
+    // "10 Ιαν", "3 Φεβ.": a date typed short.
+    .replace(/(^|\s)(\d{1,2})\s+(ιαν|φεβ|μαρ|απρ|μαΐ|μαι|ιουν|ιουλ|αυγ|σεπτ?|οκτ|νοεμ?|δεκ)\.?(?=\s|$)/giu, (all, lead: string, d: string, m: string) => {
+      const month = ['ιαν', 'φεβ', 'μαρ', 'απρ', 'μαι', 'ιουν', 'ιουλ', 'αυγ', 'σεπ', 'οκτ', 'νοε', 'δεκ'].indexOf(normalize(m).replace(/^(σεπ|νοε)\p{L}$/u, '$1')) + 1
+      return month && Number(d) >= 1 && Number(d) <= 31 ? `${lead}${d}/${month}` : all
+    })
   // A note or the week's priorities take the rest of the sentence as said, "και" and commas too.
   const parts = text.split(SEPARATOR)
   let note: Extract<SentenceItem, { kind: 'note' | 'priority' }> | null = null
@@ -1945,6 +1961,22 @@ export function parseSentence(
   const items = said.map(({ text, kind }, at): SentenceItem => {
     const item = entryOf(text, kind)
     return mixed ? { ...item, daysAgo: days[at] } : item
+  })
+  // "αύριο στις 9 γιατρός και στις 12 φαγητό": an event without a day is on the day of the one said before it;
+  // "στις 6 γιατρός και στις 8 σινεμά": after 18:00, "στις 8" is 20:00.
+  let eventDay: EventDay | null = null
+  let eventTime = ''
+  items.forEach((item, k) => {
+    if (item.kind !== 'event' || item.event.repeat || item.event.inMinutes) return
+    if (item.event.day) {
+      eventDay = item.event.until ? null : item.event.day
+      eventTime = item.event.time ?? ''
+    } else if (eventDay) {
+      const { loose, ...event } = item.event
+      if (loose && event.time && event.time < eventTime) event.time = clockPlus(event.time, 12 * 60)
+      items[k] = { ...item, event: { ...event, day: eventDay } }
+      eventTime = event.time ?? eventTime
+    }
   })
   function entryOf(text: string, kind: PieceKind): SentenceItem {
     // As said: "κάθε Δευτέρα_Πέμπτη" (joinEvery) back to "κάθε Δευτέρα και Πέμπτη".
@@ -2203,6 +2235,11 @@ const isTo = (t: Token | undefined) => !!t && (t.norm === 'εωσ' || t.norm ===
 /** "10-12", "10:00–11:30" → "10 έως 12": a time to a time (dates are "D/M έως D/M" already). */
 const timeRanges = (text: string) =>
   text
+    // "από τις 9 ως τις 5", "από 10 μέχρι 12": the start "στις".
+    .replace(
+      /(^|\s)(?:από|απο)\s+(?:τις\s+)?(\d{1,2}(?:[:.]\d{2})?)\s+(?:έως|εως|ως|ώς|μέχρι|μεχρι)\s+(?:τις\s+)?(\d{1,2}(?:[:.]\d{2})?)(?=\s|$)(?!\s+(?:ευρ|€|λεπ|ώρ|ωρ|μέρ|μερ|\/))/giu,
+      '$1στις $2 έως $3',
+    )
     .replace(/(^|\s)(\d{1,2}(?:[:.]\d{2})?)\s*[-–]\s*(\d{1,2}(?:[:.]\d{2})?)(?=\s|$)/g, '$1$2 έως $3')
     // "9 με 5" (not "2 με 3 άτομα").
     .replace(/(^|\s)(\d{1,2}(?:[:.]\d{2})?)\s+με\s+(\d{1,2}(?:[:.]\d{2})?)(?=\s|$)(?!\s+(?:άτομ|ατομ|φίλ|φιλ|ποτ|ευρ|€|λεπ|ώρ|ωρ))/giu, '$1$2 έως $3')
@@ -2544,7 +2581,8 @@ function laterAt(list: Token[], i: number): { minutes: number; words: number } |
 }
 
 /** Done already ("έκανα 5 χιλιόμετρα σε 30 λεπτά"): "σε 30 λεπτά" is how long, not when. */
-const PAST = /^(εκανα|εκανε|εκαναμε|τελειωσα|τελειωσαμε|ετρεξα|ετρεξαμε|περπατησα|κολυμπησα|ηρθα|εφτασα|εφυγα)$/
+const PAST =
+  /^(εκανα|εκανε|εκαναμε|τελειωσα|τελειωσαμε|ετρεξα|ετρεξαμε|περπατησα|κολυμπησα|ηρθα|εφτασα|εφυγα|πηγα|πηγαμε|ειδα|ειδαμε|επαιξα|επαιξαμε|γυρισα|γυρισαμε|βγηκα|βγηκαμε)$/
 const isPast = (list: Token[]) => list.some((t) => PAST.test(t.norm))
 
 /** "8 το πρωί", "9 το βράδυ", "7 μμ": an hour with its part of the day, at `i`. */
@@ -2573,7 +2611,9 @@ function looksLikeEvent(list: Token[]): boolean {
       // "θύμισέ μου το βράδυ να …"
       (remindLead(list) > 0 && Object.hasOwn(PART_HOUR, t.norm)) ||
       /^\d{1,2}:\d{2}([-–]\d{1,2}:\d{2})?$/.test(t.norm) ||
-      (isAt(t) && /^\d{1,2}([:.]\d{2})?([-–]\d{1,2}([:.]\d{2})?)?$/.test(list[i + 1]?.norm ?? '')),
+      (isAt(t) && /^\d{1,2}([:.]\d{2})?([-–]\d{1,2}([:.]\d{2})?)?$/.test(list[i + 1]?.norm ?? '')) ||
+      // "από τις 9 ως τις 5 δουλειά".
+      (t.norm === 'απο' && list[i + 1]?.norm === 'τισ' && /^\d{1,2}([:.]\d{2})?$/.test(list[i + 2]?.norm ?? '') && isTo(list[i + 3])),
   )
 }
 
@@ -2679,6 +2719,13 @@ export function parseEvent(text: string): SpokenEvent | null {
     if (at >= 0) {
       hour = PART_HOUR[list[at].norm]
       used.add(at)
+      // "νωρίς το πρωί" (07:00), "αργά το βράδυ" (23:00): not in the title.
+      const lead = /^(το|τη|την)$/.test(list[at - 1]?.norm ?? '') ? at - 2 : at - 1
+      const shift = list[lead]?.norm === 'νωρισ' ? -2 : list[lead]?.norm === 'αργα' ? 2 : 0
+      if (shift && !used.has(lead)) {
+        hour = Math.min(23, hour + shift)
+        used.add(lead)
+      }
       timeAt = at
       fromPart = true
     } else if (tonight) hour = PART_HOUR.αποψε

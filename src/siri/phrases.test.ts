@@ -1652,6 +1652,41 @@ describe('an event today without a day', () => {
     expect(first('πίτσα 30 οι τρεις μας')).toMatchObject({ kind: 'expense', expense: { amount: 1000, note: 'Πίτσα' } })
   })
 
+  it('«κατά τις 10», «μεταξύ 10 και 12», «από τις 9 ως τις 5», «νωρίς το πρωί», «10 Ιαν»', () => {
+    const text = (said: string) => sentenceText(parseSentence(said, accounts).items, () => '')
+    expect(text('αύριο κατά τις 10 υδραυλικός')).toBe('Υδραυλικός αύριο στις 10:00')
+    expect(text('αύριο γύρω στις 10 υδραυλικός')).toBe('Υδραυλικός αύριο στις 10:00')
+    expect(text('αύριο μεταξύ 10 και 12 κούριερ')).toBe('Κούριερ αύριο στις 10:00–12:00')
+    expect(text('αύριο από τις 9 ως τις 5 δουλειά')).toBe('Δουλειά αύριο στις 09:00–17:00')
+    expect(text('αύριο νωρίς το πρωί πτήση')).toBe('Πτήση αύριο στις 07:00')
+    expect(text('αύριο αργά το βράδυ τηλέφωνο')).toBe('Τηλέφωνο αύριο στις 23:00')
+    expect(text('10 Ιαν εξετάσεις')).toBe('Εξετάσεις 10/1')
+    expect(text('3 Φεβ. ραντεβού στις 10')).toBe('Ραντεβού 3/2 στις 10:00')
+    // The service and study keep their own reading of "από … έως …".
+    expect(text('έργο από τις 10 έως τις 12')).toBe('έργο 2 ώρες')
+    expect(text('μελέτη React από τις 10 έως τις 12')).toBe('μελέτη 2 ώρες, React')
+    expect(text('καφές 3 κατά τις 10')).toBe('Καφές 3 € στις 10:00')
+  })
+
+  it('an event without a day is on the day of the one said before it', () => {
+    const text = (said: string) => sentenceText(parseSentence(said, accounts).items, () => '')
+    expect(text('αύριο στις 9 γιατρός και στις 12 φαγητό με τη μαμά')).toBe('Γιατρός αύριο στις 09:00, Φαγητό με τη μαμά αύριο στις 12:00')
+    expect(text('αύριο κατά τις 10 υδραυλικός και μεταξύ 10 και 12 κούριερ')).toBe('Υδραυλικός αύριο στις 10:00, Κούριερ αύριο στις 10:00–12:00')
+    expect(text('την Πέμπτη στις 6 γιατρός και στις 8 σινεμά')).toBe('Γιατρός την Πέμπτη στις 18:00, Σινεμά την Πέμπτη στις 20:00')
+    // Not a repeating one's days.
+    expect(text('κάθε Τρίτη στις 7 αγγλικά και στις 9 κλήση')).toBe('Αγγλικά κάθε Τρίτη στις 07:00, Κλήση στις 09:00')
+  })
+
+  it('«το βράδυ σινεμά»: today at that part of the day; «το πρωί πήγα …» is not', () => {
+    const text = (said: string) => sentenceText(parseSentence(said, accounts).items, () => '')
+    expect(text('το βράδυ σινεμά')).toBe('Σινεμά στις 21:00')
+    expect(text('το μεσημέρι φαγητό με τους γονείς')).toBe('Φαγητό με τους γονείς στις 13:00')
+    expect(text('το απόγευμα βόλτα με τα παιδιά')).toBe('Βόλτα με τα παιδιά στις 18:00')
+    expect(parseSentence('το πρωί πήγα για τρέξιμο', accounts).items.map((i) => i.kind)).toEqual(['unknown'])
+    expect(parseSentence('το βράδυ πίτσα', accounts).items.map((i) => i.kind)).toEqual(['meal'])
+    expect(parseSentence('το πρωί 2 ποτήρια νερό', accounts).items.map((i) => i.kind)).toEqual(['water'])
+  })
+
   it('«προτεραιότητα αύριο: …» leaves the day out of the text', () => {
     expect(parseSentence('προτεραιότητα αύριο: να τελειώσω το report', accounts).items[0]).toMatchObject({
       kind: 'priority',
