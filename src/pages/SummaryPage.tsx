@@ -11,6 +11,7 @@ import {
   WEEKDAYS_SHORT,
   addDays,
   addMonths,
+  endOfMonth,
   formatDayMonthNumeric,
   formatMonthYear,
   formatWeekRange,
@@ -25,7 +26,8 @@ import { getGoals } from '../lib/goals'
 import { loadInsights } from '../lib/insights'
 import { average, formatScore, journalBetween, moodArt } from '../lib/journal'
 import { mondayKey, nextMondayKey } from '../lib/priorities'
-import { chaptersText, monthRange, timesText, totalsBetween, weekRange } from '../lib/summary'
+import { chaptersText, monthRange, timesText, totalsBetween, weekRange, type PeriodTotals } from '../lib/summary'
+import { MONTHS_ACCUSATIVE } from '../programming/study'
 import type { ModuleId } from '../modules'
 import { Art } from '../components/Art'
 import type { ArtName } from '../components/artNames'
@@ -48,12 +50,31 @@ export default function SummaryPage() {
     : weekRange(fromKey(params.get('d') ?? undefined) ?? now)
   const fromKeyStr = toKey(from)
 
-  const data = useLiveQuery(
-    () => Promise.all([totalsBetween(from, to), getGoals(), journalBetween(fromKeyStr, toKey(to))]),
-    [fromKeyStr, isMonth],
-  )
+  const data = useLiveQuery(async () => {
+    const [totals, goals, journal] = await Promise.all([totalsBetween(from, to), getGoals(), journalBetween(fromKeyStr, toKey(to))])
+    // The period before, up to the same day while this one goes on ("τον Νοέμβριο, ως τις 15").
+    const prevFrom = isMonth ? startOfMonth(addMonths(from, -1)) : addDays(from, -7)
+    const prevEnd = isMonth ? endOfMonth(prevFrom) : addDays(prevFrom, 6)
+    const ongoing = toKey(new Date()) < toKey(to)
+    const sameDay = addDays(prevFrom, Math.max(totals.days, 1) - 1)
+    const prevTo = ongoing && sameDay < prevEnd ? sameDay : prevEnd
+    const before = await totalsBetween(prevFrom, prevTo, prevTo)
+    return { totals, goals, journal, before: hasAny(before) ? before : null, prevFrom, prevTo, ongoing }
+  }, [fromKeyStr, isMonth])
   if (!data) return null
-  const [t, goals, journal] = data
+  const { totals: t, goals, journal, before } = data
+  // Under each number, how it went against the period before (more is better, but for spending).
+  const delta = (value: number, then: number, text: (n: number) => string, lessIsBetter = false) => {
+    if (!before || (!value && !then)) return undefined
+    const d = value - then
+    const good = lessIsBetter ? d < 0 : d > 0
+    return { text: d === 0 ? '=' : `${d > 0 ? '+' : '−'}${text(Math.abs(d))}`, tone: d === 0 ? '' : good ? 'is-pos' : 'is-neg' }
+  }
+  const compared = before
+    ? data.ongoing
+      ? `Κάτω από κάθε νούμερο, η διαφορά από ${isMonth ? `τον ${MONTHS_ACCUSATIVE[data.prevFrom.getMonth()]}, ως τις ${data.prevTo.getDate()}` : 'την προηγούμενη εβδομάδα, ως την ίδια μέρα'}.`
+      : `Κάτω από κάθε νούμερο, η διαφορά από ${isMonth ? `τον ${MONTHS_ACCUSATIVE[data.prevFrom.getMonth()]}` : 'την προηγούμενη εβδομάδα'}.`
+    : null
   const thisWeek = !isMonth && fromKeyStr === mondayKey(now)
   // Up to this week, or this month so far.
   const latest = isMonth ? from >= startOfMonth(now) : fromKeyStr >= mondayKey(now)
@@ -67,7 +88,15 @@ export default function SummaryPage() {
   // From Friday, the week's review comes with planning the next one.
   const planNext = thisWeek && [5, 6, 0].includes(now.getDay())
 
-  const row = (to: string, module: ModuleId, art: ArtName, label: string, value: string, meta?: string): ReactNode =>
+  const row = (
+    to: string,
+    module: ModuleId,
+    art: ArtName,
+    label: string,
+    value: string,
+    meta?: string,
+    change?: { text: string; tone: string },
+  ): ReactNode =>
     t.hidden.includes(module) ? null : (
       <Link key={label} to={to} className="list-row">
         <Art name={art} size={30} className="row-art" />
@@ -75,7 +104,10 @@ export default function SummaryPage() {
           <span className="list-title">{label}</span>
           {meta && <span className="list-meta">{meta}</span>}
         </span>
-        <span className="list-value">{value}</span>
+        <span className="list-value value-stack">
+          {value}
+          {change && <span className={`period-delta ${change.tone}`}>{change.text}</span>}
+        </span>
         <Icon name="chevronRight" size={18} className="chevron" />
       </Link>
     )
@@ -87,6 +119,7 @@ export default function SummaryPage() {
     'Έξοδα',
     formatMoney(t.expense),
     t.income ? `Έσοδα ${formatMoney(t.income)}` : undefined,
+    delta(t.expense, before?.expense ?? 0, formatMoney, true),
   )
   const study = row(
     '/programming/study',
@@ -98,6 +131,7 @@ export default function SummaryPage() {
       t.studyTimes ? timesText(t.studyTimes) : 'Καμία καταγραφή',
       !isMonth && goals.studyWeekHours > 0 && `στόχος ${decimalHours(goals.studyWeekHours * 60)} ώρες`,
     ),
+    delta(t.studySeconds, before?.studySeconds ?? 0, formatHM),
   )
   const service = isMonth
     ? row(
@@ -110,9 +144,26 @@ export default function SummaryPage() {
           t.serviceMinutes > 0 && formatHoursLong(t.serviceMinutes * 60),
           goals.jwMonthHours > 0 && `στόχος ${decimalHours(goals.jwMonthHours * 60)} ώρες`,
         ),
+        delta(t.serviceMinutes, before?.serviceMinutes ?? 0, (m) => `${decimalHours(m)} ${m === 60 ? 'ώρα' : 'ώρες'}`),
       )
-    : row('/jw/service', 'jw', 'service', 'Έργο', t.serviceMinutes ? formatHM(t.serviceMinutes * 60) : '—')
-  const reading = row('/jw/reading', 'jw', 'book', 'Ανάγνωση Γραφής', chaptersText(t.chapters))
+    : row(
+        '/jw/service',
+        'jw',
+        'service',
+        'Έργο',
+        t.serviceMinutes ? formatHM(t.serviceMinutes * 60) : '—',
+        undefined,
+        delta(t.serviceMinutes, before?.serviceMinutes ?? 0, (m) => formatHM(m * 60)),
+      )
+  const reading = row(
+    '/jw/reading',
+    'jw',
+    'book',
+    'Ανάγνωση Γραφής',
+    chaptersText(t.chapters),
+    undefined,
+    delta(t.chapters, before?.chapters ?? 0, String),
+  )
   const workout = row(
     '/workout',
     'workout',
@@ -120,6 +171,7 @@ export default function SummaryPage() {
     'Γυμναστική',
     t.workouts ? timesText(t.workouts) : 'Καμία',
     t.workoutReps > 0 ? `${t.workoutReps.toLocaleString('el-GR')} επαναλήψεις` : undefined,
+    delta(t.workouts, before?.workouts ?? 0, String),
   )
   const water = row(
     '/diet/water',
@@ -130,6 +182,7 @@ export default function SummaryPage() {
     t.waterGoal > 0 && t.days > 0
       ? `Στόχος ${t.waterGoal}: ${t.waterGoalDays} από ${t.days} ${t.days === 1 ? 'μέρα' : 'μέρες'}`
       : undefined,
+    delta(t.glasses, before?.glasses ?? 0, String),
   )
   const rows = (
     isMonth ? [service, reading, study, money, workout, water] : [money, study, service, reading, workout, water]
@@ -187,7 +240,10 @@ export default function SummaryPage() {
 
       {!isMonth && <h2 className="section-title">Τα νούμερα</h2>}
       {rows.length ? (
-        <section className={isMonth ? 'card list-card section-gap' : 'card list-card'}>{rows}</section>
+        <>
+          <section className={isMonth ? 'card list-card section-gap' : 'card list-card'}>{rows}</section>
+          {compared && <p className="group-footer">{compared}</p>}
+        </>
       ) : (
         <section className="card empty section-gap">
           <span className="empty-icon">
@@ -269,4 +325,8 @@ function WeekMood({ from, journal }: { from: Date; journal: Awaited<ReturnType<t
       </section>
     </>
   )
+}
+/** Anything written in the period (else there is nothing to compare with). */
+function hasAny(t: PeriodTotals): boolean {
+  return !!(t.expense || t.income || t.studySeconds || t.serviceMinutes || t.chapters || t.workouts || t.glasses)
 }

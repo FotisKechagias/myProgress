@@ -2210,11 +2210,28 @@ button.list-row + button.list-row {
   --verdict: var(--warning-ink);
 }
 
-.workout-value {
+.workout-value,
+.value-stack {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   line-height: 1.15;
+}
+
+/* Σύνοψη: against the period before, under the number. */
+.period-delta {
+  color: var(--text-3);
+  font-size: calc(12px * var(--ts, 1));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.period-delta.is-pos {
+  color: var(--pos);
+}
+
+.period-delta.is-neg {
+  color: var(--neg);
 }
 
 .reps-delta {
