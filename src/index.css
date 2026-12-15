@@ -1602,6 +1602,10 @@ a.list-row:active {
   font-weight: 600;
 }
 
+.list-row--total .list-meta {
+  font-weight: 400;
+}
+
 .list-text {
   flex: 1;
   min-width: 0;

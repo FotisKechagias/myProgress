@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.44.0',
+    things: [
+      {
+        art: 'receipt',
+        title: 'Πάγια: τι μπήκε, τι έρχεται',
+        text: 'Στα Πάγια κάθε γραμμή λέει «μπήκε 1/12» ή «σε 5 μέρες», και κάτω από το σύνολο πόσα μένουν ακόμα αυτόν τον μήνα.',
+        to: '/finance/fixed',
+      },
+    ],
+  },
+  {
     version: '1.43.0',
     things: [
       {
