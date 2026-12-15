@@ -440,11 +440,24 @@ export interface SpokenIncome {
 }
 
 /** Words that make money income instead of an expense: "μισθός 1.450", "έσοδο 50 φροντιστήριο", "πληρώθηκα 300". */
-const INCOME_STEMS = ['εσοδ', 'μισθ', 'πληρωθηκ', 'εισεπραξ', 'εισπραξ', 'επιδομ', 'μπονουσ', 'bonus', 'κερδισ', 'πουλησ']
+const INCOME_STEMS = ['εσοδ', 'μισθ', 'πληρωθηκ', 'εισεπραξ', 'εισπραξ', 'επιδομ', 'μπονουσ', 'bonus', 'κερδισ', 'πουλησ', 'μερισμ']
 /** Of those, the ones that only say it is income, not where from ("πούλησα το ποδήλατο 80" → "Ποδήλατο"). */
 const INCOME_ONLY = ['εσοδ', 'πληρωθηκ', 'εισεπραξ', 'εισπραξ', 'κερδισ', 'πουλησ']
 /** "επιστροφή φόρου 120": money back (not "εισιτήριο επιστροφής"). */
 const isIncomeWord = (t: Token) => INCOME_STEMS.some((s) => t.norm.startsWith(s)) || t.norm === 'επιστροφη'
+/** "τόκοι 2,30": interest earned (not "τόκοι δανείου", "τόκοι κάρτας", paid). */
+const isInterest = (list: Token[]) =>
+  list.some((t) => /^(τοκοι|τοκουσ)$/.test(t.norm)) && !list.some((t) => /^(δανει|καρτ|στεγαστικ|υπερημερ)/.test(t.norm))
+/** Around "βρήκα 10 ευρώ": where (not something bought, "βρήκα παπούτσια 40"). */
+const FOUND_WORDS = new Set([
+  'βρηκα', 'βρηκαμε', 'λεφτα', 'χρηματα', 'στο', 'στον', 'στη', 'στην', 'στα', 'δρομο', 'πεζοδρομιο', 'τσεπη', 'παλτο',
+  'μπουφαν', 'πατωμα', 'κατω', 'σπιτι', 'αυτοκινητο', 'ενα', 'χαρτονομισμα', 'κερμα', 'κερματα', 'μου',
+])
+/** "βρήκα 10 ευρώ στον δρόμο": money found, so income. */
+const isFound = (list: Token[]) =>
+  /^(βρηκα|βρηκαμε)$/.test(list[0]?.norm ?? '') &&
+  list.some((t) => isNumber(t)) &&
+  list.every((t) => isNumber(t) || isCurrency(t) || FOUND_WORDS.has(t.norm))
 /** "μου έδωσαν 50 δώρο", "μου έστειλε 20 η γιαγιά": money given to me, so income. */
 const GIVEN_VERBS = new Set(['εδωσαν', 'εδωσε', 'εστειλαν', 'εστειλε', 'επεστρεψαν', 'επεστρεψε', 'εβαλαν', 'εβαλε', 'εφερε', 'εφεραν', 'χαρισε', 'χαρισαν'])
 const givenAt = (list: Token[]) => list.findIndex((t, i) => t.norm === 'μου' && GIVEN_VERBS.has(list[i + 1]?.norm ?? ''))
@@ -504,9 +517,11 @@ const isWithdrawalWord = (t: Token) => t.norm.startsWith('αναληψ') || t.no
 const isTransferWord = (t: Token) =>
   isWithdrawalWord(t) || isDepositWord(t) || (t.norm.startsWith('μεταφορ') && !t.norm.startsWith('μεταφορικ'))
 const PUT_WORDS = new Set(['εβαλα', 'εβαλαμε', 'βαλε'])
+/** "μετέφερα 50 στα μετρητά", "έστειλα 20 στη Revolut", "φόρτωσα 30 στο Revolut": moved to one's own account. */
+const SEND_WORDS = /^(μετεφερα|μετεφεραμε|μεταφερα|εστειλα|εστειλαμε|φορτωσα|φορτωσαμε|περασα|περασαμε)$/
 /** "έβαλα 200 στη Revolut", "βάλε 20 στη Revolut": money put in an account (not "έβαλα βενζίνη 40"). */
 const isPutIn = (list: Token[], accounts: SpokenAccount[]) =>
-  list.some((t) => PUT_WORDS.has(t.norm)) &&
+  list.some((t) => PUT_WORDS.has(t.norm) || SEND_WORDS.test(t.norm)) &&
   accounts.some((a) => {
     const words = normalize(a.label).split(/\s+/)
     return list.some((_, i) => TO_WORDS.has(list[i - 1]?.norm ?? '') && words.every((w, j) => list[i + j]?.norm === w))
@@ -1251,17 +1266,30 @@ const MOOD_SAID: [string, number][] = [
   ['ευτυχισμενη', 5], ['ενθουσιασμενοσ', 5], ['ενθουσιασμενη', 5], ['ηρεμοσ', 4], ['ηρεμη', 4], ['χαλαροσ', 4], ['χαλαρη', 4],
   ['ικανοποιημενοσ', 4], ['ικανοποιημενη', 4], ['λυπημενοσ', 2], ['λυπημενη', 2], ['στενοχωρημενοσ', 2], ['στενοχωρημενη', 2],
   ['θλιμμενοσ', 2], ['θλιμμενη', 2], ['αγχωμενοσ', 2], ['αγχωμενη', 2], ['νευριασμενοσ', 2], ['νευριασμενη', 2],
-  ['θυμωμενοσ', 2], ['θυμωμενη', 2], ['χαλια μαυρα', 1], ['ετσι και ετσι', 3],
+  ['θυμωμενοσ', 2], ['θυμωμενη', 2], ['χαλια μαυρα', 1], ['ετσι και ετσι', 3], ['δυσκολη', 2], ['δυσκολα', 2],
+  ['ζορικη', 2], ['παραγωγικη', 4], ['ησυχη', 4], ['γεματη', 4],
 ]
 const ENERGY_SAID: [string, number][] = [
   ['πολυ λιγη', 1], ['πολυ χαμηλη', 1], ['καθολου', 1], ['μηδενικη', 1], ['λιγη', 2], ['χαμηλη', 2], ['μετρια', 3],
-  ['κανονικη', 3], ['αρκετη', 4], ['καλη', 4], ['πολλη', 5], ['υψηλη', 5], ['τερμα', 5], ['γεματη', 5],
+  ['κανονικη', 3], ['αρκετη', 4], ['καλη', 4], ['πολλη', 5], ['υψηλη', 5], ['τερμα', 5], ['γεματη', 5], ['γεματοσ', 5],
+  ['γεματοι', 5],
 ]
 /** How tired: "κουρασμένος" alone says the energy. */
 const TIRED: [RegExp, number][] = [
   [/^εξαντλημεν/, 1], [/^ξεκουρασμεν/, 4], [/^κουρασμεν/, 2], [/^κομματια$/, 1], [/^πτωμα$/, 1], [/^ψοφι(οσ|α)$/, 1],
-  [/^ξεθεωμεν/, 1],
+  [/^ξεθεωμεν/, 1], [/^κουραστικ/, 2], [/^αρρωστ/, 2],
 ]
+/** Said alone, how one feels: "στενοχωρημένη", "χαρούμενος", "είχα άγχος" (with "πολύ" one step further). */
+const MOOD_ALONE: [RegExp, number][] = [
+  [/^ευτυχισμεν/, 5], [/^ενθουσιασμεν/, 5], [/^χαρουμεν/, 4], [/^ηρεμ(οσ|η|οι)$/, 4], [/^χαλαρ(οσ|η|οι)$/, 4],
+  [/^ικανοποιημεν/, 4], [/^χαρηκα$/, 4], [/^λυπημεν/, 2], [/^στενοχωρημεν/, 2], [/^στενοχωρηθηκα$/, 2], [/^θλιμμεν/, 2],
+  [/^αγχωμεν/, 2], [/^αγχωθηκα$/, 2], [/^νευριασμεν/, 2], [/^θυμωμεν/, 2], [/^πεσμεν(οσ|η|οι)$/, 2],
+]
+/** "άγχος", "στρες": a low mood ("χωρίς άγχος": a good one). */
+const STRESS = /^(αγχοσ|στρεσ|αγχη)$/
+/** "η μέρα ήταν τέλεια", "πήγε καλά η μέρα", "τέλεια μέρα". */
+const DAY_WORD = /^(η)?μερα$|^μερουλα$/
+const WENT = /^(ηταν|πηγε|κυλησε|περασε)$/
 const FEEL_WORDS = new Set([
   'νιωθω', 'νοιωθω', 'αισθανομαι', 'ειμαι', 'ημουν', 'ημουνα', 'περασα', 'περασαμε', 'ενιωσα', 'ενοιωσα', 'αισθανθηκα',
   'νιωσαμε', 'ενιωσαμε', 'ημασταν',
@@ -1298,7 +1326,12 @@ export function parseFeeling(text: string): SpokenFeeling | null {
       if (v) out.mood = v
     } else if (t.norm === 'ενεργεια') {
       // "ενέργεια λίγη", or before it: "είχα πολλή ενέργεια", "πολύ λίγη ενέργεια".
-      const v = feelingAt(list, i + 1, ENERGY_SAID) ?? valueBefore(list, i, ENERGY_SAID)
+      const before = list[i - 1]?.norm
+      const v =
+        feelingAt(list, i + 1, ENERGY_SAID) ??
+        valueBefore(list, i, ENERGY_SAID) ??
+        // "με ενέργεια", "χωρίς ενέργεια".
+        (before === 'με' ? 4 : before === 'χωρισ' ? 1 : null)
       if (v) out.energy = v
     }
     // "καλή διάθεση".
@@ -1308,13 +1341,34 @@ export function parseFeeling(text: string): SpokenFeeling | null {
     }
     const tired = TIRED.find(([re]) => re.test(t.norm))
     if (tired && out.energy === undefined) out.energy = tired[1]
+    if (out.mood === undefined) {
+      const alone = MOOD_ALONE.find(([re]) => re.test(t.norm))
+      const very = list[i - 1]?.norm === 'πολυ'
+      if (alone) out.mood = very ? (alone[1] > 3 ? 5 : 1) : alone[1]
+      else if (STRESS.test(t.norm)) out.mood = list[i - 1]?.norm === 'χωρισ' ? 4 : 2
+      else if (DAY_WORD.test(t.norm)) {
+        // "τέλεια μέρα", or "ήταν τέλεια", "πήγε καλά", said with the day.
+        const went = list.findIndex((w) => WENT.test(w.norm))
+        const v = valueBefore(list, i, MOOD_SAID) ?? (went >= 0 ? feelingAt(list, went + 1, MOOD_SAID) : null)
+        if (v) out.mood = v
+      }
+    }
   })
   return out.mood || out.energy ? out : null
 }
 
 const isFeeling = (list: Token[]) =>
   !hasMoney(list) &&
-  list.some((t) => t.norm === 'διαθεση' || t.norm === 'ενεργεια' || FEEL_WORDS.has(t.norm) || TIRED.some(([re]) => re.test(t.norm)))
+  list.some(
+    (t) =>
+      t.norm === 'διαθεση' ||
+      t.norm === 'ενεργεια' ||
+      FEEL_WORDS.has(t.norm) ||
+      TIRED.some(([re]) => re.test(t.norm)) ||
+      MOOD_ALONE.some(([re]) => re.test(t.norm)) ||
+      STRESS.test(t.norm) ||
+      DAY_WORD.test(t.norm),
+  )
 
 /** "διάθεση Καλά, ενέργεια Λίγη" */
 export function feelingText(f: SpokenFeeling): string {
@@ -1503,7 +1557,7 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
   // "διάβασα React 30 λεπτά": studied, not a Bible reading (no book).
   if (list.some((t) => /^διαβασ/.test(t.norm)) && list.some(isTimeWord) && !hasMoney(list)) return 'study'
   if (list.some(isTransferWord) || isPutIn(list, accounts)) return 'transfer'
-  if (list.some(isIncomeWord) || givenAt(list) >= 0 || takenFrom(list)) return 'income'
+  if (list.some(isIncomeWord) || isInterest(list) || isFound(list) || givenAt(list) >= 0 || takenFrom(list)) return 'income'
   if (isMeal(list)) return 'meal'
   if (looksLikeEvent(list)) return 'event'
   if (!hasMoney(list) && list.some(isWorkoutWord) && list.some(isTimeWord)) return 'workout'

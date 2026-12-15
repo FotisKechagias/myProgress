@@ -1570,3 +1570,49 @@ describe('an event today without a day', () => {
     expect(parseEvent('όλη την ημέρα σεμινάριο την Παρασκευή')).toMatchObject({ title: 'Σεμινάριο', day: { weekday: 4 } })
   })
 })
+describe('more ways to say income, a transfer, a mood', () => {
+  const kinds = (said: string) => parseSentence(said, accounts).items.map((i) => i.kind)
+  const first = (said: string) => parseSentence(said, accounts).items[0]
+
+  it('interest, dividends and money found are income; interest on a loan, or shoes found, are spent', () => {
+    expect(first('τόκοι 2,30')).toMatchObject({ kind: 'income', income: { amount: 230, note: 'Τόκοι' } })
+    expect(first('μέρισμα 12')).toMatchObject({ kind: 'income', income: { amount: 1200, note: 'Μέρισμα' } })
+    expect(first('βρήκα 10 ευρώ στον δρόμο')).toMatchObject({ kind: 'income', income: { amount: 1000 } })
+    expect(kinds('τόκοι δανείου 50')).toEqual(['expense'])
+    expect(kinds('βρήκα παπούτσια 40')).toEqual(['expense'])
+  })
+
+  it('«μετέφερα», «έστειλα», «φόρτωσα», «πέρασα» to an account of one\'s own: a transfer from the usual one', () => {
+    expect(first('μετέφερα 50 στα μετρητά')).toMatchObject({ kind: 'transfer', transfer: { amount: 5000, to: 'cash' } })
+    expect(first('φόρτωσα 30 στο Revolut από την Πειραιώς')).toMatchObject({ kind: 'transfer', transfer: { from: 'piraeus', to: 'revolut' } })
+    expect(first('πέρασα 50 στη Revolut')).toMatchObject({ kind: 'transfer', transfer: { amount: 5000, to: 'revolut' } })
+    expect(first('πέρασα 50 στη Revolut')).not.toHaveProperty('transfer.from')
+    expect(kinds('έστειλα 30 στη Μαρία')).toEqual(['expense'])
+    expect(first('πέρασα καλά')).toMatchObject({ kind: 'feeling', feeling: { mood: 4 } })
+  })
+
+  it('a mood said alone, with «άγχος», or of the day', () => {
+    expect(first('στενοχωρημένη')).toMatchObject({ kind: 'feeling', feeling: { mood: 2 } })
+    expect(first('πολύ χαρούμενη')).toMatchObject({ feeling: { mood: 5 } })
+    expect(first('πολύ στενοχωρημένος')).toMatchObject({ feeling: { mood: 1 } })
+    expect(first('είχα πολύ άγχος σήμερα')).toMatchObject({ feeling: { mood: 2 } })
+    expect(first('χωρίς άγχος σήμερα')).toMatchObject({ feeling: { mood: 4 } })
+    expect(first('σήμερα ήταν τέλεια μέρα')).toMatchObject({ feeling: { mood: 5 } })
+    expect(first('πήγε καλά η μέρα')).toMatchObject({ feeling: { mood: 4 } })
+    expect(first('η μέρα ήταν δύσκολη')).toMatchObject({ feeling: { mood: 2 } })
+    expect(parseSentence('έργο 2 ώρες, ήταν ωραία μέρα', accounts).items).toMatchObject([{ kind: 'service' }, { kind: 'feeling', feeling: { mood: 4 } }])
+  })
+
+  it('energy: sick, «με» or «χωρίς ενέργεια», «γεμάτος ενέργεια»; both in one', () => {
+    expect(first('ήμουν άρρωστος')).toMatchObject({ feeling: { energy: 2 } })
+    expect(first('χωρίς ενέργεια')).toMatchObject({ feeling: { energy: 1 } })
+    expect(first('γεμάτος ενέργεια')).toMatchObject({ feeling: { energy: 5 } })
+    expect(first('κουρασμένος αλλά χαρούμενος')).toMatchObject({ feeling: { mood: 4, energy: 2 } })
+    expect(first('αγχωμένος αλλά με ενέργεια')).toMatchObject({ feeling: { mood: 2, energy: 4 } })
+  })
+
+  it('a day said with an event or money is not a mood', () => {
+    expect(kinds('αύριο όλη μέρα εκδρομή')).toEqual(['event'])
+    expect(kinds('μια μέρα στο βουνό 30')).toEqual(['expense'])
+  })
+})
