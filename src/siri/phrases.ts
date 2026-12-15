@@ -68,6 +68,18 @@ const CATEGORY_WORDS: [SpokenCategory, string[]][] = [
       'κοινοχρηστ', 'ασφαλιστρ', 'ασφαλεια αυτοκινητ',
     ],
   ],
+  // What is bought at the supermarket, said alone ("γάλα 1,20", "απορρυπαντικό 6"): after the others, so "τυρόπιτα" is
+  // food and "σοκολάτα" a coffee.
+  [
+    'supermarket',
+    [
+      'γαλα$', 'γαλατα$', 'ψωμι$', 'ψωμια$', 'αυγα$', 'αυγο$', 'τυρι$', 'τυρια$', 'φετα$', 'γιαουρτ', 'βουτυρ', 'ζαχαρη$',
+      'αλευρι$', 'λαδι$', 'ελαιολαδ', 'ρυζι$', 'μακαρονια$', 'ζυμαρικ', 'κιμα$', 'κιμασ$', 'φρουτα$', 'λαχανικα$', 'ντοματ',
+      'πατατεσ$', 'κρεμμυδ', 'μηλα$', 'μπανανεσ$', 'πορτοκαλια$', 'λεμονια$', 'αγγουρ', 'μαρουλ', 'καροτα$', 'δημητριακ',
+      'απορρυπαντ', 'σαπουνι', 'σαμπουαν', 'οδοντοκρεμ', 'χαρτι υγειασ', 'χαρτια υγειασ', 'χαρτοπετσετ', 'χαρτομαντηλ',
+      'μαλακτικ', 'χλωριν', 'καθαριστικ',
+    ],
+  ],
   ['other', ['αλλα εξοδα']],
 ]
 
@@ -1029,7 +1041,12 @@ function listAddOf(words: string[], norm: string[]): (SpokenNote & { tail?: stri
   return lines.length && !hasMoney(tokens(rest)) ? { title: 'Ψώνια', lines } : null
 }
 /** Where the sentence is split into parts; kept, so a note keeps its words as said. */
-const SEPARATOR = /(\s*(?:[;\n+]|,(?!\d)|\s(?:και|κι|επίσης)\s)\s*)/iu
+// Also where dictation ends a sentence: "Καφές 3,50. Έργο 1 ώρα." (not "3.50", "μ.μ.", "π.χ.", "Δρ."); "συν", " / ";
+// "μετά" after an amount or a time ("καφές 3,50 μετά 1 ώρα έργο", not "στις 5 μετά τη δουλειά").
+const SEPARATOR =
+  /(\s*(?:[;\n+]|,(?!\d)|(?<=[\p{L}\p{N}]{2}|\d)(?<!(?:^|\s)(?:δρ|κα|αγ|οδ|αρ|τηλ|λεωφ|πλ))[.!?]+(?=\s)|\s(?:και|κι|επίσης|συν)\s|\s\/\s|(?<=\d|ευρώ|ευρω|λεπτά|λεπτα|ώρα|ωρα|ώρες|ωρες)\s(?:μετά|μετα|έπειτα|επειτα|ύστερα|υστερα)\s(?!(?:τη|την|το|τον|τα|τις|τους|από|απο)\s))\s*)/iu
+/** "Μετά έκανα 1 ώρα έργο": said between the parts, not part of one ("μετά τη δουλειά" is). */
+const THEN = /^(?:μετά|μετα|έπειτα|επειτα|ύστερα|υστερα|και|κι)\s+(?!(?:τη|την|το|τον|τα|τις|τους|από|απο)\s)/iu
 
 /** A note's title: all of it if short, else up to a word near 60 letters, with the rest in the body. */
 function noteTitle(text: string): SpokenNote {
@@ -1446,12 +1463,12 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
  */
 function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccount[]): { text: string; kind: PieceKind }[] {
   // The parts, and whether "και" came before each one (not a comma).
-  const parts = text.split(/(\s*(?:[;\n+]|,(?!\d)|\s(?:και|κι|επίσης)\s)\s*)/iu)
+  const parts = text.split(SEPARATOR)
   const raw: string[] = []
   const andBefore: boolean[] = []
   for (let p = 0; p < parts.length; p += 2) {
     if (!parts[p].trim()) continue
-    raw.push(parts[p].trim())
+    raw.push(parts[p].trim().replace(THEN, ''))
     andBefore.push(p > 0 && /^\s*(και|κι)\s*$/iu.test(parts[p - 1]))
   }
   const kinds = raw.map((p) => kindOf(p, exercises, accounts))
@@ -1491,6 +1508,8 @@ function pieces(text: string, exercises: SpokenExercise[], accounts: SpokenAccou
       andBefore[i + 1] &&
       !/\d/.test(piece) &&
       /\d/.test(raw[i + 1]) &&
+      // "πάρε γάλα": something to do, not bought.
+      !/^(πάρε|παρε|πάρτε|παρτε|φέρε|φερε|να)\s/iu.test(piece) &&
       findCategory(tokens(piece), {})
     ) {
       raw[i + 1] = `${piece} και ${raw[i + 1]}`

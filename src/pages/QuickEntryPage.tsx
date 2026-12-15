@@ -56,6 +56,7 @@ import {
   type SpokenPriority,
 } from '../siri/phrases'
 import { examplesFor } from '../siri/examples'
+import { normalize } from '../siri/words'
 import { exercisesStore } from '../workout/exercises'
 import { hasList, sameTitle } from '../notes/listLines'
 
@@ -170,8 +171,14 @@ export default function QuickEntryPage() {
   const chips = finish.length ? finish : own.length ? own : examples.map((e) => e.text)
 
   function row(item: SentenceItem): Row {
-    if (item.kind === 'unknown')
-      return { art: 'idea', title: `«${item.said}»`, meta: unknownHint(item.said, learned) ?? 'Δεν το κατάλαβα, δεν θα γραφτεί.', left: true }
+    if (item.kind === 'unknown') {
+      // The part still being typed, with something to finish it: not "not understood" yet.
+      const finishing = finish.length > 0 && normalize(item.said.trim()) === normalize(part.trim())
+      const meta = finishing
+        ? 'Γράψε και τα υπόλοιπα, ή διάλεξε από το «Συμπλήρωσε».'
+        : (unknownHint(item.said, learned) ?? 'Δεν το κατάλαβα, δεν θα γραφτεί.')
+      return { art: 'idea', title: `«${item.said}»`, meta, left: true }
+    }
     if (isHiddenKind(item.kind, hidden)) {
       return { art: 'idea', title: `«${item.said}»`, meta: 'Η ενότητα είναι κρυμμένη, δεν θα γραφτεί.', left: true }
     }

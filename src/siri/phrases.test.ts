@@ -1388,3 +1388,47 @@ describe('typed with letters that sound the same; «κάθε Τρίτη 7»', ()
     })
   })
 })
+describe('dictated with full stops between sentences', () => {
+  const kinds = (text: string) => parseSentence(text, accounts).items.map((i) => i.kind)
+
+  it('each sentence is a part', () => {
+    expect(kinds('Καφές 3,50. Έργο 1 ώρα.')).toEqual(['expense', 'service'])
+    expect(kinds('Γάλα 1,20. Ψωμί 0,80. Αυγά 2,50.')).toEqual(['expense', 'expense', 'expense'])
+    expect(kinds('Καφές 3,50! Νερό 2!')).toEqual(['expense', 'water'])
+    expect(kinds('Ήπια 2 ποτήρια νερό. Μετά έκανα μία ώρα έργο.')).toEqual(['water', 'service'])
+    expect(kinds('Αύριο στις 10 οδοντίατρος. Θύμισέ μου απόψε να ποτίσω.')).toEqual(['event', 'event'])
+    expect(kinds('καφές 3,50 συν νερό 2')).toEqual(['expense', 'water'])
+    expect(kinds('καφές 3,50 μετά 1 ώρα έργο')).toEqual(['expense', 'service'])
+  })
+
+  it('not inside an amount, «μ.μ.», «Δρ.», «μετά τη δουλειά», or a note', () => {
+    expect(parseSentence('Καφές 3.50.', accounts).items).toMatchObject([{ kind: 'expense', expense: { amount: 350 } }])
+    expect(parseEvent('θύμισέ μου στις 7 μ.μ. να πάρω τηλέφωνο')).toMatchObject({ time: '19:00', title: 'Να πάρω τηλέφωνο' })
+    expect(kinds('αύριο στις 10 Δρ. Παπαδόπουλος')).toEqual(['event'])
+    expect(parseSentence('αύριο στις 5 μετά τη δουλειά γυμναστήριο', accounts).items).toMatchObject([
+      { kind: 'event', event: { title: 'Μετά τη δουλειά γυμναστήριο', time: '17:00' } },
+    ])
+    expect(parseSentence('Σημείωση: πρέπει να πάρω λάμπες. Και μπαταρίες.', accounts).items).toMatchObject([
+      { kind: 'note', note: { title: 'Πρέπει να πάρω λάμπες. Και μπαταρίες' } },
+    ])
+  })
+})
+describe('what is bought at the supermarket, said alone', () => {
+  const category = (text: string) => parseExpense(text, accounts)?.category
+
+  it('is the supermarket', () => {
+    expect(category('γάλα 1,20')).toBe('supermarket')
+    expect(category('ψωμί 0,80')).toBe('supermarket')
+    expect(category('αυγά 2,50')).toBe('supermarket')
+    expect(category('απορρυπαντικό 6')).toBe('supermarket')
+    expect(category('χαρτί υγείας 4')).toBe('supermarket')
+    expect(noteCategory('Γιαούρτια')).toBe('supermarket')
+  })
+
+  it('not what is eaten or drunk out', () => {
+    expect(category('τυρόπιτα 2')).toBe('food')
+    expect(category('σοκολάτα 3')).toBe('coffee')
+    expect(category('κρασί 8')).toBe('entertainment')
+    expect(category('Αύγουστος 5')).toBe('other')
+  })
+})
