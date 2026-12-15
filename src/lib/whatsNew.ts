@@ -20,6 +20,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.46.0',
+    things: [
+      {
+        art: 'calendar',
+        title: 'Την ίδια ώρα',
+        text: 'Όταν γράφεις ένα ραντεβού την ώρα που έχεις ήδη άλλο, το + και η φόρμα του ημερολογίου το λένε: «Την ίδια ώρα: Οδοντίατρος 10:00». Γράφεται κανονικά.',
+        to: '/quick',
+      },
+    ],
+  },
+  {
     version: '1.45.0',
     things: [
       {

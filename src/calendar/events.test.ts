@@ -8,6 +8,8 @@ import {
   eventState,
   occurrencesBetween,
   occursOn,
+  overlapping,
+  clashText,
   repeatLabel,
   spanLabel,
   startsOnly,
@@ -224,5 +226,34 @@ describe('several days', () => {
       'Οδοντίατρος 2026-12-15',
       'Συνάθροιση 2026-12-17',
     ])
+  })
+})
+describe('overlapping: events already at that time', () => {
+  const list = [
+    ev({ id: 'a', title: 'Οδοντίατρος', date: '2026-12-15', allDay: false, time: '10:00', duration: 60 }),
+    ev({ id: 'b', title: 'Κλήση', date: '2026-12-15', allDay: false, time: '11:30' }),
+    ev({ id: 'c', title: 'Γενέθλια', date: '2026-12-15', allDay: true }),
+    ev({ id: 'd', title: 'Αγγλικά', date: '2026-12-01', allDay: false, time: '18:00', duration: 90, repeat: 'weekly' }),
+  ]
+  const titles = (date: string, time: string, duration?: number) => overlapping(list, date, time, duration).map((e) => e.title)
+
+  it('finds the ones that overlap, not all-day ones; without a duration an hour', () => {
+    expect(titles('2026-12-15', '10:30')).toEqual(['Οδοντίατρος'])
+    expect(titles('2026-12-15', '11:00')).toEqual(['Κλήση'])
+    expect(titles('2026-12-15', '09:00', 180)).toEqual(['Οδοντίατρος', 'Κλήση'])
+    expect(titles('2026-12-15', '13:00')).toEqual([])
+    expect(titles('2026-12-15', '09:00')).toEqual([])
+  })
+
+  it('says them shortly, at most two by name', () => {
+    expect(clashText([])).toBeUndefined()
+    expect(clashText(overlapping(list, '2026-12-15', '10:30'))).toBe('Την ίδια ώρα: Οδοντίατρος 10:00')
+    const many = [...list, ev({ id: 'e', title: 'Γυμναστική', date: '2026-12-15', time: '10:15' })]
+    expect(clashText(overlapping(many, '2026-12-15', '09:00', 180))).toBe('Την ίδια ώρα: Οδοντίατρος 10:00, Γυμναστική 10:15 και 1 ακόμα')
+  })
+
+  it('repeating ones on their days', () => {
+    expect(titles('2026-12-15', '19:00')).toEqual(['Αγγλικά'])
+    expect(titles('2026-12-16', '19:00')).toEqual([])
   })
 })

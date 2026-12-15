@@ -16,6 +16,8 @@ import {
   isMultiDay,
   mapsLink,
   occursOn,
+  clashText,
+  overlapping,
   repeatLabel,
   TIMED_REMINDERS,
   weekdayIndex,
@@ -96,6 +98,13 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
   const [extraDays, setExtraDays] = useState(base && isMultiDay(base) ? daysFrom(base.date, base.endDate!) : 0)
   const [error, setError] = useState<string | null>(null)
   const notificationsOn = useLiveQuery(() => getMeta(PUSH_DEVICE_KEY).then(Boolean), [])
+  // Others already at that time on that day (not this one): said under the time, it is still saved.
+  const calendar = useLiveQuery(() => db.events.toArray(), []) ?? []
+  const clashDay = once ? onceDate : date
+  const clash =
+    !allDay && time && fromKey(clashDay)
+      ? clashText(overlapping(calendar.filter((e) => e.id !== existing?.id), clashDay, time, duration ?? undefined))
+      : undefined
 
   const firstDay = fromKey(date)
   const multiDay = allDay && repeat === 'none' && !once
@@ -284,6 +293,11 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
             </label>
           )}
         </div>
+        {clash && (
+          <p className="form-note budget-near clash-note" role="status">
+            {clash}
+          </p>
+        )}
 
         {multiDay && (
           <>

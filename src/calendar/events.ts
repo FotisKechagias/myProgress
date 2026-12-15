@@ -299,3 +299,33 @@ export function reminderShort(e: Pick<CalendarEvent, 'allDay' | 'reminder'>): st
   return `${r}′ πριν`
 }
 export const DEFAULT_ALL_DAY_REMINDER = -540
+/**
+ * The timed events on `date` that overlap one from `time` for `duration` minutes ("Την ίδια ώρα: Οδοντίατρος"). One
+ * without a duration counts as an hour, as in eventState.
+ */
+export function overlapping(events: CalendarEvent[], date: string, time: string, duration?: number): CalendarEvent[] {
+  const day = fromKey(date)
+  if (!day) return []
+  const minutes = (t: string) => {
+    const [h, m] = t.split(':').map(Number)
+    return h * 60 + m
+  }
+  const start = minutes(time)
+  const end = start + (duration || 60)
+  return events
+    .filter((e) => !e.allDay && !!e.time && occursOn(e, day))
+    .filter((e) => {
+      const from = minutes(e.time!)
+      return from < end && start < from + (e.duration || 60)
+    })
+    .sort(compareEvents)
+}
+/** "Την ίδια ώρα: Οδοντίατρος 10:00, Κλήση 11:30 και 1 ακόμα", or nothing when none. */
+export function clashText(same: CalendarEvent[]): string | undefined {
+  if (!same.length) return undefined
+  const named = same
+    .slice(0, 2)
+    .map((e) => `${e.title} ${e.time}`)
+    .join(', ')
+  return `Την ίδια ώρα: ${named}${same.length > 2 ? ` και ${same.length - 2} ακόμα` : ''}`
+}

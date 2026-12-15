@@ -9,6 +9,7 @@ import { budgetStatus, getBudgets, limitText, type BudgetLevel } from '../financ
 import { summarize, transactionsBetween } from '../finance/data'
 import { AccountPicker } from '../finance/components'
 import { db, getMeta, setMeta } from '../db'
+import { clashText, overlapping } from '../calendar/events'
 import { CHEAT_LABEL } from '../diet/model'
 import { CATEGORY_ORDER, accountLabel, categoryInfo, formatMoney, type AccountId, type ExpenseCategory } from '../finance/model'
 import { useAccounts } from '../finance/useAccounts'
@@ -75,6 +76,8 @@ interface Row {
   learn?: { word: string; category: ExpenseCategory }
   /** Its category's monthly limit, once close to it or past it: "Όριο μήνα: 52 € από 60 €". */
   budget?: { text: string; level: BudgetLevel }
+  /** An event at the time of others already in the calendar: "Την ίδια ώρα: Οδοντίατρος 10:00". */
+  clash?: string
   /** Not understood: the sentence with it as a note instead, for one tap. */
   toNote?: string
 }
@@ -105,6 +108,8 @@ export default function QuickEntryPage() {
     [],
   )
   const folders = useLiveQuery(() => db.folders.toArray(), []) ?? []
+  // The calendar: an event said at the time of another says so.
+  const calendar = useLiveQuery(() => db.events.toArray(), []) ?? []
   const [open, setOpen] = useState<string | null>(null)
   const accounts = useAccounts()
   const [text, setText] = useState('')
@@ -263,7 +268,9 @@ export default function QuickEntryPage() {
         const every = repeatText(item.event)
         const end = eventEnd(item.event, on)
         const days = end ? Math.round((fromKey(end)!.getTime() - fromKey(on)!.getTime()) / 86_400_000) + 1 : 0
+        const clash = item.event.time ? clashText(overlapping(calendar, on, item.event.time, item.event.duration)) : undefined
         return {
+          ...(clash ? { clash } : {}),
           art: 'calendar',
           title: item.event.title,
           meta: [
@@ -475,6 +482,7 @@ export default function QuickEntryPage() {
                         <span className="list-title">{r.title}</span>
                         <span className="list-meta">{r.meta}</span>
                         {r.budget && <span className={`list-meta budget-${r.budget.level}`}>{r.budget.text}</span>}
+                        {r.clash && <span className="list-meta budget-near">{r.clash}</span>}
                       </span>
                     </>
                   )
