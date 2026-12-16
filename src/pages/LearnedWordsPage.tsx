@@ -7,7 +7,7 @@ import { categoryInfo, type ExpenseCategory } from '../finance/model'
 import { haptic } from '../lib/haptics'
 import { LEARNED_KEY, learnKey, type LearnedWords } from '../siri/phrases'
 
-/** /quick/words: the words the + page learned a category for, to see and forget. */
+/** /finance/words: the words the expense form learned a category for (Siri uses them too), to see and forget. */
 export default function LearnedWordsPage() {
   const data = useLiveQuery(async () => {
     const words = (await getMeta<LearnedWords>(LEARNED_KEY)) ?? {}
@@ -39,17 +39,16 @@ export default function LearnedWordsPage() {
 
   return (
     <main className="page">
-      <TopBar back="/quick" backLabel="Καταχώριση" />
+      <TopBar back="/finance" backLabel="Οικονομικά" />
       <h1 className="large-title">Λέξεις</h1>
       <p className="page-intro">
-        Όταν διαλέγεις κατηγορία για ένα έξοδο με σημείωση, στο + ή στη φόρμα, η πρώτη λέξη της σημείωσης τη
-        θυμάται: την επόμενη φορά, και στη Siri, πάει κατευθείαν εκεί.
+        Όταν διαλέγεις κατηγορία για ένα έξοδο με σημείωση, η πρώτη λέξη της σημείωσης τη θυμάται: την επόμενη
+        φορά, και στη Siri, πάει κατευθείαν εκεί.
       </p>
       {list.length === 0 ? (
         <section className="card">
           <p className="card-text">
-            Καμία ακόμα. Στο +, πάτα «Κατηγορία» σε ένα έξοδο, π.χ. «δώρο 30», και διάλεξε πού πάει. Ή στη φόρμα
-            εξόδου, γράψε σημείωση και διάλεξε κατηγορία.
+            Καμία ακόμα. Στη φόρμα εξόδου, γράψε σημείωση, π.χ. «δώρο», και διάλεξε κατηγορία.
           </p>
         </section>
       ) : (

@@ -317,7 +317,9 @@ function takeClock(list: Token[]): string | undefined {
     const part = Object.hasOwn(PART_WORDS, list[end + article]?.norm ?? '') ? PART_WORDS[list[end + article].norm] : null
     if (part) end += article + 1
     let hour = h
-    if (part === 'pm' && hour < 12) hour += 12
+    // "στη 1 τη νύχτα", "στις 12 τη νύχτα": after midnight.
+    if (part === 'pm' && list[end - 1]?.norm === 'νυχτα' && (hour <= 4 || hour === 12)) hour %= 12
+    else if (part === 'pm' && hour < 12) hour += 12
     else if (part === 'noon' && hour < 6) hour += 12
     else if (part === 'am' && hour === 12) hour = 0
     else if (!part && hour >= 1 && hour <= 6 && !said.startsWith('0')) hour += 12
@@ -378,7 +380,7 @@ function dropCard(list: Token[]): void {
 
 /** "καφές 3,50", "φρέντο 3,5 μετρητά", "πίτσα 30 μοιρασμένο σε 3". Null without an amount. */
 /**
- * Words the user taught, normalized ("δωρο" → entertainment): changed on the + page, kept in meta
+ * Words the user taught, normalized ("δωρο" → entertainment): picked in the expense form, kept in meta
  * (LEARNED_KEY), read by the worker too. They come before the app's own words.
  */
 export type LearnedWords = Record<string, SpokenCategory>
@@ -697,9 +699,9 @@ export function parseDuration(text: string): { minutes: number; rest: string } |
     found = true
   }
   if (!found) {
-    // A number alone: a few are hours ("2", "1,5"), more are minutes ("45").
+    // A number alone: a few are hours ("2", "1,5"), more are minutes ("45"); not "2 κεφάλαια", "20 σελίδες".
     i = list.findIndex((t) => num(t) !== null)
-    if (i < 0) return null
+    if (i < 0 || /^(κεφαλαι|σελιδ|ασκησ|μαθηματα$|βιντεο$|λεξει|ενοτητ|τεστ$|εργασιε)/.test(list[i + 1]?.norm ?? '')) return null
     const n = num(list[i])!
     minutes = n < 13 ? n * 60 : n
     list.splice(i, 1)
@@ -941,7 +943,7 @@ export interface SpokenReading {
   count?: number
 }
 
-const READ_WORDS = /^(διαβασ|αναγνωσ|κεφαλαι|κεφ$)/
+const READ_WORDS = /^(διαβασ|αναγνωσ|κεφαλαι|κεφ$|μελετησ)/
 const BIBLE_WORDS = /^(γραφ(η|ησ)$|βιβλ(οσ|ο|ου)$)/
 const ORDINALS: Record<string, string> = {
   πρωτη: '1', πρωτο: '1', πρωτοσ: '1', α: '1', δευτερη: '2', δευτερο: '2', δευτεροσ: '2', β: '2', τριτη: '3', τριτο: '3', γ: '3',
@@ -1157,7 +1159,7 @@ const listLines = (text: string) => {
 
 /** "να αγοράσω γάλα και ψωμί", "πρέπει να ψωνίσω αυγά": to buy, on the shopping list (with a day it is a reminder). */
 function buyOf(words: string[], norm: string[]): (SpokenNote & { tail?: string }) | null {
-  const buy = norm.findIndex((w) => /^(αγορασω|αγορασουμε|ψωνισω|ψωνισουμε)$/.test(w))
+  const buy = norm.findIndex((w) => /^(αγορασω|αγορασουμε|ψωνισω|ψωνισουμε|παρω|παρουμε)$/.test(w))
   const bought = buy >= 1 && buy <= 3 && norm[buy - 1] === 'να' && norm.slice(0, buy - 1).every((w) => /^(πρεπει|θελω|θελουμε)$/.test(w))
   const need = bought ? 0 : NEED_LEADS.find((l) => l.every((w, i) => norm[i] === w))?.length ?? 0
   if (!bought && !need) return null
@@ -1179,7 +1181,8 @@ function buyOf(words: string[], norm: string[]): (SpokenNote & { tail?: string }
   const lines = listLines(items)
   if (!lines.length || /\d/.test(items) || looksLikeEvent(tokens(items))) return null
   // "χρειαζόμαστε γάλα" (not "χρειάζομαι ξεκούραση"): what the supermarket has.
-  if (need && !lines.some((l) => findCategory(tokens(l), {})?.category === 'supermarket')) return null
+  // "να πάρω ψωμί" too (not "να πάρω τη μαμά").
+  if ((need || /^παρ/.test(norm[buy] ?? '')) && !lines.some((l) => findCategory(tokens(l), {})?.category === 'supermarket')) return null
   return { title: 'Ψώνια', lines, ...(tail ? { tail } : {}) }
 }
 
@@ -1463,8 +1466,12 @@ function feelingAt(list: Token[], i: number, said: [string, number][]): number |
   while (list[i] && FEEL_FILLER.has(list[i].norm)) i++
   const t = list[i]
   if (!t) return null
+  const outOfTen = list[i + 1]?.norm === 'στα' && list[i + 2]?.norm === '10'
   const n = /^([1-5])(\/5)?$/.exec(t.norm)
-  if (n) return Number(n[1])
+  if (n && !outOfTen) return Number(n[1])
+  // "ενέργεια 7", "διάθεση 8/10", "3 στα 10": out of ten, so half.
+  const ten = /^(10|[1-9])(\/10)?$/.exec(t.norm)
+  if (ten) return Math.max(1, Math.round(Number(ten[1]) / 2))
   const two = `${t.norm} ${list[i + 1]?.norm ?? ''}`
   const found = said.find(([w]) => (w.includes(' ') ? two === w : t.norm === w))
   return found ? found[1] : null
@@ -1728,6 +1735,8 @@ function kindOf(piece: string, exercises: SpokenExercise[], accounts: SpokenAcco
   if (isFeeling(list) && parseFeeling(piece)) return 'feeling'
   if (list.some(isServiceWord) || isFieldService(list)) return 'service'
   // "κάθε Τρίτη στις 7 αγγλικά για 1 ώρα": a lesson ahead, with its time.
+  // "μελέτησα Ματθαίο 5": chapters of the Bible read (with a time, "… για 1 ώρα", a study).
+  if (isStudy(list) && !list.some(isTimeWord) && isReading(list)) return 'bible'
   if (isStudy(list)) return !list.some((t) => t.norm.startsWith('μελετ')) && parseEvent(piece)?.time ? 'event' : 'study'
   if (isReading(list) || isBareReading(list)) return 'bible'
   // "διάβασα React 30 λεπτά": studied, not a Bible reading (no book).
@@ -2246,10 +2255,12 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
   }
   if (list.some(isWorkoutWord) && !list.some(isNumber)) return 'Λείπουν επαναλήψεις και χρόνος, π.χ. «40 κάμψεις σε 10 λεπτά».'
   // "περπάτησα 40 λεπτά": the workouts count repetitions.
+  // "έτρεξα 5 χιλιόμετρα", "πήγα γυμναστήριο" too.
   if (
     list.some((t) => /^(περπατ|τρεξ|ετρεξ|τρεχ|ποδηλατ|κολυμπ|κολυμβ|γυμναστηρ|gym$|yoga$|γιογκα|pilates$|πιλατεσ|βαρη$|crossfit$)/.test(t.norm)) &&
-    list.some(isTimeWord) &&
-    !hasMoney(list)
+    (list.some(isTimeWord) || list.some((t) => /^(χιλιομετρ|χλμ$|km$)/.test(t.norm)) || !list.some(isNumber)) &&
+    !hasMoney(list) &&
+    !list.some(isPayWord)
   ) {
     return 'Οι προπονήσεις μετράνε επαναλήψεις, π.χ. «40 κάμψεις σε 10 λεπτά».'
   }
@@ -2260,6 +2271,8 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
     return `Για έξοδο λείπει πόσο κόστισε, π.χ. «${shown} 7».`
   }
   if (list.some(isStudyWord)) return `Λείπει πόση ώρα, π.χ. «${shown} 45 λεπτά».`
+  // "διάβασα 20 σελίδες": studied, for how long.
+  if (list.some((t) => /^σελιδ/.test(t.norm)) && list.some((t) => /^διαβασ/.test(t.norm))) return `Λείπει πόση ώρα, π.χ. «${shown} σε 45 λεπτά».`
   if (list.some((t) => Object.hasOwn(SLOT_WORDS, t.norm)) && !hasMoney(list)) {
     return 'Λείπει τι φαγητό, π.χ. «βραδινό μουσακάς».'
   }
@@ -2844,6 +2857,8 @@ function partAfter(list: Token[], i: number): boolean {
   const k = ['το', 'τη', 'την'].includes(list[i + 1]?.norm ?? '') ? i + 2 : i + 1
   const part = PART_WORDS[list[k]?.norm ?? '']
   const hour = Number(list[i].norm)
+  // "ταξί 12 το βράδυ": twelve euros in the evening, not a time.
+  if (hour === 12 && list[k]?.norm === 'βραδυ') return false
   return !!part && Object.hasOwn(PART_WORDS, list[k].norm) && (part === 'am' ? hour >= 5 && hour <= 12 : hour >= 1 && hour <= 12)
 }
 
@@ -2984,14 +2999,18 @@ export function parseEvent(text: string): SpokenEvent | null {
     } else if (tonight) hour = PART_HOUR.αποψε
   }
   let part: 'am' | 'pm' | 'noon' | null = tonight ? 'pm' : null
+  let partWord = ''
   let afternoon = false
   if (hour >= 0) {
     for (let i = 0; i < list.length; i++) {
       if (used.has(i) || !Object.hasOwn(PART_WORDS, list[i].norm)) continue
       part = PART_WORDS[list[i].norm]
+      partWord = list[i].norm
       used.add(i)
     }
-    if (part === 'pm' && hour < 12) hour += 12
+    // "στη 1 τη νύχτα πτήση": after midnight, not 13:00.
+    if (part === 'pm' && partWord === 'νυχτα' && (hour <= 4 || hour === 12)) hour %= 12
+    else if (part === 'pm' && hour < 12) hour += 12
     else if (part === 'noon' && hour < 6) hour += 12
     else if (part === 'am' && hour === 12) hour = 0
     // "στις 6" is in the afternoon; "στις 06:00" in the morning.

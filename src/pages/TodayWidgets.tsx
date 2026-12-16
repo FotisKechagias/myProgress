@@ -81,21 +81,6 @@ function StreakBadge({ streak }: { streak: Streak }) {
   );
 }
 
-/** A thin bar along the bottom of a tile: the week's or month's goal. */
-function TileProgress({
-  progress,
-  label,
-}: {
-  progress: number;
-  label: string;
-}) {
-  return (
-    <span className="widget-progress" role="img" aria-label={label}>
-      <span style={{ width: `${Math.min(1, progress) * 100}%` }} />
-    </span>
-  );
-}
-
 /** In place of a number that is not there yet: what a tap does ("+ Ώρες", "▶ Έναρξη"). */
 function Cta({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
@@ -123,7 +108,7 @@ function Roll({
   );
 }
 
-/** The home page: what there is to do today, from every section, on one screen. */
+/** The home page: what there is to do today, from every section, on one screen, a whole-width widget each. */
 export default function TodayWidgets({ now, squeeze = false }: { now: Date; squeeze?: boolean }) {
   const todayKey = toKey(now);
   const navigate = useNavigate();
@@ -131,15 +116,6 @@ export default function TodayWidgets({ now, squeeze = false }: { now: Date; sque
   const workout = useStopwatch(WORKOUT_TIMER);
   if (!data || workout.loading) return <div className="today-grid" />;
   const show = (id: ModuleId) => !data.hidden.includes(id);
-  // A half widget left alone, or fewer small tiles, take the whole row between them.
-  const halves = [show("diet"), show("finance")].filter(Boolean).length;
-  const tiles = [show("jw"), show("workout"), show("finance")].filter(
-    Boolean,
-  ).length;
-  const half = halves === 1 ? 6 : 3;
-  const tile = 6 / Math.max(tiles, 1);
-  // No workout yet today: the tile starts one, like "Έναρξη" in the section.
-  const idleWorkout = !workout.state && data.workoutReps === null;
 
   async function startWorkout() {
     await clearSets();
@@ -151,99 +127,21 @@ export default function TodayWidgets({ now, squeeze = false }: { now: Date; sque
     <div className="today-grid">
       {show("jw") && <Reading data={data} todayKey={todayKey} />}
       {show("diet") && <Meals data={data} hour={now.getHours()} />}
-      {show("diet") && <Water data={data} span={half} />}
-      {show("finance") && <Money data={data} todayKey={todayKey} span={half} />}
-      {show("jw") && (
-        <Tile
-          module="jw"
-          art="service"
-          label="Έργο"
-          to="/jw/service?ask=1"
-          value={
-            <Roll value={data.serviceMinutes}>
-              {data.serviceMinutes ? (
-                formatHM(data.serviceMinutes * 60)
-              ) : (
-                <Cta icon="plus">Ώρες</Cta>
-              )}
-            </Roll>
-          }
-          done={data.serviceMinutes > 0}
-          span={tile}
-          progress={
-            data.goals.jwMonthHours > 0 && (
-              <TileProgress
-                progress={
-                  data.monthServiceMinutes / (data.goals.jwMonthHours * 60)
-                }
-                label={`Τον μήνα ${decimalHours(data.monthServiceMinutes)} από ${decimalHours(data.goals.jwMonthHours * 60)} ώρες`}
-              />
-            )
-          }
-        />
-      )}
+      {show("diet") && <Water data={data} />}
+      {show("finance") && <Money data={data} todayKey={todayKey} />}
+      {show("jw") && <Service data={data} />}
       {show("workout") && (
-        <Tile
-          module="workout"
-          art="workout"
-          label="Γυμναστική"
-          to={workout.state ? "/workout/timer" : "/workout"}
-          onClick={idleWorkout ? () => void startWorkout() : undefined}
-          value={
-            workout.state ? (
-              formatClock(workout.seconds)
-            ) : data.workoutReps !== null ? (
-              <>
-                {data.workoutReps}
-                <small>επαν.</small>
-              </>
-            ) : (
-              <Cta icon="play">Έναρξη</Cta>
-            )
-          }
-          done={data.workoutReps !== null}
+        <Workout
+          data={data}
           live={!!workout.state}
-          span={tile}
-          streak={data.streaks.workout}
-          progress={
-            data.goals.workoutsWeek > 0 && (
-              <TileProgress
-                progress={data.weekWorkouts / data.goals.workoutsWeek}
-                label={`Αυτή την εβδομάδα ${data.weekWorkouts} από ${data.goals.workoutsWeek} προπονήσεις`}
-              />
-            )
-          }
-        />
-      )}
-      {show("finance") && (
-        <Tile
-          module="finance"
-          art="wallet"
-          label="Χρήματα"
-          to={data.balance === null ? "/finance/balances" : "/finance"}
-          value={
-            data.balance === null ? (
-              <Cta icon="plus">Υπόλοιπα</Cta>
-            ) : (
-              <MoneyValue cents={data.balance} />
-            )
-          }
-          span={tile}
+          seconds={workout.seconds}
+          onStart={() => void startWorkout()}
         />
       )}
       <Agenda data={data} now={now} todayKey={todayKey} squeeze={squeeze} />
     </div>
   );
 }
-
-/** The widget's width in the six columns, with the section's colour. */
-const spanStyle = (
-  module: ModuleId | CSSProperties,
-  span: number,
-): CSSProperties => ({
-  ...(typeof module === "string" ? accentStyle(module) : module),
-  gridColumn: `span ${span}`,
-});
 
 function Reading({ data, todayKey }: { data: Today; todayKey: string }) {
   const style = accentStyle("jw");
@@ -365,37 +263,111 @@ function Meals({ data, hour }: { data: Today; hour: number }) {
   );
 }
 
-function Water({ data, span }: { data: Today; span: number }) {
-  const reached = data.waterGoal > 0 && data.waterYes >= data.waterGoal;
+/**
+ * A whole-width widget, as the reading: what it is, today's number in big, and its one action on the right.
+ * The rest of it opens the section.
+ */
+function Row({
+  style,
+  art,
+  label,
+  streak,
+  to,
+  title,
+  status,
+  bar,
+  children,
+}: {
+  style: CSSProperties;
+  art: ArtName;
+  label: string;
+  streak?: Streak;
+  to: string;
+  title: ReactNode;
+  /** Beside the title, or under it when there is no room: "Μένουν 5", "Τον μήνα 12/50". */
+  status?: ReactNode;
+  /** Under the title: the glasses, a goal's bar. */
+  bar?: ReactNode;
+  /** The action on the right. */
+  children?: ReactNode;
+}) {
   return (
-    <section
-      className={
-        reached ? "widget widget--half is-reached" : "widget widget--half"
-      }
-      style={spanStyle(WATER_STYLE, span)}
-    >
-      <Link to="/diet/water" state={FROM_HOME} className="widget-main">
-        <Head art="water" label="Νερό" streak={data.streaks.water} />
-        <span className="widget-value">
-          <Roll value={data.waterYes}>{data.waterYes}</Roll>
-          {data.waterGoal > 0 && <small>από {data.waterGoal}</small>}
-          {reached && <Icon name="check" size={18} />}
+    <section className="widget widget--row" style={style}>
+      <Link to={to} state={FROM_HOME} className="widget-main">
+        <Head art={art} label={label} streak={streak} />
+        <span className="widget-title-row">
+          <span className="widget-title">{title}</span>
+          {status}
         </span>
-        {data.waterGoal > 0 && (
-          <WaterGlasses yes={data.waterYes} goal={data.waterGoal} />
-        )}
+        {bar}
       </Link>
-      <div className="widget-actions">
-        <button
-          type="button"
-          className={reached ? "widget-btn widget-btn--soft" : "widget-btn"}
-          onClick={() => void answerWater(true)}
-        >
-          <Icon name="drop" size={17} />
-          Ήπια
-        </button>
-      </div>
+      {children}
     </section>
+  );
+}
+
+/** Beside a title: with a dot of how it goes (green on track, orange behind, pulsing while live), or plain. */
+function Status({
+  tone,
+  neg = false,
+  children,
+}: {
+  tone?: "ok" | "behind" | "live";
+  neg?: boolean;
+  children: ReactNode;
+}) {
+  const className = ["widget-status", tone ? `is-${tone}` : "is-plain", neg && "is-neg"]
+    .filter(Boolean)
+    .join(" ");
+  return <span className={className}>{children}</span>;
+}
+
+/** A goal's bar: this month's hours, this week's workouts. */
+function Bar({ progress, label }: { progress: number; label: string }) {
+  return (
+    <span className="widget-bar" role="img" aria-label={label}>
+      <span style={{ width: `${Math.min(1, Math.max(0, progress)) * 100}%` }} />
+    </span>
+  );
+}
+
+function Water({ data }: { data: Today }) {
+  const goal = data.waterGoal;
+  const reached = goal > 0 && data.waterYes >= goal;
+  return (
+    <Row
+      style={WATER_STYLE}
+      art="water"
+      label="Νερό"
+      streak={data.streaks.water}
+      to="/diet/water"
+      title={
+        <>
+          <Roll value={data.waterYes}>{data.waterYes}</Roll>
+          <small>
+            {goal > 0 ? `από ${goal}` : data.waterYes === 1 ? "ποτήρι" : "ποτήρια"}
+          </small>
+        </>
+      }
+      status={
+        goal > 0 &&
+        (reached ? (
+          <Status tone="ok">Έπιασες τον στόχο</Status>
+        ) : (
+          <Status>Μένουν {goal - data.waterYes}</Status>
+        ))
+      }
+      bar={goal > 0 && <WaterGlasses yes={data.waterYes} goal={goal} />}
+    >
+      <button
+        type="button"
+        className={reached ? "widget-check is-done" : "widget-check"}
+        aria-label="Ήπια ένα ποτήρι νερό"
+        onClick={() => void answerWater(true)}
+      >
+        <Icon name="drop" size={24} />
+      </button>
+    </Row>
   );
 }
 
@@ -420,129 +392,185 @@ function WaterGlasses({ yes, goal }: { yes: number; goal: number }) {
   );
 }
 
-function Money({
-  data,
-  todayKey,
-  span,
-}: {
-  data: Today;
-  todayKey: string;
-  span: number;
-}) {
+/** Today's expenses, and below them all the money there is; a new expense, or the usual one in one tap. */
+function Money({ data, todayKey }: { data: Today; todayKey: string }) {
   const f = data.frequent;
   const info = f ? categoryInfo(f.category) : null;
   return (
-    <section className="widget widget--half" style={spanStyle("finance", span)}>
-      <Link to="/finance" state={FROM_HOME} className="widget-main">
-        <Head art="expense" label="Έξοδα σήμερα" />
-        <span className="widget-value">
+    <Row
+      style={accentStyle("finance")}
+      art="wallet"
+      label="Χρήματα"
+      to="/finance"
+      title={
+        <>
           <Roll value={data.spent}>{formatMoney(data.spent)}</Roll>
-        </span>
-      </Link>
-      <div className="widget-actions">
-        <Link
-          to={`/finance/new?kind=expense&date=${todayKey}`}
-          state={FROM_HOME}
-          className={f ? "widget-btn widget-btn--icon" : "widget-btn"}
-          aria-label="Νέο έξοδο"
+          <small>σήμερα</small>
+        </>
+      }
+      status={
+        data.balance !== null && (
+          <Status neg={data.balance < 0}>
+            Υπόλοιπο {formatMoneyWhole(data.balance)}
+          </Status>
+        )
+      }
+    >
+      {f && info && (
+        <button
+          type="button"
+          className="widget-btn widget-btn--soft widget-btn--usual"
+          aria-label={`${f.note ?? info.label} ${formatMoney(f.amount)}, με ένα πάτημα`}
+          onClick={() => void saveFrequent(f, todayKey)}
         >
-          <Icon name="plus" size={18} />
-          {!f && "Έξοδο"}
-        </Link>
-        {f && info && (
-          <button
-            type="button"
-            className="widget-btn widget-btn--soft"
-            aria-label={`${f.note ?? info.label} ${formatMoney(f.amount)}, με ένα πάτημα`}
-            onClick={() => void saveFrequent(f, todayKey)}
-          >
-            <Art name={info.art} size={22} className="btn-art" />
-            {formatMoney(f.amount)}
-          </button>
-        )}
-      </div>
-    </section>
+          <Art name={info.art} size={22} className="btn-art" />
+          {formatMoney(f.amount)}
+        </button>
+      )}
+      <Link
+        to={`/finance/new?kind=expense&date=${todayKey}`}
+        state={FROM_HOME}
+        className="widget-check"
+        aria-label="Νέο έξοδο"
+      >
+        <Icon name="plus" size={24} />
+      </Link>
+    </Row>
   );
 }
 
-interface TileProps {
-  module: ModuleId;
-  art: ArtName;
-  label: string;
-  to: string;
-  value: ReactNode;
-  /** Something was done today: a check in the corner. */
-  done?: boolean;
-  /** A stopwatch is running. */
-  live?: boolean;
-  /** Columns out of six. */
-  span: number;
-  streak?: Streak;
-  /** A TileProgress, for a goal. */
-  progress?: ReactNode;
-  /** Does something right away (starts a workout) instead of opening `to`. */
-  onClick?: () => void;
-}
-
-function Tile({
-  module,
-  art,
-  label,
-  to,
-  value,
-  done,
-  live,
-  span,
-  streak,
-  progress,
-  onClick,
-}: TileProps) {
-  const className = live ? "widget widget--tile is-live" : "widget widget--tile";
-  const content = (
-    <>
-      <span className="widget-tile-top">
-        <Art name={art} size={28} className="widget-art widget-art--tile" />
-        <span className="widget-tile-marks">
-          {streak && <StreakBadge streak={streak} />}
-          {live ? (
-            <span className="widget-live" aria-label="Σε εξέλιξη" />
-          ) : (
-            done && <Icon name="check" size={16} className="widget-done" />
-          )}
-        </span>
-      </span>
-      <span className="widget-value">{value}</span>
-      <span className="widget-label">{label}</span>
-      {progress}
-    </>
-  );
-  return onClick ? (
-    <button
-      type="button"
-      className={className}
-      style={spanStyle(module, span)}
-      onClick={onClick}
-    >
-      {content}
-    </button>
-  ) : (
-    <Link
-      to={to}
-      state={FROM_HOME}
-      className={className}
-      style={spanStyle(module, span)}
-    >
-      {content}
-    </Link>
-  );
-}
-
-/** All the money in whole euros ("1.235 €"), so it fits a small tile. */
-function MoneyValue({ cents }: { cents: number }) {
+function Service({ data }: { data: Today }) {
+  const goal = data.goals.jwMonthHours * 60;
+  const month = data.monthServiceMinutes;
+  const today = data.serviceMinutes;
   return (
-    <span className={cents < 0 ? "widget-money is-neg" : "widget-money"}>
-      <Roll value={cents}>{formatMoneyWhole(cents)}</Roll>
-    </span>
+    <Row
+      style={accentStyle("jw")}
+      art="service"
+      label="Έργο"
+      to="/jw/service"
+      title={
+        today ? (
+          <>
+            <Roll value={today}>{formatHM(today * 60)}</Roll>
+            <small>σήμερα</small>
+          </>
+        ) : (
+          "Όχι ακόμα"
+        )
+      }
+      status={
+        goal > 0 ? (
+          <Status tone={month >= goal ? "ok" : undefined}>
+            Τον μήνα {decimalHours(month)}/{decimalHours(goal)}
+          </Status>
+        ) : (
+          month > 0 && <Status>Τον μήνα {decimalHours(month)} ώρες</Status>
+        )
+      }
+      bar={
+        goal > 0 && (
+          <Bar
+            progress={month / goal}
+            label={`Τον μήνα ${decimalHours(month)} από ${decimalHours(goal)} ώρες`}
+          />
+        )
+      }
+    >
+      <Link
+        to="/jw/service?ask=1"
+        state={FROM_HOME}
+        className={today ? "widget-check is-done" : "widget-check"}
+        aria-label="Πρόσθεσε ώρες έργου"
+      >
+        <Icon name="plus" size={24} />
+      </Link>
+    </Row>
+  );
+}
+
+function Workout({
+  data,
+  live,
+  seconds,
+  onStart,
+}: {
+  data: Today;
+  /** The workout's stopwatch is running. */
+  live: boolean;
+  seconds: number;
+  onStart: () => void;
+}) {
+  const goal = data.goals.workoutsWeek;
+  const done = data.workoutReps !== null;
+  return (
+    <Row
+      style={accentStyle("workout")}
+      art="workout"
+      label="Γυμναστική"
+      streak={data.streaks.workout}
+      to={live ? "/workout/timer" : "/workout"}
+      title={
+        live ? (
+          formatClock(seconds)
+        ) : done ? (
+          <>
+            <Roll value={data.workoutReps!}>{data.workoutReps}</Roll>
+            <small>επαναλήψεις</small>
+          </>
+        ) : (
+          "Όχι ακόμα"
+        )
+      }
+      status={
+        live ? (
+          <Status tone="live">Σε εξέλιξη</Status>
+        ) : (
+          goal > 0 && (
+            <Status tone={data.weekWorkouts >= goal ? "ok" : undefined}>
+              Εβδομάδα {data.weekWorkouts}/{goal}
+            </Status>
+          )
+        )
+      }
+      bar={
+        goal > 0 &&
+        !live && (
+          <Bar
+            progress={data.weekWorkouts / goal}
+            label={`Αυτή την εβδομάδα ${data.weekWorkouts} από ${goal} προπονήσεις`}
+          />
+        )
+      }
+    >
+      {live ? (
+        <Link
+          to="/workout/timer"
+          state={FROM_HOME}
+          className="widget-check"
+          aria-label="Στο χρονόμετρο της προπόνησης"
+        >
+          <Icon name="clock" size={24} />
+        </Link>
+      ) : done ? (
+        <span
+          className="widget-check is-done"
+          role="img"
+          aria-label="Γυμνάστηκες σήμερα"
+        >
+          <Icon name="check" size={24} />
+        </span>
+      ) : (
+        <button
+          type="button"
+          className="widget-check"
+          aria-label="Έναρξη προπόνησης"
+          onClick={onStart}
+        >
+          <Icon name="play" size={24} />
+        </button>
+      )}
+    </Row>
   );
 }
 

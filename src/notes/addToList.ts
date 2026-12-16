@@ -1,5 +1,5 @@
 // «ψώνια γάλα και αυγά», «πρόσθεσε μπαταρίες στη λίστα»: to the notebook's list of that name, or a new one.
-// Used by the + page and by the Siri inbox (also in the service worker: no lazy imports here).
+// Used by the Siri inbox (also in the service worker: no lazy imports here).
 import { db } from '../db'
 import { docText, hasList, sameTitle, withLines } from './listLines'
 import { checklistDoc, type Note } from './model'

@@ -75,8 +75,8 @@ export default function WeekPlan() {
   const prep = portions(entries, meals)
   const shopping = shoppingList(entries, meals)
   const listTitle = `Ψώνια · ${formatWeekRange(weekStart)}`
-  // What is still to buy: to someone going to the shop, or into the notebook's «Ψώνια» list (the one the + and
-  // Siri add to), to tick off there.
+  // What is still to buy: to someone going to the shop, or into the notebook's «Ψώνια» list (the one
+  // Siri adds to), to tick off there.
   const shareList = () => {
     const lines = shoppingLines(shopping, checked)
     void shareText(listTitle, `${listTitle}\n\n${lines.map((l) => `• ${l}`).join('\n')}`)

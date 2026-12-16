@@ -69,7 +69,7 @@ export default function SiriPage() {
   const [phrase, setPhrase] = useState('')
   const [answer, setAnswer] = useState<Message | null>(null)
   const checked = useRef(false)
-  // From the + page, "Όλα τα παραδείγματα": straight to them.
+  // A link to "#siri-says" (Όλα τα παραδείγματα): straight to them.
   const [params] = useSearchParams()
   const toExamples = params.get('show') === 'examples'
   const ready = session !== undefined && setup !== undefined && !!hidden
@@ -164,7 +164,7 @@ export default function SiriPage() {
   const says = (
     <>
       <h2 className="group-title" id="siri-says">
-        Με «Γράψε» και στο + λες
+        Με «Γράψε» λες
       </h2>
       <section className="card list-card">
         <ul className="siri-says">

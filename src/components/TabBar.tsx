@@ -78,10 +78,6 @@ export default function TabBar() {
           </Link>
         ))}
       </nav>
-      {/* Beside the tabs, as iOS 26 sets its search apart: one sentence, typed or dictated, becomes entries. */}
-      <Link to="/quick" className="tabbar-quick" aria-label="Γρήγορη καταχώριση">
-        <Icon name="plus" size={28} />
-      </Link>
     </div>
   )
 }

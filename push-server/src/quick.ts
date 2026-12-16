@@ -260,7 +260,7 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     const value = (await readRow<{ value?: unknown }>(db, sub, 'meta', 'hiddenModules')).value?.value
     return Array.isArray(value) ? value.filter((m): m is string => typeof m === 'string') : []
   }
-  // The words the + page learned a category for (sealed: unknown, so the app's own words).
+  // The words the expense form learned a category for (sealed: unknown, so the app's own words).
   const loadLearned = async (): Promise<LearnedWords> => {
     if (sealed) return {}
     const value = (await readRow<{ value?: unknown }>(db, sub, 'meta', LEARNED_KEY)).value?.value

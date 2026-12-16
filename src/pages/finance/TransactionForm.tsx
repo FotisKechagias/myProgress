@@ -141,7 +141,7 @@ function TransactionForm({ existing }: { existing?: Transaction }) {
   // A bill shared with others: the amount typed is the total, and only your part is written.
   const [split, setSplit] = useState(1)
   const [category, setCategory] = useState<ExpenseCategory | null>(existing?.category ?? null)
-  // Picked by hand here: kept for the note's first word, as on the + page (and with Siri).
+  // Picked by hand here: kept for the note's first word (Siri uses it too).
   const [handPicked, setHandPicked] = useState(false)
   // A withdrawal (?to=cash, from Οικονομικά) does not start from cash itself.
   const toParam = params.get('to')

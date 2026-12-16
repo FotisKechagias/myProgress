@@ -86,8 +86,7 @@ export default function FinanceOverview() {
                 {
                   label: 'Λέξεις κατηγοριών',
                   icon: 'list',
-                  to: '/quick/words',
-                  state: { backLabel: 'Οικονομικά' },
+                  to: '/finance/words',
                   meta: learnedCount ? String(learnedCount) : undefined,
                 },
               ]}

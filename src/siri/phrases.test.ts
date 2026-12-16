@@ -723,7 +723,12 @@ describe("the day's mood and energy", () => {
     expect(f('ενέργεια λίγη')).toBe('- 2')
     expect(f('κουρασμένος')).toBe('- 2')
     expect(f('εξαντλημένη αλλά διάθεση καλή')).toBe('4 1')
-    expect(f('διάθεση 7')).toBeNull()
+    // Out of ten too: half.
+    expect(f('διάθεση 7')).toBe('4 -')
+    expect(f('διάθεση 8/10')).toBe('4 -')
+    expect(f('διάθεση 3 στα 10')).toBe('2 -')
+    expect(f('ενέργεια 2 στα 5')).toBe('- 2')
+    expect(f('διάθεση 11')).toBeNull()
     expect(f('διάθεση')).toBeNull()
   })
 
@@ -2016,5 +2021,51 @@ describe('the user\'s own exercises by their other names', () => {
   it('without such an exercise, the word is not one ("curl 20")', () => {
     expect(first('curl 20')).toMatchObject({ kind: 'expense' })
     expect(parseSentence('σκουότ 30', accounts).items[0]).toMatchObject({ kind: 'expense' })
+  })
+})
+describe('said as people say it (v1.47)', () => {
+  const kinds = (text: string) => parseSentence(text, accounts).items.map((i) => i.kind).join(',')
+  const time = (text: string) => parseEvent(text)?.time
+
+  it('"τη νύχτα": after midnight', () => {
+    expect(time('αύριο στη 1 τη νύχτα πτήση')).toBe('01:00')
+    expect(time('αύριο στις 3 τη νύχτα πτήση')).toBe('03:00')
+    expect(time('αύριο στις 11 τη νύχτα ταινία')).toBe('23:00')
+    expect(time('αύριο στις 11 το βράδυ ταινία')).toBe('23:00')
+  })
+
+  it('"ενέργεια 7", "διάθεση 8/10": the day\'s feeling, not money', () => {
+    expect(kinds('ενέργεια 7')).toBe('feeling')
+    expect(kinds('διάθεση 8/10')).toBe('feeling')
+  })
+
+  it('"ταξί 12 το βράδυ": twelve euros', () => {
+    expect(kinds('ταξί 12 χθες το βράδυ')).toBe('expense')
+    expect(time('ταξί 10 το βράδυ')).toBe('22:00')
+  })
+
+  it('"μελέτησα Ματθαίο 5": a reading; with a time a study', () => {
+    expect(parseSentence('μελέτησα Ματθαίο 5', accounts).items[0]).toMatchObject({ kind: 'bible', reading: { chapters: [expect.anything()] } })
+    expect(kinds('μελέτησα Ματθαίο 5 για 1 ώρα')).toBe('study')
+    expect(kinds('μελέτησα 1 ώρα')).toBe('study')
+  })
+
+  it('"2 κεφάλαια", "20 σελίδες" are not hours', () => {
+    expect(kinds('μελέτησα 2 κεφάλαια')).toBe('unknown')
+    expect(parseSentence('μελέτησα 2 κεφάλαια σε 1 ώρα', accounts).items[0]).toMatchObject({ kind: 'study', minutes: 60 })
+    expect(parseSentence('μελέτη 2', accounts).items[0]).toMatchObject({ kind: 'study', minutes: 120 })
+    expect(unknownHint('διάβασα 20 σελίδες')).toBe('Λείπει πόση ώρα, π.χ. «διάβασα 20 σελίδες σε 45 λεπτά».')
+  })
+
+  it('"να πάρω ψωμί και αυγά": to the shopping list; not "να πάρω τη μαμά"', () => {
+    expect(parseSentence('να πάρω ψωμί και αυγά', accounts).items[0]).toMatchObject({ kind: 'note', note: { title: 'Ψώνια', lines: ['Ψωμί', 'Αυγά'] } })
+    expect(kinds('να πάρω τη μαμά τηλέφωνο')).toBe('unknown')
+  })
+
+  it('running and the gym: the workouts count repetitions', () => {
+    const reps = 'Οι προπονήσεις μετράνε επαναλήψεις, π.χ. «40 κάμψεις σε 10 λεπτά».'
+    expect(unknownHint('έτρεξα 5 χιλιόμετρα')).toBe(reps)
+    expect(unknownHint('πήγα γυμναστήριο')).toBe(reps)
+    expect(unknownHint('πλήρωσα γυμναστήριο')).not.toBe(reps)
   })
 })
