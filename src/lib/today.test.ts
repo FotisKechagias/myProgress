@@ -6,7 +6,7 @@ import { savePlan, setRead } from '../jw/bible'
 import { setServiceMinutes } from '../jw/service'
 import { DAY_CLOSED_KEY, db, setMeta } from '../db'
 import { saveJournalDay } from './journal'
-import { agenda, dayLabel, eventsLeft, isDayClosed, loadToday, mealNow, nextAfter, startsIn } from './today'
+import { agenda, dayLabel, eventsLeft, isDayClosed, loadToday, nextAfter, startsIn } from './today'
 
 beforeEach(async () => {
   await db.delete()
@@ -29,7 +29,7 @@ describe('the home page widgets', () => {
   it('show nothing planned on an empty day', async () => {
     const t = await loadToday(DAY)
     expect(t.plan).toBeNull()
-    expect(t.meals).toEqual([])
+    expect(t.notes).toEqual({ count: 0, top: null })
     expect(t.waterYes).toBe(0)
     expect(t.waterGoal).toBe(8)
     expect(t.spent).toBe(0)
@@ -40,12 +40,7 @@ describe('the home page widgets', () => {
     expect(t.events).toEqual([])
   })
 
-  it("gather today's meals, water, money, service, workout, study, reading and events", async () => {
-    await db.meals.put({ id: 'm1', name: 'Κοτόπουλο με ρύζι', slots: ['lunch'], ingredients: [], recipe: '', createdAt: 1 })
-    await db.mealPlan.bulkPut([
-      { id: `${DAY}:lunch`, date: DAY, slot: 'lunch', mealId: 'm1', cheat: false },
-      { id: `${DAY}:dinner`, date: DAY, slot: 'dinner', mealId: null, cheat: true },
-    ])
+  it("gather today's water, money, service, workout, reading and events", async () => {
     await logWater(true, new Date(2026, 11, 4, 9))
     await logWater(false, new Date(2026, 11, 4, 11))
     await logWater(true, new Date(2026, 11, 4, 13))
@@ -68,11 +63,6 @@ describe('the home page widgets', () => {
     await db.events.put(event('Συνάθροιση', { time: '19:30' }))
 
     const t = await loadToday(DAY)
-    expect(t.meals).toEqual([
-      { slot: 'breakfast', label: 'Πρωινό', name: null },
-      { slot: 'lunch', label: 'Μεσημεριανό', name: 'Κοτόπουλο με ρύζι' },
-      { slot: 'dinner', label: 'Βραδινό', name: 'Cheat meal' },
-    ])
     expect(t.waterYes).toBe(2)
     expect(t.spent).toBe(250)
     expect(t.frequent).toMatchObject({ category: 'coffee', amount: 250, note: 'Freddo', count: 3 })
@@ -84,18 +74,17 @@ describe('the home page widgets', () => {
     expect(t.read.has(0)).toBe(true)
     expect(t.events.map((o) => o.event.title)).toEqual(['Συνάθροιση'])
   })
+
+  it('the notebook: how many notes, and the pinned one first, else the last changed', async () => {
+    const note = (id: string, extra: Record<string, unknown>) => ({ id, area: 'notebook' as const, folderId: null, title: '', content: null, text: '', createdAt: 1, updatedAt: 1, ...extra })
+    await db.notes.bulkPut([note('a', { title: 'Ιδέες', updatedAt: 5 }), note('b', { text: 'Πάρε γάλα\nκαι ψωμί', updatedAt: 9 })])
+    expect((await loadToday(DAY)).notes).toEqual({ count: 2, top: { id: 'b', title: 'Πάρε γάλα' } })
+    await db.notes.update('a', { pinned: true })
+    expect((await loadToday(DAY)).notes).toEqual({ count: 2, top: { id: 'a', title: 'Ιδέες' } })
+  })
 })
 
 describe('what is current', () => {
-  it('the meal of the hour', () => {
-    expect(mealNow(7)).toBe('breakfast')
-    expect(mealNow(10)).toBe('breakfast')
-    expect(mealNow(11)).toBe('lunch')
-    expect(mealNow(16)).toBe('lunch')
-    expect(mealNow(17)).toBe('dinner')
-    expect(mealNow(23)).toBe('dinner')
-  })
-
   it('events still ahead, or started less than an hour ago; all-day ones all day', () => {
     const list = [
       event('Όλη μέρα', { allDay: true }),

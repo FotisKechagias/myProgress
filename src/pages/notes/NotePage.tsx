@@ -35,7 +35,7 @@ export default function NotePage() {
       setLoaded({
         note: {
           id,
-          area: params.get('area') ?? 'programming',
+          area: params.get('area') ?? 'notebook',
           folderId: params.get('folder'),
           title: '',
           content: null,

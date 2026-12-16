@@ -102,3 +102,18 @@ export function groupByMonth<T extends { date: string }>(list: T[]): { month: st
   }
   return [...months].map(([month, items]) => ({ month, items }))
 }
+/** Accusative month names: "Τον Νοέμβριο διάβασες…" */
+export const MONTHS_ACCUSATIVE = [
+  'Ιανουάριο',
+  'Φεβρουάριο',
+  'Μάρτιο',
+  'Απρίλιο',
+  'Μάιο',
+  'Ιούνιο',
+  'Ιούλιο',
+  'Αύγουστο',
+  'Σεπτέμβριο',
+  'Οκτώβριο',
+  'Νοέμβριο',
+  'Δεκέμβριο',
+]

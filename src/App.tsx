@@ -10,6 +10,7 @@ import WhatsNew from './components/WhatsNew'
 import { PUSH_DEVICE_KEY, db, getMeta } from './db'
 import { addDueFixedExpenses } from './finance/fixed'
 import { migrateReadBefore } from './jw/bible'
+import { moveProgrammingNotes } from './notes/migrate'
 import { toKey } from './lib/date'
 import { MODULES, type ModuleId } from './modules'
 import Home from './pages/Home'
@@ -24,7 +25,7 @@ import { startAutoSync } from './sync/autoSync'
 import { whenSynced } from './sync/sync'
 
 /** Modules that have their own screens; the rest show what is coming. */
-const BUILT: ModuleId[] = ['finance', 'calendar', 'diet', 'workout', 'programming', 'jw', 'notes']
+const BUILT: ModuleId[] = ['finance', 'calendar', 'diet', 'workout', 'jw', 'notes']
 
 // Every screen but the home page is its own file, loaded when it is first opened (all are kept offline),
 // so the app starts with less to read; once the home page is up, the rest load in the background.
@@ -42,14 +43,7 @@ const SCREENS = {
   LearnedWordsPage: () => import('./pages/LearnedWordsPage'),
   EncryptionPage: () => import('./pages/EncryptionPage'),
   EventFormPage: () => import('./pages/calendar/EventForm'),
-  DietHome: () => import('./pages/diet/DietHome'),
-  MealFormPage: () => import('./pages/diet/MealForm'),
-  MealView: () => import('./pages/diet/MealView'),
-  Meals: () => import('./pages/diet/Meals'),
-  RandomPlan: () => import('./pages/diet/RandomPlan'),
-  SlotPicker: () => import('./pages/diet/SlotPicker'),
   Water: () => import('./pages/diet/Water'),
-  WeekPlan: () => import('./pages/diet/WeekPlan'),
   BookPage: () => import('./pages/jw/BookPage'),
   JwHome: () => import('./pages/jw/JwHome'),
   JwNotes: () => import('./pages/jw/JwNotes'),
@@ -59,8 +53,6 @@ const SCREENS = {
   ServicePage: () => import('./pages/jw/ServicePage'),
   FolderPage: () => import('./pages/notes/FolderPage'),
   MoveNote: () => import('./pages/notes/MoveNote'),
-  ProgrammingHome: () => import('./pages/programming/ProgrammingHome'),
-  StudyPage: () => import('./pages/programming/StudyPage'),
   ExercisesPage: () => import('./pages/workout/ExercisesPage'),
   WorkoutEntryPage: () => import('./pages/workout/WorkoutEntry'),
   WorkoutHome: () => import('./pages/workout/WorkoutHome'),
@@ -91,14 +83,7 @@ const InsightsPage = lazy(SCREENS.InsightsPage)
 const LearnedWordsPage = lazy(SCREENS.LearnedWordsPage)
 const EncryptionPage = lazy(SCREENS.EncryptionPage)
 const EventFormPage = lazy(SCREENS.EventFormPage)
-const DietHome = lazy(SCREENS.DietHome)
-const MealFormPage = lazy(SCREENS.MealFormPage)
-const MealView = lazy(SCREENS.MealView)
-const Meals = lazy(SCREENS.Meals)
-const RandomPlan = lazy(SCREENS.RandomPlan)
-const SlotPicker = lazy(SCREENS.SlotPicker)
 const Water = lazy(SCREENS.Water)
-const WeekPlan = lazy(SCREENS.WeekPlan)
 const BookPage = lazy(SCREENS.BookPage)
 const JwHome = lazy(SCREENS.JwHome)
 const JwNotes = lazy(SCREENS.JwNotes)
@@ -108,8 +93,6 @@ const ReadingPage = lazy(SCREENS.ReadingPage)
 const ServicePage = lazy(SCREENS.ServicePage)
 const FolderPage = lazy(SCREENS.FolderPage)
 const MoveNote = lazy(SCREENS.MoveNote)
-const ProgrammingHome = lazy(SCREENS.ProgrammingHome)
-const StudyPage = lazy(SCREENS.StudyPage)
 const ExercisesPage = lazy(SCREENS.ExercisesPage)
 const WorkoutEntryPage = lazy(SCREENS.WorkoutEntryPage)
 const WorkoutHome = lazy(SCREENS.WorkoutHome)
@@ -267,6 +250,7 @@ export default function App() {
   useEffect(() => {
     void migratePrefs().catch(() => {})
     void migrateReadBefore().catch(() => {})
+    void moveProgrammingNotes().catch(() => {})
   }, [])
   useNotificationSync()
   useTypingWatch()
@@ -311,14 +295,6 @@ export default function App() {
           <Route path="/finance/week/:start" element={<FinancePeriod type="week" />} />
           <Route path="/finance/day/:start" element={<FinancePeriod type="day" />} />
 
-          <Route path="/diet" element={<DietHome />} />
-          <Route path="/diet/meals" element={<Meals />} />
-          <Route path="/diet/meals/new" element={<MealFormPage />} />
-          <Route path="/diet/meals/:id" element={<MealView />} />
-          <Route path="/diet/meals/:id/edit" element={<MealFormPage />} />
-          <Route path="/diet/plan" element={<WeekPlan />} />
-          <Route path="/diet/plan/random" element={<RandomPlan />} />
-          <Route path="/diet/plan/slot" element={<SlotPicker />} />
           <Route path="/diet/water" element={<Water />} />
 
           <Route path="/workout" element={<WorkoutHome />} />
@@ -329,9 +305,6 @@ export default function App() {
           <Route path="/workout/:id" element={<WorkoutView />} />
           <Route path="/workout/:id/edit" element={<WorkoutEntryPage />} />
 
-          <Route path="/programming" element={<ProgrammingHome />} />
-          <Route path="/programming/folder/:id" element={<FolderPage area="programming" />} />
-          <Route path="/programming/study" element={<StudyPage />} />
           <Route path="/notes/:id" element={<NotePage />} />
           <Route path="/notes/:id/move" element={<MoveNote />} />
 
@@ -348,6 +321,9 @@ export default function App() {
           {MODULES.filter((m) => !BUILT.includes(m.id)).map((m) => (
             <Route key={m.id} path={m.path} element={<ModulePlaceholder module={m} />} />
           ))}
+          {/* The meals and programming are no more (v1.48): their old links go to the water, and to the notebook (where their notes went). */}
+          <Route path="/diet/*" element={<Navigate to="/diet/water" replace />} />
+          <Route path="/programming/*" element={<Navigate to="/notebook" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

@@ -212,7 +212,7 @@ export default function NotificationSettings() {
         </div>
 
         <PrefRow
-          label="Η μέρα σου (πρωί): ημερολόγιο, φαγητό, πάγια, ανάγνωση, προτεραιότητα"
+          label="Η μέρα σου (πρωί): ημερολόγιο, πάγια, ανάγνωση, προτεραιότητα"
           pref={prefs.morning}
           onChange={(morning) => savePrefs((p) => ({ ...p, morning }))}
         />
@@ -239,12 +239,12 @@ export default function NotificationSettings() {
           />
         )}
         <PrefRow
-          label="Σύνοψη εβδομάδας (Κυριακή): έξοδα, μελέτη, έργο"
+          label="Σύνοψη εβδομάδας (Κυριακή): έξοδα, έργο"
           pref={prefs.weekSummary}
           onChange={(weekSummary) => savePrefs((p) => ({ ...p, weekSummary }))}
         />
         <PrefRow
-          label="Σύνοψη μήνα (την 1η): έργο, μελέτη"
+          label="Σύνοψη μήνα (την 1η): έργο, ανάγνωση, γυμναστική"
           pref={prefs.monthSummary}
           onChange={(monthSummary) => savePrefs((p) => ({ ...p, monthSummary }))}
         />

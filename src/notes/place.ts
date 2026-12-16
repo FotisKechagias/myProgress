@@ -9,13 +9,12 @@ export interface NotePlace {
   folderId: string | null
   /** The title without where it goes: "σημείωση React: τα hooks …" → "Τα hooks …". */
   title: string
-  /** Where, as shown: "Προγραμματισμός · React". */
+  /** Where, as shown: "Σημειωματάριο · React". */
   where: string
 }
 
 /** How each section with notes is said ("στον προγραμματισμό", "στις ομιλίες"). */
 const AREA_WORDS: Record<NoteArea, string[]> = {
-  programming: ['προγραμματισμοσ', 'προγραμματισμο', 'προγραμματισμου'],
   notebook: ['σημειωματαριο'],
   'jw-starts': ['ξεκινηματα', 'ξεκινημα', 'ξεκινηματων'],
   'jw-study': ['προσωπικη μελετη', 'προσωπικη μου μελετη', 'μελετη μου'],

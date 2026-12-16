@@ -1,8 +1,8 @@
-// Days in a row, for what is done every day: the Bible, water (the day's goal), a workout, study.
+// Days in a row, for what is done every day: the Bible, water (the day's goal), a workout.
 import { db } from '../db'
 import { getPrefs } from '../push/rules'
 
-export type HabitId = 'reading' | 'water' | 'workout' | 'study'
+export type HabitId = 'reading' | 'water' | 'workout'
 
 export interface Streak {
   /** Days in a row up to today, or up to yesterday while today is not done yet (it is still going). */
@@ -45,11 +45,10 @@ export function streakOf(days: Iterable<string>, todayKey: string): Streak {
 
 /** The days each habit was done. Water counts on the days its goal was reached (one glass when there is none). */
 export async function habitDays(): Promise<Record<HabitId, string[]>> {
-  const [reading, logs, workout, study, prefs] = await Promise.all([
+  const [reading, logs, workout, prefs] = await Promise.all([
     db.bibleReads.orderBy('date').keys(),
     db.waterLogs.toArray(),
     db.workouts.orderBy('date').keys(),
-    db.studySessions.orderBy('date').keys(),
     getPrefs(),
   ])
   const glasses = new Map<string, number>()
@@ -59,7 +58,6 @@ export async function habitDays(): Promise<Record<HabitId, string[]>> {
     reading: reading as string[],
     water: [...glasses].filter(([, n]) => n >= goal).map(([date]) => date),
     workout: workout as string[],
-    study: study as string[],
   }
 }
 
@@ -69,7 +67,6 @@ export async function loadStreaks(todayKey: string): Promise<Record<HabitId, Str
     reading: streakOf(days.reading, todayKey),
     water: streakOf(days.water, todayKey),
     workout: streakOf(days.workout, todayKey),
-    study: streakOf(days.study, todayKey),
   }
 }
 

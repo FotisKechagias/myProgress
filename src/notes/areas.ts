@@ -24,14 +24,6 @@ const jwArea = (section: string, label: string, icon: IconName, art: ArtName): A
 })
 
 export const AREAS: Record<NoteArea, AreaInfo> = {
-  programming: {
-    label: 'Προγραμματισμός',
-    path: '/programming',
-    folderPath: (id) => `/programming/folder/${id}`,
-    module: 'programming',
-    icon: 'code',
-    art: 'laptop',
-  },
   notebook: {
     label: 'Σημειωματάριο',
     path: '/notebook',
@@ -52,7 +44,7 @@ export const JW_SECTIONS: { section: string; area: NoteArea }[] = [
   { section: 'talks', area: 'jw-talks' },
 ]
 
-export const areaInfo = (area: NoteArea): AreaInfo => AREAS[area] ?? AREAS.programming
+export const areaInfo = (area: NoteArea): AreaInfo => AREAS[area] ?? AREAS.notebook
 
 /** Where "back" from a note goes. */
 export const notePlace = (area: NoteArea, folderId: string | null) =>

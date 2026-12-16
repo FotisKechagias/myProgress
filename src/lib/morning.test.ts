@@ -6,7 +6,7 @@ import { savePlan, setRead } from '../jw/bible'
 import { notificationFor } from '../push/notification'
 import { buildRules, DEFAULT_PREFS, morningRules, PREFS_KEY } from '../push/rules'
 import { setModuleHidden } from './hiddenModules'
-import { MORNING_EMPTY, eventsLine, fixedLine, mealsLine, morningText, priorityLine } from './morning'
+import { MORNING_EMPTY, eventsLine, fixedLine, morningText, priorityLine } from './morning'
 import { savePriorities, setPriorityDone } from './priorities'
 
 const thursday = new Date(2026, 11, 10, 8, 0)
@@ -48,23 +48,8 @@ describe('morning lines', () => {
     )
   })
 
-  it("meals: today's plan in the order of the day; a meal gone is left out", async () => {
-    const meal = (id: string, name: string) => ({ id, name, slots: [], ingredients: [], recipe: '', createdAt: 0 })
-    const entry = (slot: 'breakfast' | 'lunch' | 'dinner', mealId: string | null, cheat = false) => ({
-      id: `2026-12-10:${slot}`,
-      date: '2026-12-10',
-      slot,
-      mealId,
-      cheat,
-    })
-    const meals = [meal('m1', 'Μουσακάς'), meal('m2', 'Φακές')]
-    expect(mealsLine([], meals)).toBeNull()
-    expect(mealsLine([entry('dinner', 'm2'), entry('lunch', 'm1')], meals)).toBe('🍽 Μεσημεριανό: Μουσακάς · Βραδινό: Φακές')
-    expect(mealsLine([entry('breakfast', null, true), entry('lunch', 'gone')], meals)).toBe('🍽 Πρωινό: Cheat meal')
-    await db.meals.bulkAdd(meals)
-    await db.mealPlan.bulkPut([entry('dinner', 'm2'), { ...entry('lunch', 'm1'), id: '2026-12-11:lunch', date: '2026-12-11' }])
-    expect(await morningText(thursday)).toBe('🍽 Βραδινό: Φακές')
-    await setModuleHidden('diet', true)
+  it('old meal plans are not said any more', async () => {
+    await db.mealPlan.put({ id: '2026-12-10:dinner', date: '2026-12-10', slot: 'dinner', mealId: null, cheat: true })
     expect(await morningText(thursday)).toBe(MORNING_EMPTY)
   })
 

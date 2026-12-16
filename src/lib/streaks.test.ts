@@ -67,7 +67,7 @@ describe('the habits', () => {
     expect(streaks.reading).toEqual({ current: 2, best: 2, doneToday: true })
     expect(streaks.water).toEqual({ current: 1, best: 1, doneToday: false })
     expect(streaks.workout.current).toBe(1)
-    expect(streaks.study.current).toBe(0)
+    expect(Object.keys(streaks).sort()).toEqual(['reading', 'water', 'workout'])
   })
 })
 
@@ -75,15 +75,17 @@ describe('milestones', () => {
   const totals = (t: Partial<Totals> = {}): Totals => ({
     chapters: 0,
     workouts: 0,
-    studyHours: 0,
     serviceHours: 0,
-    streaks: { reading: 0, water: 0, workout: 0, study: 0 },
+    streaks: { reading: 0, water: 0, workout: 0 },
     ...t,
   })
 
   it('round numbers of each kind, and days in a row', () => {
-    const ids = reachedMilestones(totals({ chapters: 120, workouts: 10, streaks: { reading: 31, water: 0, workout: 0, study: 7 } })).map((m) => m.id)
-    expect(ids).toEqual(['chapters-50', 'chapters-100', 'workouts-10', 'streak-reading-7', 'streak-reading-30', 'streak-study-7'])
+    const ids = reachedMilestones(totals({ chapters: 120, workouts: 10, streaks: { reading: 31, water: 0, workout: 0 } })).map((m) => m.id)
+    expect(ids).toEqual(['chapters-50', 'chapters-100', 'workouts-10', 'streak-reading-7', 'streak-reading-30'])
+    // Study is gone: an old one reached is not shown.
+    expect(milestoneText('studyHours-10')).toBeNull()
+    expect(milestoneText('streak-study-7')).toBeNull()
     expect(milestoneText('chapters-100')).toBe('100 κεφάλαια Γραφής')
     expect(milestoneText('chapters-1189')).toBe('Όλη η Γραφή: 1.189 κεφάλαια')
     expect(milestoneText('streak-water-30')).toBe('Στόχος νερού 30 μέρες στη σειρά')
@@ -91,7 +93,6 @@ describe('milestones', () => {
     expect(nextMilestones(totals({ chapters: 120, serviceHours: 2000 }))).toEqual([
       { text: '250 κεφάλαια Γραφής', left: 130, unit: 'κεφάλαια', module: 'jw' },
       { text: '10 προπονήσεις', left: 10, unit: 'προπονήσεις', module: 'workout' },
-      { text: '10 ώρες μελέτης', left: 10, unit: 'ώρες', module: 'programming' },
     ])
   })
 
@@ -100,12 +101,8 @@ describe('milestones', () => {
       { chapter: 1, date: '2026-12-09' },
       { chapter: 2, date: '0000-00-00' },
     ])
-    await db.studySessions.bulkPut([
-      { id: 'a', date: '2026-12-09', startedAt: 1, duration: 5400, note: '', createdAt: 1 },
-      { id: 'b', date: '2026-12-10', startedAt: 1, duration: 1800, note: '', createdAt: 1 },
-    ])
     await db.service.put({ date: '2026-12-10', minutes: 125, updatedAt: 1 })
-    expect(await loadTotals('2026-12-10')).toMatchObject({ chapters: 1, workouts: 0, studyHours: 2, serviceHours: 2 })
+    expect(await loadTotals('2026-12-10')).toMatchObject({ chapters: 1, workouts: 0, serviceHours: 2 })
   })
 
   it('the first check is quiet; then each new one is said once', async () => {
@@ -132,17 +129,11 @@ describe('milestones', () => {
       createdAt: 1,
     }))
     await db.workouts.bulkPut(workouts)
-    await db.studySessions.bulkPut([
-      { id: 'a', date: '2026-10-05', startedAt: 1, duration: 6 * 3600, note: '', createdAt: 1 },
-      { id: 'b', date: '2026-10-01', startedAt: 1, duration: 3 * 3600, note: '', createdAt: 1 },
-      { id: 'c', date: '2026-10-09', startedAt: 1, duration: 3600, note: '', createdAt: 1 },
-    ])
     // Reading the 7 days up to yesterday: still a run of 7 while today is not read yet.
     await db.bibleReads.bulkPut(Array.from({ length: 7 }, (_, i) => ({ chapter: i, date: `2026-12-0${i + 3}` })))
     const days = await reachedDays('2026-12-10')
     expect(days['workouts-10']).toBe('2026-11-10')
     expect(days['workouts-25']).toBeUndefined()
-    expect(days['studyHours-10']).toBe('2026-10-09')
     expect(days['streak-reading-7']).toBe('2026-12-09')
   })
 

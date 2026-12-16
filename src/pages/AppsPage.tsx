@@ -28,7 +28,7 @@ export default function AppsPage() {
   const hidden = useLiveQuery(getHiddenModules, [])
   if (!hidden) return null
   const shown = MODULES.filter((m) => m.id !== 'calendar' && !hidden.includes(m.id))
-  const goals = ['jw', 'diet', 'workout', 'programming'].some((id) => !hidden.includes(id as (typeof hidden)[number]))
+  const goals = ['jw', 'diet', 'workout'].some((id) => !hidden.includes(id as (typeof hidden)[number]))
 
   return (
     <main className="page">

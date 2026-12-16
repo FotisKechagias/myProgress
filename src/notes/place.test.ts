@@ -4,8 +4,8 @@ import { placeOf } from './place'
 
 const folder = (id: string, area: string, name: string): Folder => ({ id, area, name, parentId: null, createdAt: 1 })
 const FOLDERS = [
-  folder('react', 'programming', 'React'),
-  folder('ts', 'programming', 'TypeScript'),
+  folder('react', 'notebook', 'React'),
+  folder('ts', 'notebook', 'TypeScript'),
   folder('recipes', 'notebook', 'Συνταγές'),
   folder('mine', 'notebook', 'Προσωπική'),
 ]
@@ -13,10 +13,10 @@ const FOLDERS = [
 describe('where a note said in a sentence goes', () => {
   it('a folder said before «:», or after «στο»', () => {
     expect(placeOf('React: useEffect και cleanup', FOLDERS)).toEqual({
-      area: 'programming',
+      area: 'notebook',
       folderId: 'react',
       title: 'useEffect και cleanup',
-      where: 'Προγραμματισμός · React',
+      where: 'Σημειωματάριο · React',
     })
     expect(placeOf('Στο React: τα hooks τρέχουν με σειρά', FOLDERS)).toMatchObject({ folderId: 'react', title: 'Τα hooks τρέχουν με σειρά' })
     expect(placeOf('Στο TypeScript ότι τα enums είναι κακά', FOLDERS)).toMatchObject({ folderId: 'ts', title: 'Τα enums είναι κακά' })
@@ -37,7 +37,6 @@ describe('where a note said in a sentence goes', () => {
       where: 'Ξεκινήματα',
     })
     expect(placeOf('Για την ομιλία: να ξεκινήσω με ερώτηση', FOLDERS)).toMatchObject({ area: 'jw-talks', title: 'Να ξεκινήσω με ερώτηση' })
-    expect(placeOf('Στον προγραμματισμό: διάβασε για closures', FOLDERS)).toMatchObject({ area: 'programming', folderId: null })
     // The longer name first: the section, not the folder "Προσωπική".
     expect(placeOf('Στην προσωπική μελέτη: Ησαΐας 40', FOLDERS)).toMatchObject({ area: 'jw-study', title: 'Ησαΐας 40' })
   })
@@ -47,6 +46,5 @@ describe('where a note said in a sentence goes', () => {
     expect(placeOf('React:', FOLDERS)).toBeNull()
     expect(placeOf('Πάρε γάλα', FOLDERS)).toBeNull()
     expect(placeOf('Στα ξεκινήματα: Μαρία', FOLDERS, ['jw'])).toBeNull()
-    expect(placeOf('Στο React: hooks', FOLDERS, ['programming'])).toBeNull()
   })
 })

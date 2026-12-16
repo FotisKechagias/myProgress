@@ -27,7 +27,7 @@ import {
   type TxKind,
 } from '../../finance/model'
 import { addDays, endOfMonth, fromKey, nowTime, startOfMonth, toKey } from '../../lib/date'
-import { MONTHS_ACCUSATIVE } from '../../programming/study'
+import { MONTHS_ACCUSATIVE } from '../../lib/date'
 import { readValue, writeValue } from '../../lib/storage'
 import { useGoBack } from '../../lib/useGoBack'
 import { accentStyle } from '../../modules'

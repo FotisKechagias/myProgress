@@ -89,15 +89,6 @@ const ACTIVITIES: ActivityInfo[] = [
     short: 'έργο',
   },
   {
-    id: 'study',
-    module: 'programming',
-    art: 'laptop',
-    days: 'τις μέρες με μελέτη',
-    verb: 'μελετάς',
-    next: 'τη μέρα μετά τη μελέτη',
-    short: 'μελέτη',
-  },
-  {
     id: 'water',
     module: 'diet',
     art: 'water',
@@ -153,7 +144,6 @@ export async function loadInsightData(todayKey: string): Promise<InsightData> {
       reading: new Set(habits.reading),
       water: new Set(habits.water),
       workout: new Set(habits.workout),
-      study: new Set(habits.study),
       service: new Set(service.filter((s) => s.minutes > 0).map((s) => s.date)),
     },
     spending,

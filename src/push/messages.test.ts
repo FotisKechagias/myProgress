@@ -57,7 +57,7 @@ describe('water', () => {
   })
 })
 
-const all = { finance: true, diet: true, workout: true, programming: true, jw: true }
+const all = { finance: true, diet: true, workout: true, jw: true }
 const day = (f: Partial<DayFacts>): DayFacts => ({
   shown: all,
   expense: 0,
@@ -66,7 +66,6 @@ const day = (f: Partial<DayFacts>): DayFacts => ({
   waterYes: 0,
   waterGoal: 8,
   workoutReps: null,
-  studySeconds: 0,
   readingToday: 0,
   readingDone: false,
   readingStreak: 0,
@@ -84,7 +83,7 @@ describe('day close', () => {
 
   it('what went well, up to three, and a title for a full day', () => {
     const m = dayCloseMessage(
-      day({ readingToday: 3, readingDone: true, readingStreak: 5, workoutReps: 120, serviceMinutes: 45, studySeconds: 3600, waterYes: 8, transactions: 1, expense: 500 }),
+      day({ readingToday: 3, readingDone: true, readingStreak: 5, workoutReps: 120, serviceMinutes: 45, waterYes: 8, transactions: 1, expense: 500 }),
       at(6, 22),
     )
     expect(['Τι μέρα! 🎉', 'Γεμάτη μέρα 👏']).toContain(m.title)

@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react'
 import type { ArtName } from './components/artNames'
 import type { IconName } from './components/iconNames'
 
-export type ModuleId = 'finance' | 'diet' | 'workout' | 'programming' | 'jw' | 'notes' | 'calendar'
+/** 'diet' is the water (v1.48: the meals went; the id stays, as in what is hidden and the reminders). */
+export type ModuleId = 'finance' | 'diet' | 'workout' | 'jw' | 'notes' | 'calendar'
 
 export interface AppModule {
   id: ModuleId
@@ -37,18 +38,13 @@ export const MODULES: AppModule[] = [
   },
   {
     id: 'diet',
-    title: 'Διατροφή',
-    subtitle: 'Γεύματα, πρόγραμμα και νερό',
-    path: '/diet',
-    icon: 'bowl',
-    art: 'salad',
+    title: 'Νερό',
+    subtitle: 'Ποτήρια της ημέρας και υπενθυμίσεις',
+    path: '/diet/water',
+    icon: 'drop',
+    art: 'water',
     phase: 4,
-    planned: [
-      'Γεύματα με συνταγή, υλικά και θερμίδες',
-      'Πρωινό, μεσημεριανό, βραδινό και cheat meal',
-      'Τυχαίο πρόγραμμα για όλη την εβδομάδα',
-      'Υπενθύμιση για νερό κάθε 45 λεπτά, 08:00–20:00',
-    ],
+    planned: ['Υπενθύμιση για νερό κάθε 45 λεπτά, 08:00–20:00'],
   },
   {
     id: 'workout',
@@ -62,21 +58,6 @@ export const MODULES: AppModule[] = [
       'Χρονόμετρο προπόνησης',
       'Συνολικές επαναλήψεις για pull-ups, push-ups, dips και κοιλιακούς',
       'Αρχείο προπονήσεων και σύγκριση προόδου',
-    ],
-  },
-  {
-    id: 'programming',
-    title: 'Προγραμματισμός',
-    subtitle: 'Σημειώσεις και χρόνος μελέτης',
-    path: '/programming',
-    icon: 'code',
-    art: 'laptop',
-    phase: 5,
-    planned: [
-      'Φάκελοι ανά γλώσσα, με υποφακέλους και αρχεία',
-      'Σημειώσεις με μορφοποίηση, λίστες και κώδικα',
-      'Χρονόμετρο μελέτης με σημείωση για το τι έκανες',
-      'Εβδομαδιαία και μηνιαία αναφορά χρόνου',
     ],
   },
   {

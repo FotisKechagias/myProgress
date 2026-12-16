@@ -1,12 +1,11 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { CalendarEvent } from './calendar/events'
-import type { Meal, PlanEntry, WaterLog } from './diet/model'
+import type { WaterLog } from './diet/model'
 import type { AccountRow, FixedExpense, Transaction } from './finance/model'
 import type { BibleRead } from './jw/bible'
 import type { JournalDay } from './lib/journal'
 import type { ServiceDay } from './jw/service'
 import type { Folder, Note } from './notes/model'
-import type { StudySession } from './programming/study'
 import type { InboxItem } from './sync/inbox'
 import { SYNC_ROWS, trackChanges, type SyncRow } from './sync/track'
 import type { WorkoutSession } from './workout/model'
@@ -53,6 +52,15 @@ const LOCAL_PREFIXES = ['stopwatch:', 'migrated:']
 export const isSyncedMeta = (key: unknown): boolean =>
   typeof key === 'string' && !LOCAL_KEYS.includes(key) && !LOCAL_PREFIXES.some((p) => key.startsWith(p))
 
+/**
+ * A row of a section that is no more (the meals and their plan, study sessions; v1.48): kept as it was, in
+ * sync and backups, so nothing written is lost, but nothing reads it.
+ */
+export interface KeptRow {
+  id: string
+  [field: string]: unknown
+}
+
 // Each module adds its tables in a new db.version(n) as it gets built.
 export const db = new Dexie('myProgress') as Dexie & {
   meta: EntityTable<MetaRow, 'key'>
@@ -60,11 +68,11 @@ export const db = new Dexie('myProgress') as Dexie & {
   fixedExpenses: EntityTable<FixedExpense, 'id'>
   accounts: EntityTable<AccountRow, 'id'>
   events: EntityTable<CalendarEvent, 'id'>
-  meals: EntityTable<Meal, 'id'>
-  mealPlan: EntityTable<PlanEntry, 'id'>
+  meals: EntityTable<KeptRow, 'id'>
+  mealPlan: EntityTable<KeptRow, 'id'>
   waterLogs: EntityTable<WaterLog, 'id'>
   workouts: EntityTable<WorkoutSession, 'id'>
-  studySessions: EntityTable<StudySession, 'id'>
+  studySessions: EntityTable<KeptRow, 'id'>
   folders: EntityTable<Folder, 'id'>
   notes: EntityTable<Note, 'id'>
   service: EntityTable<ServiceDay, 'date'>

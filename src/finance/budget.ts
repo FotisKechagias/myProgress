@@ -1,7 +1,7 @@
 // Monthly limits per category and the comparison with the previous month.
 // Also used by the service worker (the evening "close the day" notification), so no React here.
 import { getMeta, setMeta } from '../db'
-import { MONTHS_ACCUSATIVE } from '../programming/study'
+import { MONTHS_ACCUSATIVE } from '../lib/date'
 import { addMonths, endOfMonth, startOfMonth, toKey } from '../lib/date'
 import { summarize, transactionsBetween, type Summary } from './data'
 import { budgetStatus, type BudgetStatus } from './limit'

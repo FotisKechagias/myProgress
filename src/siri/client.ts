@@ -3,7 +3,7 @@
 import { SIRI_KEY, db, getMeta, setMeta } from '../db'
 import { PUSH_SERVER_URL } from '../push/config'
 
-export type SiriAction = 'expense' | 'water' | 'service' | 'study' | 'sentence'
+export type SiriAction = 'expense' | 'water' | 'service' | 'sentence'
 
 export interface SiriSetup {
   key: string

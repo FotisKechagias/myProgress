@@ -1,21 +1,20 @@
-// Goals: field service hours per month, study hours and workouts per week. Kept with the data (synced, in backups).
+// Goals: field service hours per month and workouts per week. Kept with the data (synced, in backups).
 import { getMeta, setMeta } from '../db'
 import { endOfMonth } from './date'
 
 export interface Goals {
   /** Field service hours per month. 0 = no goal. */
   jwMonthHours: number
-  /** Study hours per week (Monday–Sunday). 0 = no goal. */
-  studyWeekHours: number
   /** Workouts per week (Monday–Sunday). 0 = no goal. */
   workoutsWeek: number
 }
 
 export const GOALS_KEY = 'goals'
-const NO_GOALS: Goals = { jwMonthHours: 0, studyWeekHours: 0, workoutsWeek: 0 }
+const NO_GOALS: Goals = { jwMonthHours: 0, workoutsWeek: 0 }
 
 export async function getGoals(): Promise<Goals> {
-  return { ...NO_GOALS, ...(await getMeta<Partial<Goals>>(GOALS_KEY)) }
+  const stored = await getMeta<Partial<Goals>>(GOALS_KEY)
+  return { jwMonthHours: stored?.jwMonthHours ?? NO_GOALS.jwMonthHours, workoutsWeek: stored?.workoutsWeek ?? NO_GOALS.workoutsWeek }
 }
 
 export async function setGoal(key: keyof Goals, value: number): Promise<void> {

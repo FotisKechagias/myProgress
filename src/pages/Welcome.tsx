@@ -16,7 +16,7 @@ import { ModuleSwitches } from './HideApps'
 export const WELCOME_FLAG = 'welcomeDone'
 
 /** The sections, in a row under the welcome photo. */
-const SECTIONS: ArtName[] = ['wallet', 'salad', 'workout', 'laptop', 'book', 'calendar']
+const SECTIONS: ArtName[] = ['wallet', 'water', 'workout', 'book', 'notebook', 'calendar']
 
 /** The first time the app opens from the home screen, before anything is written in it. */
 export const needsWelcome = () => isStandalone() && !readFlag(WELCOME_FLAG)
@@ -47,7 +47,7 @@ export default function Welcome() {
   return (
     <main className="page welcome-page">
       <h1 className="large-title welcome-title">Καλώς ήρθες</h1>
-      <p className="welcome-lead">Η μέρα σου σε μία οθόνη: έξοδα, φαγητό και νερό, γυμναστική, μελέτη και ημερολόγιο.</p>
+      <p className="welcome-lead">Η μέρα σου σε μία οθόνη: έξοδα, νερό, γυμναστική, έργο, σημειώσεις και ημερολόγιο.</p>
       <div className="welcome-icons" aria-hidden="true">
         {SECTIONS.map((name) => (
           <Art key={name} name={name} size={44} />

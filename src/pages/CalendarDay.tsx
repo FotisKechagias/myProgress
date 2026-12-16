@@ -13,7 +13,7 @@ import { accentStyle, moduleById, type ModuleId } from '../modules'
 import { Art } from '../components/Art'
 
 /** After the day's events (as cards), what was recorded in each module. */
-const DAY_ORDER: ModuleId[] = ['finance', 'diet', 'workout', 'programming', 'jw']
+const DAY_ORDER: ModuleId[] = ['finance', 'diet', 'workout', 'jw']
 
 export default function CalendarDay() {
   const { date } = useParams()
@@ -132,8 +132,7 @@ function EmptyDay() {
       <Art name="beach" size={64} className="empty-art" />
       <p className="empty-title">Δεν υπάρχουν καταχωρήσεις</p>
       <p className="muted">
-        Εδώ θα βλέπεις μαζεμένα ό,τι έγινε αυτή τη μέρα: έξοδα, γεύματα, προπονήσεις, χρόνο μελέτης, λεπτά έργου και
-        events.
+        Εδώ θα βλέπεις μαζεμένα ό,τι έγινε αυτή τη μέρα: έξοδα, νερό, προπονήσεις, λεπτά έργου και συμβάντα.
       </p>
     </section>
   )

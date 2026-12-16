@@ -24,13 +24,3 @@ export function addPriorities(list: { text: string; done: boolean }[], texts: st
   }
   return { list: out, added }
 }
-
-/** The user's meal a name says: the same name, else one that starts with it, or it with the meal's ("σουβλάκια"). */
-export function findMeal<T extends { name: string }>(meals: T[], said: string): T | null {
-  const n = normalize(said).trim()
-  if (!n) return null
-  const names = meals.map((m) => normalize(m.name).trim())
-  let i = names.indexOf(n)
-  if (i < 0) i = names.findIndex((m) => Math.min(m.length, n.length) >= 4 && (m.startsWith(n) || n.startsWith(m)))
-  return i >= 0 ? meals[i] : null
-}

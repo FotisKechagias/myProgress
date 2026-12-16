@@ -4,9 +4,9 @@
 // finance/model.ts (a test keeps them the same). jw/books.ts is the exception: plain data, no database.
 import { BOOKS, chapterIndex, dayChapters, daysBetween, formatChapters, planChapters, type ReadingPlan } from '../jw/books'
 import { fixTypos, isFirstName, withAccents } from './accents'
-import { PRIORITY_MAX, addPriorities, findMeal, normalize } from './words'
+import { PRIORITY_MAX, addPriorities, normalize } from './words'
 
-export { PRIORITY_MAX, addPriorities, findMeal, normalize }
+export { PRIORITY_MAX, addPriorities, normalize }
 
 export type SpokenCategory = 'fixed' | 'entertainment' | 'coffee' | 'food' | 'supermarket' | 'other'
 
@@ -1654,12 +1654,6 @@ export function parseMeal(text: string, eating = false): SpokenMeal | null {
 }
 
 
-/** "βραδινό αύριο: Μουσακάς". */
-export function mealText(meal: SpokenMeal): string {
-  const when = dayText(meal.day)
-  return `${SLOT_NAMES[meal.slot].toLowerCase()}${when ? ` ${when}` : ''}: ${meal.cheat ? 'cheat meal' : meal.name}`
-}
-
 /**
  * One entry of a sentence. `daysAgo` only when the sentence says more than one day ("σήμερα νερό 3, χθες έργο 2
  * ώρες"): this entry's; else the sentence's is every entry's.
@@ -1671,13 +1665,11 @@ type SentenceEntry =
   | { kind: 'transfer'; said: string; transfer: SpokenTransfer }
   | { kind: 'water'; said: string; glasses: number }
   | { kind: 'service'; said: string; minutes: number }
-  | { kind: 'study'; said: string; minutes: number; note: string }
   | { kind: 'event'; said: string; event: SpokenEvent }
   | { kind: 'workout'; said: string; workout: SpokenWorkout }
   | { kind: 'bible'; said: string; reading: SpokenReading }
   | { kind: 'note'; said: string; note: SpokenNote }
   | { kind: 'feeling'; said: string; feeling: SpokenFeeling }
-  | { kind: 'meal'; said: string; meal: SpokenMeal }
   | { kind: 'priority'; said: string; priority: SpokenPriority }
   | { kind: 'unknown'; said: string }
 
@@ -2190,10 +2182,8 @@ export function parseSentence(
       const feeling = parseFeeling(said)
       if (feeling) return { kind, said, feeling }
     }
-    if (kind === 'meal') {
-      const meal = parseMeal(said) ?? parseMeal(said, true)
-      if (meal) return { kind, said, meal }
-    }
+    // Meals and study are not written any more: still told apart, so they are not taken for an expense.
+    if (kind === 'meal' || kind === 'study') return { kind: 'unknown', said }
     if (kind === 'water') {
       const glasses = waterGlasses(said)
       return glasses >= 1 && glasses <= 20 ? { kind, said, glasses } : { kind: 'unknown', said }
@@ -2210,10 +2200,9 @@ export function parseSentence(
       const transfer = parseTransfer(said, accounts)
       return transfer ? { kind, said, transfer } : { kind: 'unknown', said }
     }
-    if (kind === 'service' || kind === 'study') {
+    if (kind === 'service') {
       const d = parseDuration(said)
-      if (!d) return { kind: 'unknown', said }
-      return kind === 'service' ? { kind, said, minutes: d.minutes } : { kind, said, minutes: d.minutes, note: d.rest }
+      return d ? { kind, said, minutes: d.minutes } : { kind: 'unknown', said }
     }
     const expense = parseExpense(said, accounts, learned)
     return expense ? { kind: 'expense', said, expense } : { kind: 'unknown', said }
@@ -2270,12 +2259,8 @@ export function unknownHint(said: string, learned: LearnedWords = {}): string | 
   if (isCount(list) && /^(ηπια|ηπιαμε|εφαγα|εφαγαμε)$/.test(list[0].norm)) {
     return `Για έξοδο λείπει πόσο κόστισε, π.χ. «${shown} 7».`
   }
-  if (list.some(isStudyWord)) return `Λείπει πόση ώρα, π.χ. «${shown} 45 λεπτά».`
-  // "διάβασα 20 σελίδες": studied, for how long.
-  if (list.some((t) => /^σελιδ/.test(t.norm)) && list.some((t) => /^διαβασ/.test(t.norm))) return `Λείπει πόση ώρα, π.χ. «${shown} σε 45 λεπτά».`
-  if (list.some((t) => Object.hasOwn(SLOT_WORDS, t.norm)) && !hasMoney(list)) {
-    return 'Λείπει τι φαγητό, π.χ. «βραδινό μουσακάς».'
-  }
+  // Study and meals are not written: no hint that asks for more of them.
+  if ((list.some(isStudyWord) || list.some((t) => Object.hasOwn(SLOT_WORDS, t.norm))) && !hasMoney(list)) return null
   if (list.some(isDepositWord) && list.some(isNumber)) return 'Λείπει σε ποιον λογαριασμό, π.χ. «κατάθεση 100 στην Πειραιώς».'
   // "νερό 25": more glasses than a day has; the bill is said with its name.
   const many = list.find((t) => /^\d+$/.test(t.norm) && Number(t.norm) > 20)
@@ -2362,8 +2347,6 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
           return item.glasses === 1 ? 'ένα ποτήρι νερό' : `${item.glasses} ποτήρια νερό`
         case 'service':
           return `έργο ${formatMinutes(item.minutes)}`
-        case 'study':
-          return `μελέτη ${formatMinutes(item.minutes)}${item.note ? `, ${item.note}` : ''}`
         case 'event':
           return [item.event.title, item.event.place && `(${item.event.place})`, eventWhen(item.event), item.event.remind && '(θα σου το θυμίσω)'].filter(Boolean).join(' ')
         case 'workout':
@@ -2372,8 +2355,6 @@ export function sentenceText(items: SentenceItem[], accountName: (id: string | u
           return item.reading.chapters.length ? `ανάγνωση ${formatChapters(item.reading.chapters)}` : ''
         case 'feeling':
           return feelingText(item.feeling)
-        case 'meal':
-          return mealText(item.meal)
         case 'priority': {
           const { texts, week } = item.priority
           const which = week === 'next' ? ' της επόμενης εβδομάδας' : ''

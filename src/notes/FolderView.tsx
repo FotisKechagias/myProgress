@@ -112,9 +112,7 @@ export default function FolderView({ area, folderId, onNewFolder }: FolderViewPr
           <p className="muted">
             {folderId
               ? 'Πρόσθεσε σημειώσεις ή υποφακέλους.'
-              : area === 'programming'
-                ? 'Φτιάξε έναν φάκελο για κάθε γλώσσα ή project, π.χ. «Python» ή «JavaScript».'
-                : 'Γράψε κατευθείαν μια σημείωση, ή φτιάξε φακέλους για να τις οργανώσεις.'}
+              : 'Γράψε κατευθείαν μια σημείωση, ή φτιάξε φακέλους για να τις οργανώσεις.'}
           </p>
           {onNewFolder && (
             <button type="button" className="text-link" onClick={onNewFolder}>

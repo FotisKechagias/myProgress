@@ -17,7 +17,6 @@ const HABITS: { id: HabitId; module: ModuleId; art: ArtName; name: string }[] = 
   { id: 'reading', module: 'jw', art: 'book', name: 'Ανάγνωση Γραφής' },
   { id: 'water', module: 'diet', art: 'water', name: 'Στόχος νερού' },
   { id: 'workout', module: 'workout', art: 'workout', name: 'Γυμναστική' },
-  { id: 'study', module: 'programming', art: 'laptop', name: 'Μελέτη' },
 ]
 
 const MILESTONES_SHOWN = 8
@@ -25,14 +24,13 @@ const MILESTONES_SHOWN = 8
 async function loadGoalsPage(todayKey: string) {
   const day = fromKey(todayKey)!
   const monday = toKey(startOfWeek(day))
-  const [goals, streaks, totals, reached, hidden, weekWorkouts, weekStudy, monthService] = await Promise.all([
+  const [goals, streaks, totals, reached, hidden, weekWorkouts, monthService] = await Promise.all([
     getGoals(),
     loadStreaks(todayKey),
     loadTotals(todayKey),
     milestonesReached(),
     getHiddenModules(),
     db.workouts.where('date').between(monday, todayKey, true, true).count(),
-    db.studySessions.where('date').between(monday, todayKey, true, true).toArray(),
     db.service.where('date').between(toKey(startOfMonth(day)), toKey(endOfMonth(day)), true, true).toArray(),
   ])
   return {
@@ -42,7 +40,6 @@ async function loadGoalsPage(todayKey: string) {
     reached,
     hidden,
     weekWorkouts,
-    weekStudyMinutes: Math.round(weekStudy.reduce((sum, s) => sum + s.duration, 0) / 60),
     monthServiceMinutes: monthService.reduce((sum, d) => sum + d.minutes, 0),
   }
 }
@@ -66,7 +63,7 @@ export default function GoalsPage() {
       <TopBar back="/apps" backLabel="Εφαρμογές" />
       <h1 className="large-title">Στόχοι</h1>
 
-      {(show('workout') || show('programming')) && (
+      {show('workout') && (
         <>
           <h2 className="group-title">Αυτή την εβδομάδα</h2>
           <div className="goals-stack">
@@ -78,16 +75,6 @@ export default function GoalsPage() {
                 done={data.weekWorkouts}
                 daysLeft={daysLeftInWeek(now)}
                 onChange={(n) => void setGoal('workoutsWeek', n)}
-              />
-            )}
-            {show('programming') && (
-              <GoalCard
-                title="Μελέτη την εβδομάδα"
-                style={accentStyle('programming')}
-                goalHours={data.goals.studyWeekHours}
-                doneMinutes={data.weekStudyMinutes}
-                daysLeft={daysLeftInWeek(now)}
-                onChange={(hours) => void setGoal('studyWeekHours', hours)}
               />
             )}
           </div>

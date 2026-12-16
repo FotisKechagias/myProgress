@@ -8,6 +8,7 @@ import TopBar from '../components/TopBar'
 import { formatMoney } from '../finance/model'
 import { decimalHours } from '../jw/service'
 import {
+  MONTHS_ACCUSATIVE,
   WEEKDAYS_SHORT,
   addDays,
   addMonths,
@@ -27,7 +28,6 @@ import { loadInsights } from '../lib/insights'
 import { average, formatScore, journalBetween, moodArt } from '../lib/journal'
 import { mondayKey, nextMondayKey } from '../lib/priorities'
 import { chaptersText, monthRange, timesText, totalsBetween, weekRange, type PeriodTotals } from '../lib/summary'
-import { MONTHS_ACCUSATIVE } from '../programming/study'
 import type { ModuleId } from '../modules'
 import { Art } from '../components/Art'
 import type { ArtName } from '../components/artNames'
@@ -121,18 +121,6 @@ export default function SummaryPage() {
     t.income ? `Έσοδα ${formatMoney(t.income)}` : undefined,
     delta(t.expense, before?.expense ?? 0, formatMoney, true),
   )
-  const study = row(
-    '/programming/study',
-    'programming',
-    'laptop',
-    'Μελέτη',
-    t.studySeconds ? formatHM(t.studySeconds) : '—',
-    join(
-      t.studyTimes ? timesText(t.studyTimes) : 'Καμία καταγραφή',
-      !isMonth && goals.studyWeekHours > 0 && `στόχος ${decimalHours(goals.studyWeekHours * 60)} ώρες`,
-    ),
-    delta(t.studySeconds, before?.studySeconds ?? 0, formatHM),
-  )
   const service = isMonth
     ? row(
         '/jw/service',
@@ -185,7 +173,7 @@ export default function SummaryPage() {
     delta(t.glasses, before?.glasses ?? 0, String),
   )
   const rows = (
-    isMonth ? [service, reading, study, money, workout, water] : [money, study, service, reading, workout, water]
+    isMonth ? [service, reading, money, workout, water] : [money, service, reading, workout, water]
   ).filter(Boolean)
 
   return (
@@ -328,5 +316,5 @@ function WeekMood({ from, journal }: { from: Date; journal: Awaited<ReturnType<t
 }
 /** Anything written in the period (else there is nothing to compare with). */
 function hasAny(t: PeriodTotals): boolean {
-  return !!(t.expense || t.income || t.studySeconds || t.serviceMinutes || t.chapters || t.workouts || t.glasses)
+  return !!(t.expense || t.income || t.serviceMinutes || t.chapters || t.workouts || t.glasses)
 }

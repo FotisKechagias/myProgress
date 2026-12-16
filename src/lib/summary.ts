@@ -6,19 +6,15 @@ import { formatMoney } from '../finance/model'
 import { chaptersReadBetween } from '../jw/bible'
 import { decimalHours, serviceBetween, totalMinutes } from '../jw/service'
 import type { ModuleId } from '../modules'
-import { MONTHS_ACCUSATIVE, studyBetween, totalSeconds } from '../programming/study'
 import { getPrefs } from '../push/rules'
 import { totalReps } from '../workout/model'
-import { addDays, endOfMonth, startOfMonth, startOfWeek, toKey } from './date'
+import { MONTHS_ACCUSATIVE, addDays, endOfMonth, startOfMonth, startOfWeek, toKey } from './date'
 import { formatHM } from './duration'
 import { getHiddenModules } from './hiddenModules'
 
 export interface PeriodTotals {
   expense: number
   income: number
-  studySeconds: number
-  /** Study sessions. */
-  studyTimes: number
   serviceMinutes: number
   /** Bible chapters marked as read (not those read before a plan began). */
   chapters: number
@@ -38,9 +34,8 @@ export interface PeriodTotals {
 
 export async function totalsBetween(from: Date, to: Date, now = new Date()): Promise<PeriodTotals> {
   const [a, b] = [toKey(from), toKey(to)]
-  const [tx, study, service, chapters, workouts, water, prefs, hidden] = await Promise.all([
+  const [tx, service, chapters, workouts, water, prefs, hidden] = await Promise.all([
     transactionsBetween(a, b),
-    studyBetween(a, b),
     serviceBetween(a, b),
     chaptersReadBetween(a, b),
     db.workouts.where('date').between(a, b, true, true).toArray(),
@@ -56,8 +51,6 @@ export async function totalsBetween(from: Date, to: Date, now = new Date()): Pro
   return {
     expense: money.expense,
     income: money.income,
-    studySeconds: totalSeconds(study),
-    studyTimes: study.length,
     serviceMinutes: totalMinutes(service),
     chapters,
     workouts: workouts.length,
@@ -88,7 +81,7 @@ export const timesText = (n: number) => (n === 1 ? '1 φορά' : `${n} φορέ
 export const chaptersText = (n: number) => (n === 1 ? '1 κεφάλαιο' : `${n.toLocaleString('el-GR')} κεφάλαια`)
 
 /**
- * "Έξοδα 32,40 € · Μελέτη 6ώ 20′ · Έργο 3ώ 20′ · Γραφή 7 κεφάλαια · Γυμναστική 3 φορές".
+ * "Έξοδα 32,40 € · Έργο 3ώ 20′ · Γραφή 7 κεφάλαια · Γυμναστική 3 φορές".
  * Income, Bible reading and workouts only when there were some; hidden sections never.
  */
 export function weekText(t: PeriodTotals): string {
@@ -96,7 +89,6 @@ export function weekText(t: PeriodTotals): string {
   return [
     shown('finance') ? `Έξοδα ${formatMoney(t.expense)}` : '',
     shown('finance') && t.income ? `Έσοδα ${formatMoney(t.income)}` : '',
-    shown('programming') ? `Μελέτη ${formatHM(t.studySeconds)}` : '',
     shown('jw') ? `Έργο ${formatHM(t.serviceMinutes * 60)}` : '',
     shown('jw') && t.chapters ? `Γραφή ${chaptersText(t.chapters)}` : '',
     shown('workout') && t.workouts ? `Γυμναστική ${timesText(t.workouts)}` : '',
@@ -106,7 +98,7 @@ export function weekText(t: PeriodTotals): string {
 }
 
 /**
- * "Τον Νοέμβριο: έργο 12,5 ώρες · μελέτη 24ώ 10′ · Γραφή 30 κεφάλαια · γυμναστική 12 φορές."
+ * "Τον Νοέμβριο: έργο 12,5 ώρες · Γραφή 30 κεφάλαια · γυμναστική 12 φορές."
  * Empty when every section in it is hidden.
  */
 export function monthText(t: PeriodTotals, month: Date): string {
@@ -114,7 +106,6 @@ export function monthText(t: PeriodTotals, month: Date): string {
   const hours = decimalHours(t.serviceMinutes)
   const parts = [
     shown('jw') ? `έργο ${hours} ${hours === '1' ? 'ώρα' : 'ώρες'}` : '',
-    shown('programming') ? `μελέτη ${formatHM(t.studySeconds)}` : '',
     shown('jw') && t.chapters ? `Γραφή ${chaptersText(t.chapters)}` : '',
     shown('workout') && t.workouts ? `γυμναστική ${timesText(t.workouts)}` : '',
   ].filter(Boolean)

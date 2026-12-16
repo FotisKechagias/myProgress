@@ -57,8 +57,8 @@ export default function Water() {
   return (
     <main className="page" style={accentStyle('diet')}>
       <TopBar
-        back="/diet"
-        backLabel="Διατροφή"
+        back="/apps"
+        backLabel="Εφαρμογές"
         right={
           editing && today.length > 0 ? (
             <DoneButton onClick={() => setEditing(false)} />

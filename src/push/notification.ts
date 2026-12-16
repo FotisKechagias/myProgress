@@ -14,7 +14,6 @@ import { MORNING_EMPTY, morningText } from '../lib/morning'
 import { loadStreaks } from '../lib/streaks'
 import { monthRange, monthText, totalsBetween, weekRange, weekText } from '../lib/summary'
 import { isDayClosed } from '../lib/today'
-import { studyBetween, totalSeconds } from '../programming/study'
 import { totalReps } from '../workout/model'
 import {
   dayCloseMessage,
@@ -47,13 +46,12 @@ const monthName = (d: Date) => {
 /** Everything the day close says something about. */
 async function dayFacts(now: Date): Promise<DayFacts> {
   const today = toKey(now)
-  const [list, [service], logs, prefs, workouts, study, plan, read, streaks, alerts, hidden, closed] = await Promise.all([
+  const [list, [service], logs, prefs, workouts, plan, read, streaks, alerts, hidden, closed] = await Promise.all([
     transactionsBetween(today, today),
     serviceBetween(today, today),
     waterLogsFor(today),
     getPrefs(),
     db.workouts.where('date').equals(today).toArray(),
-    studyBetween(today, today),
     getPlan(),
     readChapters(),
     loadStreaks(today),
@@ -62,13 +60,12 @@ async function dayFacts(now: Date): Promise<DayFacts> {
     isDayClosed(today),
   ])
   const reading = plan ? planStatus(plan, read, today).today : []
-  const shown = (id: 'finance' | 'diet' | 'workout' | 'programming' | 'jw') => !hidden.includes(id)
+  const shown = (id: 'finance' | 'diet' | 'workout' | 'jw') => !hidden.includes(id)
   return {
     shown: {
       finance: shown('finance'),
       diet: shown('diet'),
       workout: shown('workout'),
-      programming: shown('programming'),
       jw: shown('jw'),
     },
     expense: summarize(list).expense,
@@ -77,7 +74,6 @@ async function dayFacts(now: Date): Promise<DayFacts> {
     waterYes: countYes(logs),
     waterGoal: prefs.water.goal,
     workoutReps: workouts.length ? workouts.reduce((sum, w) => sum + totalReps(w.reps), 0) : null,
-    studySeconds: totalSeconds(study),
     readingToday: reading.length,
     readingDone: reading.length > 0 && reading.every((c) => read.has(c)),
     readingStreak: streaks.reading.current,

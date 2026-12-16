@@ -72,7 +72,7 @@ describe('patterns', () => {
   const base = (journal: JournalDay[], extra: Partial<InsightData> = {}): InsightData => ({
     todayKey: day(89),
     journal,
-    days: { reading: new Set(), water: new Set(), workout: new Set(), study: new Set(), service: new Set() },
+    days: { reading: new Set(), water: new Set(), workout: new Set(), service: new Set() },
     spending: new Map(),
     firstExpense: null,
     hidden: [],
@@ -172,12 +172,12 @@ describe('patterns', () => {
 
   it('habits that go together, from when both were kept, in the stronger direction', () => {
     const workout = range(30, 89, (i) => i % 2 === 0)
-    const study = range(30, 89, (i) => i % 4 === 0)
-    const found = findInsights(base([], { days: { ...base([]).days, workout, study } }))
+    const water = range(30, 89, (i) => i % 4 === 0)
+    const found = findInsights(base([], { days: { ...base([]).days, workout, water } }))
     expect(found.map((i) => `${i.id} | ${i.title} | ${i.text}`)).toEqual([
-      'pair-study-workout | Τις μέρες με μελέτη γυμνάζεσαι πιο συχνά | Στο 100% αυτών των ημερών, έναντι 33% τις άλλες.',
+      'pair-water-workout | Τις μέρες που φτάνεις τον στόχο νερού γυμνάζεσαι πιο συχνά | Στο 100% αυτών των ημερών, έναντι 33% τις άλλες.',
     ])
-    expect(findInsights(base([], { days: { ...base([]).days, workout, study }, hidden: ['programming'] }))).toEqual([])
+    expect(findInsights(base([], { days: { ...base([]).days, workout, water }, hidden: ['diet'] }))).toEqual([])
   })
 
   it('the mood the day after, when that same day shows nothing', () => {
@@ -196,15 +196,15 @@ describe('patterns', () => {
 
   it('the mood on the days with two or more habits', () => {
     const workout = range(60, 79, (i) => i % 2 === 0)
-    const study = range(60, 79, (i) => i % 4 === 0)
+    const water = range(60, 79, (i) => i % 4 === 0)
     const list = Array.from({ length: 20 }, (_, n) => {
       const i = 60 + n
       return { date: day(i), mood: i % 4 === 0 ? 5 : 3, updatedAt: 1 }
     })
-    const busy = findInsights(base(list, { days: { ...base([]).days, workout, study } })).find(
+    const busy = findInsights(base(list, { days: { ...base([]).days, workout, water } })).find(
       (i) => i.id === 'mood-busy',
     )
     expect(busy?.title).toBe('Καλύτερη διάθεση τις μέρες που κάνεις 2 ή περισσότερα')
-    expect(busy?.text).toBe('Από γυμναστική, μελέτη: 5,0 στα 5, έναντι 3,0 τις μέρες με 1 ή κανένα.')
+    expect(busy?.text).toBe('Από γυμναστική, νερό: 5,0 στα 5, έναντι 3,0 τις μέρες με 1 ή κανένα.')
   })
 })

@@ -186,12 +186,10 @@ describe('what Siri hears', () => {
     expect((await rows('service')).find((d) => d.date === '2026-12-07')).toMatchObject({ minutes: 75, updatedAt: NOW })
   })
 
-  it('study, with what was studied', async () => {
+  it('an old «Μελέτη» shortcut: told the study is gone, nothing written', async () => {
     const key = await newKey()
-    expect((await say(key, 'study', 'React 45 λεπτά')).text).toBe('Μελέτη 45 λεπτά, React. Αυτή την εβδομάδα: 45 λεπτά.')
-    expect(await rows('studySessions')).toEqual([
-      expect.objectContaining({ date: '2026-12-07', duration: 2700, note: 'React', startedAt: NOW - 45 * 60_000 }),
-    ])
+    expect((await say(key, 'study', 'React 45 λεπτά')).text).toBe('Η μελέτη δεν γράφεται πια στην εφαρμογή.')
+    expect(await rows('studySessions')).toEqual([])
   })
 
   it('a whole sentence: each entry on the day it says, and what it did not understand', async () => {
@@ -199,16 +197,14 @@ describe('what Siri hears', () => {
     await pushRow('service', '2026-12-06', { date: '2026-12-06', minutes: 30, updatedAt: 1 })
     const reply = await say(key, 'sentence', 'χθες καφές 3,50 και 1 ώρα έργο, 2 ποτήρια νερό, μελέτη React 45 λεπτά, κάτι')
     expect(reply.text).toBe(
-      'Έγραψα για χθες: Καφές 3,50 € από Revolut, έργο 1 ώρα, 2 ποτήρια νερό, μελέτη 45 λεπτά, React. Δεν κατάλαβα: «κάτι».',
+      'Έγραψα για χθες: Καφές 3,50 € από Revolut, έργο 1 ώρα, 2 ποτήρια νερό. Δεν κατάλαβα: «μελέτη React 45 λεπτά», «κάτι».',
     )
     expect(await rows('transactions')).toEqual([
       expect.objectContaining({ kind: 'expense', category: 'coffee', amount: 350, account: 'revolut', date: '2026-12-06', time: '00:30' }),
     ])
     expect((await rows('service')).find((d) => d.date === '2026-12-06')).toMatchObject({ minutes: 90 })
     expect((await rows('waterLogs')).map((w) => w.date)).toEqual(['2026-12-06', '2026-12-06'])
-    expect(await rows('studySessions')).toEqual([
-      expect.objectContaining({ date: '2026-12-06', duration: 2700, note: 'React', startedAt: NOW - 86_400_000 - 2700_000 }),
-    ])
+    expect(await rows('studySessions')).toEqual([])
     expect((await say(key, 'sentence', 'κάτι άλλο')).text).toBe('Δεν κατάλαβα. Πες για παράδειγμα «καφές 3,50 και 1 ώρα έργο».')
     expect((await say(key, 'sentence', 'νερό')).text).toBe('Έγραψα: ένα ποτήρι νερό.')
   })
@@ -302,15 +298,15 @@ describe('what Siri hears', () => {
 
   it('a note said with its folder goes there; a hidden section is not offered', async () => {
     const key = await newKey()
-    await pushRow('folders', 'react', { id: 'react', area: 'programming', name: 'React', parentId: null, createdAt: 1 })
+    await pushRow('folders', 'react', { id: 'react', area: 'notebook', name: 'React', parentId: null, createdAt: 1 })
     expect((await say(key, 'sentence', 'σημείωση React: τα hooks τρέχουν με σειρά')).text).toBe(
-      'Έγραψα: σημείωση «Τα hooks τρέχουν με σειρά» (Προγραμματισμός · React).',
+      'Έγραψα: σημείωση «Τα hooks τρέχουν με σειρά» (Σημειωματάριο · React).',
     )
     await pushRow('meta', 'hiddenModules', { key: 'hiddenModules', value: ['jw'] })
     expect((await say(key, 'sentence', 'σημείωση στα ξεκινήματα: Νίκος')).text).toBe('Έγραψα: σημείωση «Στα ξεκινήματα: Νίκος».')
     const notes = (await rows('notes')).sort((a, b) => Number(a.createdAt) - Number(b.createdAt))
     expect(notes).toMatchObject([
-      { area: 'programming', folderId: 'react', title: 'Τα hooks τρέχουν με σειρά' },
+      { area: 'notebook', folderId: 'react', title: 'Τα hooks τρέχουν με σειρά' },
       { area: 'notebook', folderId: null, title: 'Στα ξεκινήματα: Νίκος' },
     ])
   })
@@ -480,22 +476,14 @@ describe('what Siri hears', () => {
     expect(await rows('transactions')).toEqual([])
   })
 
-  it("a meal goes into the week's plan: the user's own meal, or a new one", async () => {
+  it('a meal is not written any more, and not taken for an event or an expense', async () => {
     const key = await newKey()
-    await pushRow('meals', 'm1', { id: 'm1', name: 'Μουσακάς', slots: ['dinner'], ingredients: [], recipe: '', createdAt: 1 })
-    const reply = await say(key, 'sentence', 'αύριο βραδινό μουσακά και μεσημεριανό φακές')
-    expect(reply.text).toBe('Έγραψα: βραδινό αύριο: Μουσακά, μεσημεριανό: Φακές.')
-    const lentils = (await rows('meals')).find((m) => m.name === 'Φακές')
-    expect(lentils).toMatchObject({ slots: ['lunch'], ingredients: [], recipe: '' })
-    expect(await rows('mealPlan')).toEqual(
-      expect.arrayContaining([
-        { id: '2026-12-08:dinner', date: '2026-12-08', slot: 'dinner', mealId: 'm1', cheat: false },
-        { id: '2026-12-07:lunch', date: '2026-12-07', slot: 'lunch', mealId: lentils?.id, cheat: false },
-      ]),
-    )
-    // Said again, the new meal is found, not made twice.
-    await say(key, 'sentence', 'την Τετάρτη μεσημεριανό φακές')
-    expect((await rows('meals')).filter((m) => m.name === 'Φακές')).toHaveLength(1)
+    const reply = await say(key, 'sentence', 'αύριο βραδινό μουσακά')
+    expect(reply.text).not.toMatch(/^Έγραψα/)
+    expect(await rows('meals')).toEqual([])
+    expect(await rows('mealPlan')).toEqual([])
+    expect(await rows('events')).toEqual([])
+    expect(await rows('transactions')).toEqual([])
   })
 
   it("priorities go into their week's list, three at most, and it says which fitted", async () => {
@@ -601,18 +589,14 @@ describe('what Siri hears', () => {
     ])
     expect((await say(key, 'water')).text).toBe('Ένα ποτήρι νερό.')
     expect((await say(key, 'service', '1 ώρα')).text).toBe('Έργο: 1 ώρα.')
-    expect((await say(key, 'study', 'React 45 λεπτά')).text).toBe('Μελέτη 45 λεπτά, React.')
     expect((await say(key, 'sentence', 'χθες καφές 2 και 30 λεπτά έργο')).text).toBe('Έγραψα για χθες: Καφές 2 €, έργο 30 λεπτά.')
-    expect((await say(key, 'sentence', 'αύριο βραδινό μουσακάς')).text).toBe('Έγραψα: βραδινό αύριο: Μουσακάς.')
     expect((await say(key, 'sentence', 'προτεραιότητα τρέξιμο')).text).toBe('Έγραψα: προτεραιότητα «Τρέξιμο».')
     expect((await say(key, 'sentence', 'πρόσθεσε γάλα στα ψώνια')).text).toBe('Έγραψα: λίστα «Ψώνια»: Γάλα.')
-    // Field service, meals, priorities and lists wait in the inbox: the worker cannot read the day's row, the meals, the week's list.
+    // Field service, priorities and lists wait in the inbox: the worker cannot read the day's row, the week's list.
     expect(await rows('service')).toEqual([])
-    expect(await rows('mealPlan')).toEqual([])
     expect(await opened('inbox')).toEqual([
       expect.objectContaining({ kind: 'service', date: '2026-12-07', minutes: 60 }),
       expect.objectContaining({ kind: 'service', date: '2026-12-06', minutes: 30 }),
-      expect.objectContaining({ kind: 'meal', date: '2026-12-08', slot: 'dinner', name: 'Μουσακάς', cheat: false }),
       expect.objectContaining({ kind: 'priority', monday: '2026-12-07', texts: ['Τρέξιμο'] }),
       expect.objectContaining({ kind: 'list', title: 'Ψώνια', lines: ['Γάλα'] }),
     ])

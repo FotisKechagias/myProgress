@@ -2,7 +2,6 @@
 // (the server only knows "time for the morning one"). Runs in the service worker, so no window APIs.
 import { occurrencesBetween, titleWithYears, type Occurrence } from '../calendar/events'
 import { db } from '../db'
-import { CHEAT_LABEL, SLOTS, type Meal, type PlanEntry } from '../diet/model'
 import { dueDate } from '../finance/fixed'
 import { formatMoney, type FixedExpense } from '../finance/model'
 import { formatChapters, getPlan, planStatus, readChapters } from '../jw/bible'
@@ -26,17 +25,6 @@ export function eventsLine(list: Occurrence[]): string | null {
   const shown = names.slice(0, list.length > MAX_EVENTS ? MAX_EVENTS - 1 : MAX_EVENTS)
   const more = list.length - shown.length
   return `📅 ${shown.join(' · ')}${more ? ` · +${more} ακόμα` : ''}`
-}
-
-/** "🍽 Μεσημεριανό: Μουσακάς · Βραδινό: Φακές": today's plan, in the order of the day. */
-export function mealsLine(entries: PlanEntry[], meals: Meal[]): string | null {
-  const names = new Map(meals.map((m) => [m.id, m.name]))
-  const parts = SLOTS.flatMap(({ id, label }) => {
-    const entry = entries.find((e) => e.slot === id)
-    const name = entry?.cheat ? CHEAT_LABEL : entry?.mealId ? names.get(entry.mealId) : undefined
-    return name ? [`${label}: ${name}`] : []
-  })
-  return parts.length ? `🍽 ${parts.join(' · ')}` : null
 }
 
 /** "💶 Ενοίκιο −350,00 € · Μισθός +1.450,00 €": the fixed expenses and income that fall today. */
@@ -77,21 +65,18 @@ async function readingLine(todayKey: string): Promise<string | null> {
   return null
 }
 
-/** One line per thing, in the order of the day: calendar, meals, money that comes or goes, reading, the week's priority. */
+/** One line per thing, in the order of the day: calendar, money that comes or goes, reading, the week's priority. */
 export async function morningText(now = new Date()): Promise<string> {
   const todayKey = toKey(now)
   const day = fromKey(todayKey)!
-  const [events, hidden, priorities, fixed, plan] = await Promise.all([
+  const [events, hidden, priorities, fixed] = await Promise.all([
     db.events.toArray(),
     getHiddenModules(),
     getPriorities(mondayKey(now)),
     db.fixedExpenses.toArray(),
-    db.mealPlan.where('date').equals(todayKey).toArray(),
   ])
-  const meals = plan.some((e) => e.mealId) ? await db.meals.toArray() : []
   const lines = [
     eventsLine(occurrencesBetween(events, day, day)),
-    hidden.includes('diet') ? null : mealsLine(plan, meals),
     hidden.includes('finance') ? null : fixedLine(fixed, day),
     hidden.includes('jw') ? null : await readingLine(todayKey),
     priorityLine(priorities, now.getDay() === 1),

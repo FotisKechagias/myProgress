@@ -105,7 +105,7 @@ export function waterMessage(w: WaterFacts, now: Date): Message {
 
 export interface DayFacts {
   /** Sections the user hid: left out. */
-  shown: { finance: boolean; diet: boolean; workout: boolean; programming: boolean; jw: boolean }
+  shown: { finance: boolean; diet: boolean; workout: boolean; jw: boolean }
   expense: number
   transactions: number
   serviceMinutes: number
@@ -113,7 +113,6 @@ export interface DayFacts {
   waterGoal: number
   /** null = no workout today. */
   workoutReps: number | null
-  studySeconds: number
   /** Today's chapters in the plan (0 = none today or no plan) and whether they are read. */
   readingToday: number
   readingDone: boolean
@@ -130,7 +129,6 @@ export function dayCloseMessage(d: DayFacts, now: Date): Message {
   if (s.jw && d.readingToday && d.readingDone) wins.push(`📖 Διάβασες τα σημερινά${d.readingStreak >= 2 ? ` · 🔥 ${d.readingStreak}` : ''}`)
   if (s.workout && d.workoutReps !== null) wins.push(`💪 ${d.workoutReps} επαναλήψεις`)
   if (s.jw && d.serviceMinutes) wins.push(`🕐 Έργο ${formatHM(d.serviceMinutes * 60)}`)
-  if (s.programming && d.studySeconds) wins.push(`💻 Μελέτη ${formatHM(d.studySeconds)}`)
   if (s.diet && d.waterGoal && d.waterYes >= d.waterGoal) wins.push(`💧 ${d.waterYes}/${d.waterGoal}`)
 
   // The one thing still worth doing tonight: keeping a streak first.

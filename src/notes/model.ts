@@ -1,4 +1,4 @@
-/** Which section notes belong to, e.g. 'programming' (JW sections come in phase 6). */
+/** Which section notes belong to: 'notebook', or a JW one ('jw-starts', 'jw-study', 'jw-talks'). */
 export type NoteArea = string
 
 export interface Folder {

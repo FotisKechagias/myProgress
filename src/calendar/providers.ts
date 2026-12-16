@@ -1,8 +1,7 @@
-import { dietDayProvider } from '../diet/calendar'
+import { waterDayProvider } from '../diet/calendar'
 import { financeDayProvider } from '../finance/calendar'
 import { jwDayProvider } from '../jw/calendar'
 import type { ModuleId } from '../modules'
-import { studyDayProvider } from '../programming/calendar'
 import { workoutDayProvider } from '../workout/calendar'
 import { eventsDayProvider } from './eventsProvider'
 
@@ -27,9 +26,8 @@ export interface DayProvider {
 export const dayProviders: DayProvider[] = [
   eventsDayProvider,
   financeDayProvider,
-  dietDayProvider,
+  waterDayProvider,
   workoutDayProvider,
-  studyDayProvider,
   jwDayProvider,
 ]
 

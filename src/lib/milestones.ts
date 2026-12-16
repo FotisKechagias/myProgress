@@ -16,13 +16,12 @@ import { showToast } from './toast'
 export interface Totals {
   chapters: number
   workouts: number
-  studyHours: number
   serviceHours: number
   /** Current days in a row. */
   streaks: Record<HabitId, number>
 }
 
-type Count = 'chapters' | 'workouts' | 'studyHours' | 'serviceHours'
+type Count = 'chapters' | 'workouts' | 'serviceHours'
 
 export interface Milestone {
   id: string
@@ -37,7 +36,6 @@ const COUNTS: Record<Count, { steps: number[]; module: ModuleId; text: (n: numbe
     text: (n) => (n === TOTAL_CHAPTERS ? `Όλη η Γραφή: ${n.toLocaleString('el-GR')} κεφάλαια` : `${n.toLocaleString('el-GR')} κεφάλαια Γραφής`),
   },
   workouts: { steps: [10, 25, 50, 100, 200, 300, 500, 1000], module: 'workout', text: (n) => `${n.toLocaleString('el-GR')} προπονήσεις` },
-  studyHours: { steps: [10, 25, 50, 100, 250, 500, 1000], module: 'programming', text: (n) => `${n.toLocaleString('el-GR')} ώρες μελέτης` },
   serviceHours: { steps: [50, 100, 250, 500, 1000, 2000], module: 'jw', text: (n) => `${n.toLocaleString('el-GR')} ώρες έργου` },
 }
 
@@ -46,27 +44,23 @@ const HABITS: Record<HabitId, { name: string; module: ModuleId }> = {
   reading: { name: 'Γραφή', module: 'jw' },
   water: { name: 'Στόχος νερού', module: 'diet' },
   workout: { name: 'Γυμναστική', module: 'workout' },
-  study: { name: 'Μελέτη', module: 'programming' },
 }
 
 export async function loadTotals(todayKey: string): Promise<Totals> {
-  const [chapters, workouts, study, service, streaks] = await Promise.all([
+  const [chapters, workouts, service, streaks] = await Promise.all([
     db.bibleReads.where('date').above('1900').count(),
     db.workouts.count(),
-    db.studySessions.toArray(),
     db.service.toArray(),
     loadStreaks(todayKey),
   ])
   return {
     chapters,
     workouts,
-    studyHours: Math.floor(study.reduce((sum, s) => sum + s.duration, 0) / 3600),
     serviceHours: Math.floor(service.reduce((sum, s) => sum + s.minutes, 0) / 60),
     streaks: {
       reading: streaks.reading.current,
       water: streaks.water.current,
       workout: streaks.workout.current,
-      study: streaks.study.current,
     },
   }
 }
@@ -85,7 +79,7 @@ export function reachedMilestones(t: Totals): Milestone[] {
 
 /** The next one of each kind, with how much is left: "250 κεφάλαια Γραφής", 37 left. */
 export function nextMilestones(t: Totals): { text: string; left: number; unit: string; module: ModuleId }[] {
-  const units: Record<Count, string> = { chapters: 'κεφάλαια', workouts: 'προπονήσεις', studyHours: 'ώρες', serviceHours: 'ώρες' }
+  const units: Record<Count, string> = { chapters: 'κεφάλαια', workouts: 'προπονήσεις', serviceHours: 'ώρες' }
   return (Object.entries(COUNTS) as [Count, (typeof COUNTS)[Count]][]).flatMap(([count, { steps, module, text }]) => {
     const next = steps.find((n) => t[count] < n)
     return next === undefined ? [] : [{ text: text(next), left: next - t[count], unit: units[count], module }]
@@ -98,10 +92,9 @@ export function nextMilestones(t: Totals): { text: string; left: number; unit: s
  * Days in a row: the day the current run reached that many.
  */
 export async function reachedDays(todayKey: string): Promise<Record<string, string>> {
-  const [reads, workouts, study, service, days] = await Promise.all([
+  const [reads, workouts, service, days] = await Promise.all([
     db.bibleReads.where('date').above('1900').keys(),
     db.workouts.orderBy('date').keys(),
-    db.studySessions.toArray(),
     db.service.toArray(),
     habitDays(),
   ])
@@ -121,7 +114,6 @@ export async function reachedDays(todayKey: string): Promise<Record<string, stri
     [...list].sort((a, b) => a.date.localeCompare(b.date)).map((row) => ({ date: row.date, amount: amount(row) }))
   reach('chapters', one(reads), 1)
   reach('workouts', one(workouts), 1)
-  reach('studyHours', byDay(study, (s) => s.duration), 3600)
   reach('serviceHours', byDay(service, (s) => s.minutes), 60)
 
   const today = fromKey(todayKey)!
@@ -151,9 +143,9 @@ export async function milestonesReached(): Promise<{ id: string; date: string }[
 
 /** The words for a milestone kept by its id ('chapters-100'), or null for one no longer known. */
 export function milestoneText(id: string): string | null {
-  const count = /^(chapters|workouts|studyHours|serviceHours)-(\d+)$/.exec(id)
+  const count = /^(chapters|workouts|serviceHours)-(\d+)$/.exec(id)
   if (count) return COUNTS[count[1] as Count].text(Number(count[2]))
-  const streak = /^streak-(reading|water|workout|study)-(\d+)$/.exec(id)
+  const streak = /^streak-(reading|water|workout)-(\d+)$/.exec(id)
   if (streak) return `${HABITS[streak[1] as HabitId].name} ${streak[2]} μέρες στη σειρά`
   return null
 }

@@ -41,14 +41,6 @@ const SHORTCUTS: Shortcut[] = [
   { action: 'expense', module: 'finance', icon: 'wallet', name: 'Ξόδεψα', asks: 'Τι ξόδεψες;', example: 'καφές 3,50' },
   { action: 'water', module: 'diet', icon: 'drop', name: 'Ήπια νερό' },
   { action: 'service', module: 'jw', icon: 'clock', name: 'Έργο', asks: 'Πόση ώρα;', example: 'μιάμιση ώρα' },
-  {
-    action: 'study',
-    module: 'programming',
-    icon: 'code',
-    name: 'Μελέτη',
-    asks: 'Πόση ώρα και τι;',
-    example: 'React 45 λεπτά',
-  },
 ]
 
 interface Message {

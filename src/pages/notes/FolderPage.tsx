@@ -12,7 +12,7 @@ import FolderView, { NewFolderSheet } from '../../notes/FolderView'
 import { sortMenuItem, useNoteSort } from '../../notes/sort'
 import type { NoteArea } from '../../notes/model'
 
-/** One folder of an area, e.g. /programming/folder/:id */
+/** One folder of an area, e.g. /notebook/folder/:id */
 export default function FolderPage({ area }: { area: NoteArea }) {
   const { id = '' } = useParams()
   const navigate = useNavigate()

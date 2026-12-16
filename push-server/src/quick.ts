@@ -22,7 +22,6 @@ import {
   forPastDay,
   eventEnd,
   expenseNote,
-  findMeal,
   firstDay,
   formatEuros,
   formatMinutes,
@@ -31,7 +30,6 @@ import {
   noteDoc,
   noteText,
   type SpokenFeeling,
-  type SpokenMeal,
   parseSentence,
   resolveLater,
   resolveReading,
@@ -64,7 +62,7 @@ export interface QuickKey {
   createdAt: number
 }
 
-/** `sentence`: several at once, "χθες καφές 3,50 και 1 ώρα έργο". */
+/** `sentence`: several at once, "χθες καφές 3,50 και 1 ώρα έργο". `study` is gone: an old shortcut is told so. */
 export const QUICK_ACTIONS = ['expense', 'water', 'service', 'study', 'sentence'] as const
 
 /** What changes on the account's phones after Siri wrote something, till each sends its own schedule again. */
@@ -336,46 +334,6 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     return total
   }
 
-  /**
-   * A meal into the week's plan: the user's own meal by the name said, or a new one. Sealed, the meals
-   * cannot be read: it waits in the inbox, and the phone finds the meal.
-   */
-  let meals: { id: string; name: string }[] | null = null
-  const loadMeals = async () => {
-    const { results } = await db
-      .prepare("SELECT data FROM items WHERE account = ?1 AND tbl = 'meals' AND data IS NOT NULL")
-      .bind(sub)
-      .all<{ data: string }>()
-    return results.flatMap((r) => {
-      try {
-        const m = JSON.parse(r.data) as { id?: unknown; name?: unknown }
-        return typeof m.id === 'string' && typeof m.name === 'string' ? [{ id: m.id, name: m.name }] : []
-      } catch {
-        return []
-      }
-    })
-  }
-  const addMeal = async (meal: SpokenMeal, on: string, createdAt: number) => {
-    if (sealed) {
-      const id = crypto.randomUUID()
-      await save('inbox', id, { id, kind: 'meal', date: on, slot: meal.slot, name: meal.name, cheat: meal.cheat, createdAt })
-      return
-    }
-    let mealId: string | null = null
-    if (!meal.cheat) {
-      meals ??= await loadMeals()
-      mealId = findMeal(meals, meal.name)?.id ?? null
-      if (!mealId) {
-        mealId = crypto.randomUUID()
-        await save('meals', mealId, { id: mealId, name: meal.name, slots: [meal.slot], ingredients: [], recipe: '', createdAt })
-        meals.push({ id: mealId, name: meal.name })
-      }
-    }
-    const key = `${on}:${meal.slot}`
-    const before = await readRow(db, sub, 'mealPlan', key)
-    await save('mealPlan', key, { id: key, date: on, slot: meal.slot, mealId, cheat: meal.cheat }, before.updated)
-  }
-
   /** The day's mood and energy go into its row; sealed, they wait in the inbox. */
   const addFeeling = async (day: string, feeling: SpokenFeeling) => {
     if (sealed) {
@@ -457,9 +415,6 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
         }
       } else if (item.kind === 'service') {
         await addService(day, item.minutes)
-      } else if (item.kind === 'study') {
-        const duration = item.minutes * 60
-        await save('studySessions', id, { id, date: day, startedAt: at - duration * 1000, duration, note: item.note, createdAt })
       } else if (item.kind === 'event') {
         const day = eventDate(item.event.day, date, agoOf(item))
         const { time, weekdays, duration, place } = item.event
@@ -493,9 +448,6 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
         }
       } else if (item.kind === 'feeling') {
         await addFeeling(day, item.feeling)
-      } else if (item.kind === 'meal') {
-        const on = eventDate(item.meal.day, date, agoOf(item))
-        if (on) await addMeal(item.meal, on, createdAt)
       } else if (item.kind === 'priority') {
         const monday = priorityMonday(item.priority, date)
         if (sealed) {
@@ -609,44 +561,22 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
     return reply(`Ένα ποτήρι νερό. Σήμερα ${glasses} από ${goal}.`)
   }
 
+  // The study section is gone: an old «Μελέτη» shortcut writes nothing.
+  if (action === 'study') return { status: 200, text: 'Η μελέτη δεν γράφεται πια στην εφαρμογή.' }
+
+  // service
   const duration = parseDuration(await spokenText(request))
   if (!duration) return { status: 200, text: 'Δεν άκουσα πόση ώρα. Πες για παράδειγμα «1 ώρα και 30 λεπτά».' }
-
-  if (action === 'service') {
-    const minutes = await addService(date, duration.minutes)
-    if (minutes === null) return said(`Έργο: ${formatMinutes(duration.minutes)}.`)
-    const month = await sum(
-      db,
-      `SELECT sum(json_extract(data, '$.minutes')) AS total FROM items WHERE account = ?1 AND tbl = 'service'
-       AND data IS NOT NULL AND id BETWEEN ?2 AND ?3`,
-      sub,
-      JSON.stringify(`${date.slice(0, 8)}01`),
-      JSON.stringify(`${date.slice(0, 8)}31`),
-    )
-    const monthText = dry ? '' : ` Τον μήνα: ${formatMinutes(month)}.`
-    return said(`Έργο σήμερα: ${formatMinutes(minutes)}.${monthText}`)
-  }
-
-  // study
-  const id = crypto.randomUUID()
-  await save('studySessions', id, {
-    id,
-    date,
-    startedAt: now - duration.minutes * 60_000,
-    duration: duration.minutes * 60,
-    note: duration.rest,
-    createdAt: now,
-  })
-  const studied = `Μελέτη ${formatMinutes(duration.minutes)}${duration.rest ? `, ${duration.rest}` : ''}.`
-  if (sealed) return said(studied)
-  const week = await sum(
+  const minutes = await addService(date, duration.minutes)
+  if (minutes === null) return said(`Έργο: ${formatMinutes(duration.minutes)}.`)
+  const month = await sum(
     db,
-    `SELECT sum(json_extract(data, '$.duration')) AS total FROM items WHERE account = ?1 AND tbl = 'studySessions'
-     AND data IS NOT NULL AND json_extract(data, '$.date') BETWEEN ?2 AND ?3`,
+    `SELECT sum(json_extract(data, '$.minutes')) AS total FROM items WHERE account = ?1 AND tbl = 'service'
+     AND data IS NOT NULL AND id BETWEEN ?2 AND ?3`,
     sub,
-    mondayOf(date),
-    date,
+    JSON.stringify(`${date.slice(0, 8)}01`),
+    JSON.stringify(`${date.slice(0, 8)}31`),
   )
-  const weekText = dry ? '' : ` Αυτή την εβδομάδα: ${formatMinutes(Math.round(week / 60))}.`
-  return said(`${studied}${weekText}`)
+  const monthText = dry ? '' : ` Τον μήνα: ${formatMinutes(month)}.`
+  return said(`Έργο σήμερα: ${formatMinutes(minutes)}.${monthText}`)
 }

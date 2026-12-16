@@ -5,7 +5,7 @@ import { Link, Navigate } from 'react-router'
 import { Icon } from '../components/Icon'
 import WeekChip from '../components/WeekChip'
 import { FIRST_DATA_KEY, LAST_BACKUP_KEY, getMeta, hasUserData, setMeta } from '../db'
-import { formatDayMonth, formatWeekday, toKey } from '../lib/date'
+import { toKey } from '../lib/date'
 import { DAY_CLOSE_FROM, isDayClosed } from '../lib/today'
 import { DENSEST, useHomeFit } from '../lib/useHomeFit'
 import { useNow } from '../lib/useNow'
@@ -131,29 +131,26 @@ export default function Home() {
   }, [welcome, checkWelcome])
   if (checkWelcome && welcome === undefined) return null
   if (welcome) return <Navigate to="/welcome" replace />
+  const pill = install ? (
+    <InstallPill
+      onHide={() => {
+        writeFlag(INSTALL_HINT_FLAG, true)
+        setInstall(false)
+      }}
+    />
+  ) : closed === false ? (
+    <DayClosePill />
+  ) : backup ? (
+    <BackupReminder daysAgo={backup.daysAgo} />
+  ) : week ? (
+    <WeekChip week={week} />
+  ) : null
 
   return (
     <main className="page home-page" ref={setPage} data-density={density || undefined}>
-      <header className="home-header">
-        <div>
-          <h1 className="large-title">{formatWeekday(now)}</h1>
-          <p className="home-date">{formatDayMonth(now)}</p>
-        </div>
-        {install ? (
-          <InstallPill
-            onHide={() => {
-              writeFlag(INSTALL_HINT_FLAG, true)
-              setInstall(false)
-            }}
-          />
-        ) : closed === false ? (
-          <DayClosePill />
-        ) : backup ? (
-          <BackupReminder daysAgo={backup.daysAgo} />
-        ) : (
-          week && <WeekChip week={week} />
-        )}
-      </header>
+      {/* No weekday and date (v1.48: room for the widgets); what is to be done now, when there is something. */}
+      <h1 className="sr-only">Αρχική</h1>
+      {pill && <header className="home-header home-pills">{pill}</header>}
 
       {/* Every section is in the "Εφαρμογές" tab. */}
       <TodayWidgets now={now} squeeze={density === DENSEST} />

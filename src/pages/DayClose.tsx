@@ -13,16 +13,13 @@ import { summarize, transactionsBetween } from '../finance/data'
 import { categoryInfo, formatMoney } from '../finance/model'
 import { occurrencesBetween } from '../calendar/events'
 import { EventCard } from '../components/EventCard'
-import { CHEAT_LABEL, SLOTS } from '../diet/model'
 import { addDays, formatDayMonthNumeric, formatWeekday, formatWeekdayDayMonth, fromKey, toKey } from '../lib/date'
 import PrioritiesCard from '../components/PrioritiesCard'
 import { getPriorities, mondayKey, nextMondayKey } from '../lib/priorities'
 import { daysLeftInMonth } from '../lib/goals'
-import { formatHM } from '../lib/duration'
 import { getHiddenModules } from '../lib/hiddenModules'
 import { showToast } from '../lib/toast'
 import { accentStyle, type ModuleId } from '../modules'
-import { studyBetween, totalSeconds } from '../programming/study'
 import { totalReps } from '../workout/model'
 import { ServiceForm } from './jw/ServicePage'
 import { Art, ArtBadge } from '../components/Art'
@@ -35,32 +32,21 @@ export default function DayClose() {
   const data = useLiveQuery(async () => {
     const tomorrow = addDays(fromKey(todayKey)!, 1)
     const today = fromKey(todayKey)!
-    const [txs, service, study, workouts, alerts, plan, read, hidden, events, planned, meals, priorities] = await Promise.all([
+    const [txs, service, workouts, alerts, plan, read, hidden, events, priorities] = await Promise.all([
       transactionsBetween(todayKey, todayKey),
       db.service.get(todayKey),
-      studyBetween(todayKey, todayKey),
       db.workouts.where('date').equals(todayKey).toArray(),
       monthAlerts(fromKey(todayKey)!),
       getPlan(),
       readChapters(),
       getHiddenModules(),
       db.events.toArray(),
-      db.mealPlan.where('date').equals(toKey(tomorrow)).toArray(),
-      db.meals.toArray(),
       getPriorities(mondayKey(today)),
     ])
-    // Tomorrow's meals in the order of the day: "Πρωινό: Βρώμη".
-    const mealName = new Map(meals.map((m) => [m.id, m.name]))
-    const tomorrowMeals = SLOTS.flatMap(({ id, label }) => {
-      const entry = planned.find((p) => p.slot === id)
-      const name = entry && (entry.cheat ? CHEAT_LABEL : entry.mealId && mealName.get(entry.mealId))
-      return name ? [`${label}: ${name}`] : []
-    })
     const reading = plan ? planStatus(plan, read, todayKey).today : []
     return {
       txs,
       serviceMinutes: service?.minutes ?? 0,
-      studySeconds: totalSeconds(study),
       reps: workouts.reduce((sum, w) => sum + totalReps(w.reps), 0),
       workouts: workouts.length,
       alerts,
@@ -69,7 +55,6 @@ export default function DayClose() {
       hidden,
       tomorrow,
       tomorrowEvents: occurrencesBetween(events, tomorrow, tomorrow),
-      tomorrowMeals,
       // The week's priorities to tick off; on a Sunday, next week's to set or look over.
       hasPriorities: priorities.length > 0,
       planNext: today.getDay() === 0,
@@ -156,20 +141,10 @@ export default function DayClose() {
         </div>
       )}
 
-      {(show('programming') || show('workout') || (show('jw') && data.reading.length > 0)) && (
+      {(show('workout') || (show('jw') && data.reading.length > 0)) && (
         <>
           <h2 className="section-title">Η υπόλοιπη μέρα</h2>
           <section className="card list-card">
-            {show('programming') && (
-              <Link to="/programming/study" className="list-row">
-                <Art name="stopwatch" size={30} className="row-art" />
-                <span className="list-text">
-                  <span className="list-title">Μελέτη</span>
-                </span>
-                <span className="list-value">{data.studySeconds ? formatHM(data.studySeconds) : '—'}</span>
-                <Icon name="chevronRight" size={18} className="chevron" />
-              </Link>
-            )}
             {show('workout') && (
               <Link to="/workout" className="list-row">
                 <Art name="workout" size={30} className="row-art" />
@@ -213,30 +188,16 @@ export default function DayClose() {
         </>
       )}
 
-      {(data.tomorrowEvents.length > 0 || (show('diet') && data.tomorrowMeals.length > 0)) && (
+      {data.tomorrowEvents.length > 0 && (
         <>
           <h2 className="section-title">
             Αύριο <span className="section-meta">{formatWeekday(data.tomorrow)}</span>
           </h2>
-          {data.tomorrowEvents.length > 0 && (
-            <div className="event-list" style={accentStyle('calendar')}>
-              {data.tomorrowEvents.map((o) => (
-                <EventCard key={o.event.id} occurrence={o} />
-              ))}
-            </div>
-          )}
-          {show('diet') && data.tomorrowMeals.length > 0 && (
-            <section className={data.tomorrowEvents.length ? 'card list-card day-close-gap' : 'card list-card'} style={accentStyle('diet')}>
-              <Link to="/diet/plan" className="list-row">
-                <Art name="meal" size={30} className="row-art" />
-                <span className="list-text">
-                  <span className="list-title">Φαγητό αύριο</span>
-                  <span className="list-meta">{data.tomorrowMeals.join(' · ')}</span>
-                </span>
-                <Icon name="chevronRight" size={18} className="chevron" />
-              </Link>
-            </section>
-          )}
+          <div className="event-list" style={accentStyle('calendar')}>
+            {data.tomorrowEvents.map((o) => (
+              <EventCard key={o.event.id} occurrence={o} />
+            ))}
+          </div>
         </>
       )}
 

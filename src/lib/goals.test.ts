@@ -10,11 +10,10 @@ beforeEach(async () => {
 
 describe('hour goals', () => {
   it('start empty and are saved one by one', async () => {
-    expect(await getGoals()).toEqual({ jwMonthHours: 0, studyWeekHours: 0, workoutsWeek: 0 })
+    expect(await getGoals()).toEqual({ jwMonthHours: 0, workoutsWeek: 0 })
     await setGoal('jwMonthHours', 50)
-    await setGoal('studyWeekHours', 7.5)
     await setGoal('workoutsWeek', 3)
-    expect(await getGoals()).toEqual({ jwMonthHours: 50, studyWeekHours: 7.5, workoutsWeek: 3 })
+    expect(await getGoals()).toEqual({ jwMonthHours: 50, workoutsWeek: 3 })
   })
 
   it('read a number of times a week', () => {

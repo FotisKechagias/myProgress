@@ -41,24 +41,12 @@ describe('the inbox', () => {
     expect(await db.inbox.count()).toBe(0)
   })
 
-  it("puts Siri's meals in the plan: the user's own by name, a new one, a cheat meal; nonsense is left out", async () => {
-    await db.meals.add({ id: 'm1', name: 'Μουσακάς', slots: ['dinner'], ingredients: [], recipe: '', createdAt: 1 })
-    const items = [
-      { id: 'a', kind: 'meal', date: '2026-12-08', slot: 'dinner', name: 'Μουσακά', cheat: false, createdAt: 1 },
-      { id: 'b', kind: 'meal', date: '2026-12-08', slot: 'lunch', name: 'Φακές', cheat: false, createdAt: 2 },
-      { id: 'c', kind: 'meal', date: '2026-12-09', slot: 'breakfast', name: '', cheat: true, createdAt: 3 },
-      { id: 'd', kind: 'meal', date: '2026-12-09', slot: 'snack', name: 'Μήλο', cheat: false, createdAt: 4 },
-      { id: 'e', kind: 'meal', date: '2026-12-09', slot: 'dinner', name: ' ', cheat: false, createdAt: 5 },
-    ]
+  it('drops a meal Siri left before the meal plan was taken out', async () => {
+    const items = [{ id: 'a', kind: 'meal', date: '2026-12-08', slot: 'dinner', name: 'Μουσακάς', cheat: false, createdAt: 1 }]
     await db.inbox.bulkPut(items as never[])
-    expect(await applyInbox(10)).toBe(5)
-    const lentils = (await db.meals.toArray()).find((m) => m.name === 'Φακές')
-    expect(lentils).toMatchObject({ slots: ['lunch'], createdAt: 10 })
-    expect((await db.mealPlan.toArray()).sort((x, y) => x.id.localeCompare(y.id))).toEqual([
-      { id: '2026-12-08:dinner', date: '2026-12-08', slot: 'dinner', mealId: 'm1', cheat: false },
-      { id: '2026-12-08:lunch', date: '2026-12-08', slot: 'lunch', mealId: lentils!.id, cheat: false },
-      { id: '2026-12-09:breakfast', date: '2026-12-09', slot: 'breakfast', mealId: null, cheat: true },
-    ])
+    expect(await applyInbox(10)).toBe(1)
+    expect(await db.mealPlan.count()).toBe(0)
+    expect(await db.meals.count()).toBe(0)
     expect(await db.inbox.count()).toBe(0)
   })
 

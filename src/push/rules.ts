@@ -22,9 +22,9 @@ export interface NotificationPrefs {
   water: WaterPref
   /** Every evening: "how many minutes of field service today?" Not sent while dayClose is on. */
   jwAsk: TimedPref
-  /** Sunday: expenses, study and field service of the week in one notification. */
+  /** Sunday: expenses and field service of the week in one notification. */
   weekSummary: TimedPref
-  /** The 1st of each month: field service and study of the month that ended. */
+  /** The 1st of each month: field service of the month that ended. */
   monthSummary: TimedPref
 }
 
@@ -134,7 +134,7 @@ export function financeRules(prefs: NotificationPrefs): Rule[] {
   ]
 }
 
-/** One summary every Sunday (expenses, study, field service) and one on the 1st (field service, study). */
+/** One summary every Sunday (expenses, field service) and one on the 1st (field service). */
 export function summaryRules(prefs: NotificationPrefs): Rule[] {
   const rules: Rule[] = []
   if (prefs.weekSummary.on) {

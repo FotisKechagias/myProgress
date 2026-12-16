@@ -1,11 +1,11 @@
 // What the home page's widgets show: today's things to do, from every section.
 import { eventState, occurrencesBetween, startsOnly, type CalendarEvent, type Occurrence } from '../calendar/events'
 import { DAY_CLOSED_KEY, db, getMeta } from '../db'
-import { CHEAT_LABEL, SLOTS, type Meal, type MealSlot } from '../diet/model'
 import { countYes, waterLogsFor } from '../diet/water'
 import { getBalances, recentFrequentExpenses, summarize, transactionsBetween, type FrequentExpense } from '../finance/data'
 import { getPlan, readChapters, type ReadingPlan } from '../jw/bible'
 import type { ModuleId } from '../modules'
+import { noteTitle } from '../notes/model'
 import { getPrefs } from '../push/rules'
 import { totalReps } from '../workout/model'
 import { addDays, endOfMonth, formatWeekdayDay, fromKey, startOfMonth, startOfWeek, toKey } from './date'
@@ -14,18 +14,16 @@ import { getGoals, type Goals } from './goals'
 import { getHiddenModules } from './hiddenModules'
 import { loadStreaks, type HabitId, type Streak } from './streaks'
 
-export interface TodayMeal {
-  slot: MealSlot
-  label: string
-  /** null when nothing is planned for it. */
-  name: string | null
+/** The notebook on the home page: how many notes, and the one shown (pinned first, then the last changed). */
+export interface TodayNotes {
+  count: number
+  top: { id: string; title: string } | null
 }
 
 export interface Today {
   plan: ReadingPlan | null
   read: Set<number>
-  /** All three meals; empty when nothing at all is planned today. */
-  meals: TodayMeal[]
+  notes: TodayNotes
   waterYes: number
   /** 0 = no goal set. */
   waterGoal: number
@@ -53,10 +51,10 @@ export interface Today {
 
 export async function loadToday(todayKey: string): Promise<Today> {
   const day = fromKey(todayKey)!
-  const [plan, read, planned, logs, prefs, txs, frequent, balances, service, workouts, events, hidden, streaks, goals, weekWorkouts, month] = await Promise.all([
+  const [plan, read, notes, logs, prefs, txs, frequent, balances, service, workouts, events, hidden, streaks, goals, weekWorkouts, month] = await Promise.all([
     getPlan(),
     readChapters(),
-    db.mealPlan.where('date').equals(todayKey).toArray(),
+    db.notes.where('area').equals('notebook').toArray(),
     waterLogsFor(todayKey),
     getPrefs(),
     transactionsBetween(todayKey, todayKey),
@@ -71,19 +69,12 @@ export async function loadToday(todayKey: string): Promise<Today> {
     db.workouts.where('date').between(toKey(startOfWeek(day)), todayKey, true, true).count(),
     db.service.where('date').between(toKey(startOfMonth(day)), toKey(endOfMonth(day)), true, true).toArray(),
   ])
-  const found = await db.meals.bulkGet(planned.flatMap((e) => (e.mealId ? [e.mealId] : [])))
-  const meals = new Map(found.filter((m): m is Meal => !!m).map((m) => [m.id, m]))
+  const top = [...notes].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt)[0]
 
   return {
     plan: plan ?? null,
     read,
-    meals: planned.length
-      ? SLOTS.map(({ id, label }) => {
-          const entry = planned.find((e) => e.slot === id)
-          const name = !entry ? null : entry.cheat ? CHEAT_LABEL : ((entry.mealId && meals.get(entry.mealId)?.name) ?? null)
-          return { slot: id, label, name }
-        })
-      : [],
+    notes: { count: notes.length, top: top ? { id: top.id, title: noteTitle(top) } : null },
     waterYes: countYes(logs),
     waterGoal: prefs.water.goal,
     spent: summarize(txs).expense,
@@ -131,9 +122,6 @@ export async function isDayClosed(todayKey: string): Promise<boolean> {
   const [closed, journal] = await Promise.all([getMeta<string>(DAY_CLOSED_KEY), db.journal.get(todayKey)])
   return closed === todayKey || journal?.mood !== undefined
 }
-
-/** The meal of the day it is now: breakfast until 11:00, lunch until 17:00, then dinner. */
-export const mealNow = (hour: number): MealSlot => (hour < 11 ? 'breakfast' : hour < 17 ? 'lunch' : 'dinner')
 
 /** Today's events still ahead or going on (eventState); all-day ones stay all day. */
 export const eventsLeft = (list: Occurrence[], now: Date) => list.filter((o) => eventState(o.event, o.date, now) !== 'past')

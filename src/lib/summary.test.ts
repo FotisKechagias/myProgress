@@ -87,8 +87,6 @@ describe('texts', () => {
   const base: PeriodTotals = {
     expense: 0,
     income: 0,
-    studySeconds: 0,
-    studyTimes: 0,
     serviceMinutes: 0,
     chapters: 0,
     workouts: 0,
@@ -102,23 +100,23 @@ describe('texts', () => {
 
   it('week: reading and workouts only when there were some', () => {
     expect(weekText({ ...base, chapters: 7, workouts: 3 }).replace(/\s/g, ' ')).toBe(
-      'Έξοδα 0,00 € · Μελέτη 0′ · Έργο 0′ · Γραφή 7 κεφάλαια · Γυμναστική 3 φορές',
+      'Έξοδα 0,00 € · Έργο 0′ · Γραφή 7 κεφάλαια · Γυμναστική 3 φορές',
     )
     expect(weekText({ ...base, chapters: 1, workouts: 1 })).toContain('Γραφή 1 κεφάλαιο · Γυμναστική 1 φορά')
   })
 
   it('week: hidden sections are left out', () => {
     const t: PeriodTotals = { ...base, income: 1000, chapters: 7, workouts: 3, hidden: ['finance', 'jw'] }
-    expect(weekText(t).replace(/\s/g, ' ')).toBe('Μελέτη 0′ · Γυμναστική 3 φορές')
-    expect(weekText({ ...t, hidden: ['finance', 'jw', 'programming', 'workout'] })).toBe('')
+    expect(weekText(t).replace(/\s/g, ' ')).toBe('Γυμναστική 3 φορές')
+    expect(weekText({ ...t, hidden: ['finance', 'jw', 'workout'] })).toBe('')
   })
 
   it('month: the same, and empty when every section in it is hidden', () => {
     const month = new Date(2026, 10, 1)
     expect(monthText({ ...base, chapters: 30, workouts: 12 }, month).replace(/\s/g, ' ')).toBe(
-      'Τον Νοέμβριο: έργο 0 ώρες · μελέτη 0′ · Γραφή 30 κεφάλαια · γυμναστική 12 φορές.',
+      'Τον Νοέμβριο: έργο 0 ώρες · Γραφή 30 κεφάλαια · γυμναστική 12 φορές.',
     )
-    expect(monthText({ ...base, hidden: ['programming'] }, month)).toBe('Τον Νοέμβριο: έργο 0 ώρες.')
-    expect(monthText({ ...base, hidden: ['jw', 'programming', 'workout'] }, month)).toBe('')
+    expect(monthText({ ...base, hidden: ['workout'] }, month)).toBe('Τον Νοέμβριο: έργο 0 ώρες.')
+    expect(monthText({ ...base, hidden: ['jw', 'workout'] }, month)).toBe('')
   })
 })

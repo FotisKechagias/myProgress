@@ -1909,66 +1909,6 @@ a.list-row:active {
   line-height: 1.55;
 }
 
-.plan-day {
-  padding: 4px 16px 6px;
-}
-
-.plan-day-head {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 0 4px;
-  font-size: calc(14px * var(--ts, 1));
-  font-weight: 650;
-  color: var(--text-2);
-}
-
-.plan-day.is-today .plan-day-head {
-  color: var(--ink);
-}
-
-.plan-day.is-past .plan-slot-meal:not(.is-empty) {
-  color: var(--text-2);
-  font-weight: 500;
-}
-
-.plan-past {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 10px 4px;
-  font-size: calc(15px * var(--ts, 1));
-}
-
-.plan-slot {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 9px 0;
-  border-top: 1px solid var(--border);
-}
-
-.plan-slot:active {
-  opacity: 0.7;
-}
-
-.plan-slot-label {
-  flex: none;
-  width: 104px;
-  font-size: calc(13px * var(--ts, 1));
-  color: var(--text-2);
-}
-
-.plan-slot-meal {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
-}
-
-.plan-slot-meal.is-empty {
-  color: var(--text-3);
-  font-weight: 400;
-}
-
 .check-row {
   display: flex;
   align-items: center;
@@ -2158,21 +2098,6 @@ button.list-row + button.list-row {
   color: var(--text-2);
 }
 
-.study-timer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 22px 16px;
-  text-align: center;
-}
-
-.study-timer .btn,
-.study-timer .action-row {
-  width: 100%;
-  margin: 0;
-}
-
 .goal-card {
   display: flex;
   align-items: center;
@@ -2290,18 +2215,6 @@ button.list-row + button.list-row {
 }
 
 /* ---------- Notes ---------- */
-
-.study-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.study-card.is-running {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
-}
 
 .search-field {
   position: relative;
@@ -3227,59 +3140,6 @@ button.hours-goal:active {
 .week-bar.is-today .week-bar-day {
   color: var(--text);
   font-weight: 650;
-}
-
-/* ---------- Week plan: today stands out, past days step back ---------- */
-
-.plan-day.is-today {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent),
-    var(--shadow);
-}
-
-.plan-day.is-today .plan-day-head {
-  color: var(--ink);
-}
-
-.plan-day.is-past .plan-day-head,
-.plan-day.is-past .plan-slot-label {
-  color: var(--text-3);
-}
-
-.plan-day.is-past .plan-slot-meal:not(.is-empty) {
-  color: var(--text-2);
-  font-weight: 500;
-}
-
-/* ---------- Programming: start studying from the module page ---------- */
-
-.study-card-link {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.study-start {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--fill), white 8%), var(--fill));
-  color: #fff;
-  box-shadow: 0 6px 14px -8px var(--fill);
-}
-
-.study-start svg {
-  margin-left: 2px;
-}
-
-.study-start:active {
-  transform: scale(0.94);
 }
 
 /* ---------- Small helpers ---------- */
@@ -7064,4 +6924,15 @@ a.widget-check:active {
 .home-page[data-density='3'] .widget-meals:has(.is-now) li:not(.is-now),
 .home-page[data-density='3'] .widget-meals:not(:has(.is-now)) li:not(:first-child) {
   display: none;
+}
+/* v1.48: home without the weekday and date; a pill (install, day close, backup, the week) only when there is one */
+.home-header.home-pills {
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 6px;
+  margin-bottom: 10px;
+}
+
+.home-page:not(:has(.home-pills)) .today-grid {
+  padding-top: 6px;
 }

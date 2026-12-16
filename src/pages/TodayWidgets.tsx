@@ -12,7 +12,6 @@ import type { ArtName } from "../components/artNames";
 import { eventStyle } from "../components/EventCard";
 import { saveFrequent } from "../components/FrequentExpenses";
 import { Icon } from "../components/Icon";
-import type { IconName } from "../components/iconNames";
 import { FROM_HOME } from "../components/TopBar";
 import { answerWater } from "../components/WaterCard";
 import { categoryInfo, formatMoney, formatMoneyWhole } from "../finance/model";
@@ -35,7 +34,6 @@ import {
   dayLabel,
   eventsLeft,
   loadToday,
-  mealNow,
   startsIn,
   type Today,
 } from "../lib/today";
@@ -81,16 +79,6 @@ function StreakBadge({ streak }: { streak: Streak }) {
   );
 }
 
-/** In place of a number that is not there yet: what a tap does ("+ Ώρες", "▶ Έναρξη"). */
-function Cta({ icon, children }: { icon: IconName; children: ReactNode }) {
-  return (
-    <span className="widget-cta">
-      <Icon name={icon} size={15} />
-      {children}
-    </span>
-  );
-}
-
 /** A number that rolls in when it changes (not when the page opens), like the iPhone's counters. */
 function Roll({
   value,
@@ -126,7 +114,6 @@ export default function TodayWidgets({ now, squeeze = false }: { now: Date; sque
   return (
     <div className="today-grid">
       {show("jw") && <Reading data={data} todayKey={todayKey} />}
-      {show("diet") && <Meals data={data} hour={now.getHours()} />}
       {show("diet") && <Water data={data} />}
       {show("finance") && <Money data={data} todayKey={todayKey} />}
       {show("jw") && <Service data={data} />}
@@ -138,6 +125,7 @@ export default function TodayWidgets({ now, squeeze = false }: { now: Date; sque
           onStart={() => void startWorkout()}
         />
       )}
+      {show("notes") && <Notes data={data} />}
       <Agenda data={data} now={now} todayKey={todayKey} squeeze={squeeze} />
     </div>
   );
@@ -219,47 +207,6 @@ function Reading({ data, todayKey }: { data: Today; todayKey: string }) {
           </span>
         ))}
     </section>
-  );
-}
-
-function Meals({ data, hour }: { data: Today; hour: number }) {
-  const current = mealNow(hour);
-  if (!data.meals.length) {
-    return (
-      <Link
-        to="/diet/plan"
-        state={FROM_HOME}
-        className="widget"
-        style={accentStyle("diet")}
-      >
-        <Head art="meal" label="Φαγητό σήμερα" />
-        <span className="widget-text">
-          Δεν έχεις πρόγραμμα φαγητού για σήμερα.
-        </span>
-        <Cta icon="plus">Φτιάξε πρόγραμμα</Cta>
-      </Link>
-    );
-  }
-  return (
-    <Link
-      to="/diet"
-      state={FROM_HOME}
-      className="widget"
-      style={accentStyle("diet")}
-    >
-      <Head art="meal" label="Φαγητό σήμερα" />
-      <ul className="widget-meals">
-        {data.meals.map((m) => (
-          <li
-            key={m.slot}
-            className={m.slot === current ? "is-now" : undefined}
-          >
-            <span className="widget-meal-slot">{m.label}</span>
-            <span className="widget-meal-name">{m.name ?? "—"}</span>
-          </li>
-        ))}
-      </ul>
-    </Link>
   );
 }
 
@@ -570,6 +517,35 @@ function Workout({
           <Icon name="play" size={24} />
         </button>
       )}
+    </Row>
+  );
+}
+
+/** The notebook: the note on top (pinned, else the last changed) and how many; + writes a new one. */
+function Notes({ data }: { data: Today }) {
+  const { count, top } = data.notes;
+  const navigate = useNavigate();
+  return (
+    <Row
+      style={accentStyle("notes")}
+      art="notebook"
+      label="Σημειώσεις"
+      to="/notebook"
+      title={top ? top.title : "Καμία ακόμα"}
+      status={count > 1 && <Status>{`+${count - 1} ακόμα`}</Status>}
+    >
+      <button
+        type="button"
+        className="widget-check"
+        aria-label="Νέα σημείωση"
+        onClick={() =>
+          void navigate(`/notes/${crypto.randomUUID()}?new=1&area=notebook`, {
+            state: FROM_HOME,
+          })
+        }
+      >
+        <Icon name="plus" size={24} />
+      </button>
     </Row>
   );
 }
