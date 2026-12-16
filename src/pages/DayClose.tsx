@@ -24,6 +24,7 @@ import { totalReps } from '../workout/model'
 import { ServiceForm } from './jw/ServicePage'
 import { Art, ArtBadge } from '../components/Art'
 import { haptic } from '../lib/haptics'
+import { keyboardNow } from '../lib/keyboard'
 
 /** The evening wrap-up: today's expenses, field service and water on one screen. */
 export default function DayClose() {
@@ -119,7 +120,7 @@ export default function DayClose() {
               <p className="card-text">Δεν έχεις περάσει κανένα έξοδο σήμερα.</p>
             )}
             <FrequentExpenses date={todayKey} />
-            <Link to={`/finance/new?kind=expense&date=${todayKey}`} className="btn">
+            <Link to={`/finance/new?kind=expense&date=${todayKey}`} className="btn" onClick={() => keyboardNow('decimal')}>
               <Icon name="plus" size={20} />
               Άλλο έξοδο
             </Link>

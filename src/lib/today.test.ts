@@ -78,9 +78,13 @@ describe('the home page widgets', () => {
   it('the notebook: how many notes, and the pinned one first, else the last changed', async () => {
     const note = (id: string, extra: Record<string, unknown>) => ({ id, area: 'notebook' as const, folderId: null, title: '', content: null, text: '', createdAt: 1, updatedAt: 1, ...extra })
     await db.notes.bulkPut([note('a', { title: 'Ιδέες', updatedAt: 5 }), note('b', { text: 'Πάρε γάλα\nκαι ψωμί', updatedAt: 9 })])
-    expect((await loadToday(DAY)).notes).toEqual({ count: 2, top: { id: 'b', title: 'Πάρε γάλα' } })
+    expect((await loadToday(DAY)).notes).toEqual({ count: 2, top: { id: 'b', title: 'Πάρε γάλα', ticks: null } })
     await db.notes.update('a', { pinned: true })
-    expect((await loadToday(DAY)).notes).toEqual({ count: 2, top: { id: 'a', title: 'Ιδέες' } })
+    expect((await loadToday(DAY)).notes).toEqual({ count: 2, top: { id: 'a', title: 'Ιδέες', ticks: null } })
+    // A list: how much of it is ticked.
+    const item = (text: string, checked: boolean) => ({ type: 'taskItem', attrs: { checked }, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+    await db.notes.update('a', { content: { type: 'doc', content: [{ type: 'taskList', content: [item('Γάλα', true), item('Ψωμί', false), item('Αυγά', false)] }] } })
+    expect((await loadToday(DAY)).notes.top?.ticks).toEqual({ done: 1, total: 3 })
   })
 })
 

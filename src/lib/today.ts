@@ -5,7 +5,7 @@ import { countYes, waterLogsFor } from '../diet/water'
 import { getBalances, recentFrequentExpenses, summarize, transactionsBetween, type FrequentExpense } from '../finance/data'
 import { getPlan, readChapters, type ReadingPlan } from '../jw/bible'
 import type { ModuleId } from '../modules'
-import { noteTitle } from '../notes/model'
+import { checklist, noteTitle } from '../notes/model'
 import { getPrefs } from '../push/rules'
 import { totalReps } from '../workout/model'
 import { addDays, endOfMonth, formatWeekdayDay, fromKey, startOfMonth, startOfWeek, toKey } from './date'
@@ -17,7 +17,8 @@ import { loadStreaks, type HabitId, type Streak } from './streaks'
 /** The notebook on the home page: how many notes, and the one shown (pinned first, then the last changed). */
 export interface TodayNotes {
   count: number
-  top: { id: string; title: string } | null
+  /** `ticks`: a list to tick off ("Ψώνια"), how much of it is done. */
+  top: { id: string; title: string; ticks: { done: number; total: number } | null } | null
 }
 
 export interface Today {
@@ -74,7 +75,7 @@ export async function loadToday(todayKey: string): Promise<Today> {
   return {
     plan: plan ?? null,
     read,
-    notes: { count: notes.length, top: top ? { id: top.id, title: noteTitle(top) } : null },
+    notes: { count: notes.length, top: top ? { id: top.id, title: noteTitle(top), ticks: checklist(top.content) } : null },
     waterYes: countYes(logs),
     waterGoal: prefs.water.goal,
     spent: summarize(txs).expense,

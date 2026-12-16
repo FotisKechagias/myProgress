@@ -25,6 +25,7 @@ import {
 } from "../jw/bible";
 import { decimalHours } from "../jw/service";
 import { toKey } from "../lib/date";
+import { keyboardNow } from "../lib/keyboard";
 import { formatClock, formatHM } from "../lib/duration";
 import { showToast } from "../lib/toast";
 import { streakLabel, type Streak } from "../lib/streaks";
@@ -379,6 +380,7 @@ function Money({ data, todayKey }: { data: Today; todayKey: string }) {
         state={FROM_HOME}
         className="widget-check"
         aria-label="Νέο έξοδο"
+        onClick={() => keyboardNow("decimal")}
       >
         <Icon name="plus" size={24} />
       </Link>
@@ -524,6 +526,7 @@ function Workout({
 /** The notebook: the note on top (pinned, else the last changed) and how many; + writes a new one. */
 function Notes({ data }: { data: Today }) {
   const { count, top } = data.notes;
+  const ticks = top?.ticks ?? null;
   const navigate = useNavigate();
   return (
     <Row
@@ -532,17 +535,30 @@ function Notes({ data }: { data: Today }) {
       label="Σημειώσεις"
       to="/notebook"
       title={top ? top.title : "Καμία ακόμα"}
-      status={count > 1 && <Status>{`+${count - 1} ακόμα`}</Status>}
+      status={
+        // A list ("Ψώνια"): what is left of it; else how many other notes there are.
+        ticks ? (
+          ticks.done >= ticks.total ? (
+            <Status tone="ok">Έγιναν όλα</Status>
+          ) : (
+            <Status>Μένουν {ticks.total - ticks.done}</Status>
+          )
+        ) : (
+          count > 1 && <Status>{`+${count - 1} ακόμα`}</Status>
+        )
+      }
+      bar={ticks && <Bar progress={ticks.done / ticks.total} label={`${ticks.done} από ${ticks.total} τσεκαρισμένα`} />}
     >
       <button
         type="button"
         className="widget-check"
         aria-label="Νέα σημείωση"
-        onClick={() =>
+        onClick={() => {
+          keyboardNow();
           void navigate(`/notes/${crypto.randomUUID()}?new=1&area=notebook`, {
             state: FROM_HOME,
-          })
-        }
+          });
+        }}
       >
         <Icon name="plus" size={24} />
       </button>
@@ -625,6 +641,7 @@ function Agenda({
           state={FROM_HOME}
           className="widget-add"
           aria-label="Νέο συμβάν για σήμερα"
+          onClick={() => keyboardNow()}
         >
           <Icon name="plus" size={18} />
         </Link>

@@ -4,6 +4,7 @@ import { occurrencesBetween } from '../calendar/events'
 import { entriesForDay, type DayEntry } from '../calendar/providers'
 import { EventCard } from '../components/EventCard'
 import { Icon } from '../components/Icon'
+import { keyboardNow } from '../lib/keyboard'
 import TopBar from '../components/TopBar'
 import { db } from '../db'
 import { addDays, formatDayMonthYear, formatWeekday, fromKey, toKey, toMonthKey } from '../lib/date'
@@ -96,7 +97,7 @@ export default function CalendarDay() {
       ))}
 
       <div className="btn-stack">
-        <Link to={`/calendar/event/new?date=${key}`} className="btn">
+        <Link to={`/calendar/event/new?date=${key}`} className="btn" onClick={() => keyboardNow()}>
           <Icon name="plus" size={20} />
           Νέο συμβάν
         </Link>

@@ -5,6 +5,7 @@ import { colorVar, eventColor, isMultiDay, nextOfEach, occurrencesBetween, start
 import { entriesForDay } from '../calendar/providers'
 import { EventCard, UpcomingList } from '../components/EventCard'
 import { Icon } from '../components/Icon'
+import { keyboardNow } from '../lib/keyboard'
 import TopBar from '../components/TopBar'
 import { db } from '../db'
 import {
@@ -67,7 +68,7 @@ export default function CalendarMonth() {
                 Σήμερα
               </button>
             )}
-            <Link to={`/calendar/event/new?date=${selected}`} className="icon-btn" aria-label="Νέο συμβάν">
+            <Link to={`/calendar/event/new?date=${selected}`} className="icon-btn" aria-label="Νέο συμβάν" onClick={() => keyboardNow()}>
               <Icon name="plus" />
             </Link>
           </>
@@ -193,7 +194,7 @@ function DayPanel({ dateKey, list, now, isToday }: { dateKey: string; list: Occu
           ))}
         </div>
       ) : (
-        <Link to={`/calendar/event/new?date=${dateKey}`} className="cal-free cal-free--add">
+        <Link to={`/calendar/event/new?date=${dateKey}`} className="cal-free cal-free--add" onClick={() => keyboardNow()}>
           <span>Ελεύθερη μέρα</span>
           <span className="cal-free-action">
             <Icon name="plus" size={16} />

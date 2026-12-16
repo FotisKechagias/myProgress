@@ -205,7 +205,7 @@ describe('what Siri hears', () => {
     expect((await rows('service')).find((d) => d.date === '2026-12-06')).toMatchObject({ minutes: 90 })
     expect((await rows('waterLogs')).map((w) => w.date)).toEqual(['2026-12-06', '2026-12-06'])
     expect(await rows('studySessions')).toEqual([])
-    expect((await say(key, 'sentence', 'κάτι άλλο')).text).toBe('Δεν κατάλαβα. Πες για παράδειγμα «καφές 3,50 και 1 ώρα έργο».')
+    expect((await say(key, 'sentence', 'κάτι άλλο')).text).toBe('Δεν κατάλαβα. Πες για παράδειγμα «καφές 3,50 και 1 ώρα έργο», ή «σημείωση:» και ό,τι θες να κρατήσω.')
     expect((await say(key, 'sentence', 'νερό')).text).toBe('Έγραψα: ένα ποτήρι νερό.')
   })
 

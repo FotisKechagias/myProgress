@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import TopBar from '../../components/TopBar'
+import { keyboardNow } from '../../lib/keyboard'
 import { PeriodSummary } from '../../finance/components'
 import { transactionsBetween } from '../../finance/data'
 import { addDays, formatLongDate, formatWeekRange, fromKey, startOfWeek, toKey } from '../../lib/date'
@@ -46,11 +47,11 @@ export default function FinancePeriod({ type }: { type: 'week' | 'day' }) {
 
       {type === 'day' && (
         <div className="action-row">
-          <Link to={`/finance/new?kind=expense&date=${from}`} className="btn btn-expense">
+          <Link to={`/finance/new?kind=expense&date=${from}`} className="btn btn-expense" onClick={() => keyboardNow('decimal')}>
             <Icon name="minus" size={20} />
             Έξοδο
           </Link>
-          <Link to={`/finance/new?kind=income&date=${from}`} className="btn btn-income">
+          <Link to={`/finance/new?kind=income&date=${from}`} className="btn btn-income" onClick={() => keyboardNow('decimal')}>
             <Icon name="plus" size={20} />
             Έσοδο
           </Link>

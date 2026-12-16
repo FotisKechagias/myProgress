@@ -376,7 +376,8 @@ export async function quick(env: Env, key: string, action: QuickAction, request:
       const lost = sentence.items.filter((i) => i.kind === 'unknown')
       const hint = lost.length === 1 ? unknownHint(lost[0].said, learned) : null
       if (hint) return { status: 200, text: hint }
-      return { status: 200, text: 'Δεν κατάλαβα. Πες για παράδειγμα «καφές 3,50 και 1 ώρα έργο».' }
+      // Nothing understood: it can still be kept, said as a note.
+      return { status: 200, text: 'Δεν κατάλαβα. Πες για παράδειγμα «καφές 3,50 και 1 ώρα έργο», ή «σημείωση:» και ό,τι θες να κρατήσω.' }
     }
     // "σήμερα νερό 3, χθες έργο 2 ώρες": each entry on its own day.
     const agoOf = (item: SentenceItem) => item.daysAgo ?? sentence.daysAgo

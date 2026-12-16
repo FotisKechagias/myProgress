@@ -229,7 +229,8 @@ function EventForm({ existing, template }: { existing?: CalendarEvent; template?
 
         <label className="field">
           <span className="field-label">Τίτλος</span>
-          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="π.χ. Γυμναστική" />
+          {/* A new event starts at its title, as on the iPhone (a copy already has one). */}
+          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="π.χ. Γυμναστική" autoFocus={!base} />
         </label>
 
         <label className="field">

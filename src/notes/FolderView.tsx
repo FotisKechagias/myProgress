@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { Glyph, Icon } from '../components/Icon'
 import NameSheet from '../components/NameSheet'
 import { relativeDayLabel, toKey } from '../lib/date'
+import { keyboardNow } from '../lib/keyboard'
 import { areaInfo } from './areas'
 import { createFolder, foldersOf, notesOf } from './data'
 import { checklist, firstTextLine, noteTitle, type Note, type NoteArea } from './model'
@@ -84,6 +85,7 @@ export default function FolderView({ area, folderId, onNewFolder }: FolderViewPr
   function addNote() {
     const params = new URLSearchParams({ new: '1', area })
     if (folderId) params.set('folder', folderId)
+    keyboardNow()
     void navigate(`/notes/${crypto.randomUUID()}?${params}`)
   }
 

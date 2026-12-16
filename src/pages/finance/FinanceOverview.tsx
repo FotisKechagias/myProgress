@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import MoreMenu from '../../components/MoreMenu'
 import TopBar from '../../components/TopBar'
+import { keyboardNow } from '../../lib/keyboard'
 import { db, getMeta } from '../../db'
 import { LEARNED_KEY } from '../../siri/phrases'
 import { accountsWithMoney } from '../../finance/accounts'
@@ -139,7 +140,7 @@ export default function FinanceOverview() {
             <strong>Τα μετρητά βγαίνουν {formatMoney(cashShort)}</strong>
             <p>Μήπως λείπει μια ανάληψη; Αλλιώς γράψε πόσα έχεις τώρα στο πορτοφόλι.</p>
             <div className="action-row">
-              <Link to="/finance/new?kind=transfer&to=cash" className="btn btn-sm">
+              <Link to="/finance/new?kind=transfer&to=cash" className="btn btn-sm" onClick={() => keyboardNow('decimal')}>
                 Ανάληψη
               </Link>
               <Link to="/finance/balances" className="btn btn-sm">
@@ -167,11 +168,11 @@ export default function FinanceOverview() {
       )}
 
       <div className="action-row">
-        <Link to="/finance/new?kind=expense" className="btn btn-expense">
+        <Link to="/finance/new?kind=expense" className="btn btn-expense" onClick={() => keyboardNow('decimal')}>
           <Icon name="minus" size={20} />
           Έξοδο
         </Link>
-        <Link to="/finance/new?kind=income" className="btn btn-income">
+        <Link to="/finance/new?kind=income" className="btn btn-income" onClick={() => keyboardNow('decimal')}>
           <Icon name="plus" size={20} />
           Έσοδο
         </Link>
